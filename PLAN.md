@@ -1,0 +1,671 @@
+# Chromatic Valley on Reddit: port plan
+
+Plan for porting [chromatic-valley](https://github.com/p4panash/chromatic-valley) (Expo/React Native) to a Devvit Web daily game for [Reddit's Game of the Day Hackathon](https://redditgameofday2026.devpost.com/). Written 2026-11-12, revised the same day after competitor play-testing (§8). "Chromatic Valley" is a working title (§6.1). Deadline: **Tue 8 Dec 2026, 6:00 pm PT** ([rules §1](https://redditgameofday2026.devpost.com/rules)).
+
+**How to read this.** Sections 1–5 are design and architecture. Section 6 is the ordered build plan for the implementing agent. Section 9 lists every API detail I could not confirm from the docs; check those against the installed package types in milestone M0 before relying on them.
+
+**What I verified.** I read the hackathon overview and rules, the current Devvit docs (0.15.3, via the `.md` pages indexed at [llms.txt](https://developers.reddit.com/docs/llms.txt)), the React template at `reddit/devvit-template-react@d6ca73a`, and the original repo at `5d2801f`. For r/ColorPuzzleGame I could read only the subreddit's public feed (description and post list), not the game or its comments; see the note in §1. Notes on competing games come from your play-through in `COMPETITORS.md`, not from me. Research references in §2.4 are cited from memory unless marked "fetched".
+
+---
+
+## 1. Summary
+
+**The game in five sentences.** Each day everyone gets the same 12-round colour plate, played against a count-up clock: match colours by eye, and complete colour harmonies drawn as shapes on a hue wheel. One harmony is taught per week, easy on Monday and hard on Sunday, with a finale round closing each run. Every completed plate adds a storey to your personal tower, whose lit windows are that day's result grid. After the run, players name the day's colour in the comments, and the top-voted name becomes canon and returns in later plates. On Sundays the community's vote picks next week's palette.
+
+**Why it can win.**
+
+- **It is not a clone.** Hexcodle, Hued and I Love Hue test matching or sorting. Harmony-as-geometry (a shape on the wheel with a missing corner) is a mechanic none of them have, and it teaches something real. Reddit's own r/ColorPuzzleGame is a tube-pouring sort puzzle ("pour colors between tubes until each tube contains only one color", per its subreddit description), so it shares the word "colour" and nothing else. It posts one "Daily Color Puzzle (date)" a day at about 00:30 UTC from its app account. Avoid titles that read like theirs: ours are "Plate № N", never "Daily Color …". You found three more colour-titled Reddit dailies: r/ColorMaps (four-colour map puzzle), r/HueBlocks (numbered block grid) and r/DesignerEye (another sort puzzle, by your description). None tests colour perception or harmony.
+- **Reddit features are the content loop.** Comments name the colours, upvotes pick the winner, flair displays the tower, and the vote sets next week's palette. Nothing is themed around Reddit itself, which the brief penalises.
+- **Calibration is built in.** Every plate is generated ahead, checked in a perceptual colour space, and run through a simulated player before it ships. The brief asks for "fair, and solvable with a well-calibrated difficulty curve" ([overview](https://redditgameofday2026.devpost.com/)).
+- **It qualifies for both categories.** It is a port of your own IP, with a clean before/after trail (§4.3).
+
+**Main risks.**
+
+| Risk | Why it matters | Mitigation |
+|---|---|---|
+| Journeys events are dropped until the app is approved | Telemetry is allowlisted "after it has been approved in the review process" ([Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys)), and the hackathon asks you **not** to publish | Instrument fully anyway, mirror every event into Redis for our own tuning, and ask the Devvit team on Discord about hackathon allowlisting (§8) |
+| Comments "as the user" post from the app account until approval | "`runAs: 'USER'` will operate from the app account unless the app owner takes the action" ([User actions](https://developers.reddit.com/docs/capabilities/server/userActions)) | Detect the fallback and append "by u/name" to the comment body so attribution survives (§3.7) |
+| Judges are first-time players arriving mid-arc | A judge opening the post on 10 Dec knows no harmonies | Every run is self-contained: the shape is always drawn, and each run re-teaches the week's harmony before testing it (§2.3) |
+| Harmonies stay too hard | This was the original's failure | Fading scaffolds, per-slot target success rates, and a weekly staircase adjustment from real data (§2.3–2.5) |
+| Schedule | Two public weeks of dailies are needed before judging to show recurring content | Core complete by 21 Nov, first public plate Mon 23 Nov (§6) |
+| Playing inline has a tight budget | Inline posts must load in under 1 s, score above 80 on Lighthouse and fit 512 px of height ([view modes](https://developers.reddit.com/docs/capabilities/server/launch_screen_and_entry_points/view_modes_entry_points)) | Static first paint, deferred game bundle, layout tested at 288×512 in M4; expanded mode is always one tap away (§3.1) |
+
+---
+
+## 2. Game design
+
+### 2.1 Daily loop
+
+1. **Start (inline).** The post shows the wordmark, "Plate № 14 · Thu 26 Nov", the week's shape, the player count, and one button: **Play**.
+2. **Run (inline by default).** 12 rounds, about 2–3 minutes, played in the post itself. One verb throughout: tap a chip. A clock counts up. No lives, no fail-out, no countdown. An expand control moves the run to full screen at any point and a collapse control brings it back; Syllo and Pocket Grids both work this way.
+3. **Result card.** One screen: score, `10/12 in 1:48`, one dry line, streak, the day's top players, and two actions (share, name the colour). The rest is behind "More" (§2.8).
+4. **Later visits.** The post shows your result, the countdown to the next plate, and from Thursday the palette vote.
+
+**Changes from the original, and why.**
+
+| Original | Reddit version | Reason |
+|---|---|---|
+| Endless run, 3 lives, 8→4 s countdown | Fixed 12 rounds, everyone finishes, count-up clock | Comparable results for all players. A countdown made perception rounds stressful rather than hard; a count-up clock, quick-answer bonus and run multiplier keep tempo in the game without ending anyone's run (decided 12 Nov, §8) |
+| Harmonies unlock by lifetime score | Harmonies arrive by calendar week | Shared daily content; no player is locked out of today's plate |
+| Castle grows per session | Tower grows one storey per completed day | Makes the streak a visible artefact |
+| Tutorial overlays | None; a 3-round prologue and fading scaffolds | Brief: "contextual hints rather than overwhelming wall-of-text instructions" |
+
+**Rollover.** A new plate posts at **09:00 UTC** (1 am PT, 4 am ET, 10 am CET), so it is waiting for the US morning and live through the European day. The plate's identity is its post, not the player's clock, which is the pattern Reddit's own streak guide uses ([Adding streaks](https://developers.reddit.com/docs/capabilities/notifications/adding-streaks)).
+
+### 2.2 Run structure
+
+The 12 rounds follow a fixed arc: introduce, develop, twist, conclude.
+
+| Round | Kind | Target success | Notes |
+|---|---|---|---|
+| 1–2 | Colour match, easy | 95% | Warm-up |
+| 3–4 | Colour match, medium | 88% | |
+| 5 | Week's harmony, scaffold S0 | 92% | Always fully guided, every day |
+| 6 | Week's harmony, one step below the day's level | 85% | |
+| 7–8 | Colour match, hard | 75–80% | |
+| 9 | Review harmony from an earlier week, S1 | 80% | Weeks 2+ only; a match round in week 1 |
+| 10 | Colour match, hardest | 65–70% | |
+| 11 | Week's harmony at the day's scaffold level | 75% | |
+| 12 | **Finale**: week's harmony, day's level, tighter spacing | Mon 85% → Sun 55% | Worth double; supplies the day's featured colour |
+
+Expected result is about 9.6 of 12 lit, a mean success rate near 80%. That sits close to the ~85% accuracy found optimal for learning in [Wilson et al. 2019](https://www.nature.com/articles/s41467-019-12552-4).
+
+**Modes.** Daily is the game. **Practice** replaces Endless and Zen: pick any shape you have met, untimed and unscored, with a per-player staircase on scaffold level. Practice rounds are generated on the client from the shared engine. Old plates stay playable from their posts as practice; they do not affect streaks or the day's stats.
+
+### 2.3 Harmonies: making them perceivable
+
+**Diagnosis.** Your hypothesis is right, and the code shows two further causes.
+
+1. **Knowledge, not perception.** A triadic round shows two swatches and four candidate swatches (`HarmonyChallenge.tsx`). To answer, you must know that "triadic" means +120° and rotate hue in your head. Nothing on screen shows the relationship.
+2. **The wheel is not perceptual.** Harmonies are built by rotating HSL hue at fixed S and L. A triad from hue 60° at L 52 comes out with OKLab lightness 0.88, 0.82 and 0.65, so the three colours do not look like a balanced set.
+3. **Distractor spacing is uneven.** `colorDistance` is Euclidean distance in HSL, which is not perceptual. I measured a +15° HSL hue step at S 75, L 52: it is ΔE_OK 0.031 near green and 0.128 near cyan, a fourfold difference in visibility for the "same" difficulty.
+
+**Fix, part one: a perceptual wheel.** Generate all harmony colours in OKLCH at one lightness and one chroma per palette, then convert to sRGB hex ([Oklab, Ottosson 2020](https://bottosson.github.io/posts/oklab/), fetched). I checked the sRGB gamut: the largest chroma available at every hue is 0.118 at L 0.70 and 0.126 at L 0.75. So a ring at L 0.72, C 0.12 is fully in gamut, evenly light, and equal angles are equal perceived steps. With constant L and C, the distance between two hues δ apart is `2·C·sin(δ/2)`, which makes difficulty a single dial:
+
+| Hue gap δ at C 0.12 | 15° | 20° | 30° | 45° | 60° |
+|---|---|---|---|---|---|
+| ΔE_OK | 0.031 | 0.042 | 0.062 | 0.092 | 0.120 |
+
+The look is soft and pastel, close to the original's Monument Valley palette. One consequence to accept: on a perceptual wheel yellow sits opposite blue, not violet as on the art-school RYB wheel. The field guide should say so in one line.
+
+**Fix, part two: the wheel is the question.** Harmony rounds show a hue ring with the harmony drawn as a shape inscribed in it. Known corners are filled dots in their colours. One corner is an empty socket. The player picks the chip that belongs in the socket. The wheel's orientation is fixed forever (yellow at 12 o'clock, warm colours clockwise, blue at 6) so that players build a spatial memory of where hues live. The same ring appears in the wordmark, the loader and the result card.
+
+| Harmony | Shape on the ring | In-game label | Hidden corner |
+|---|---|---|---|
+| Complementary | **Bridge**: a diameter | "Finish the bridge" | Either end |
+| Triadic | **Triangle**: equilateral | "Finish the triangle" | Any corner |
+| Tetradic | **Square** | "Finish the square" | Any corner |
+| Analogous | **Fan**: three dots 30° apart joined by an arc | "Continue the fan" | Either end; the mirrored position is excluded from the choices |
+| Split-complementary | **Arrow**: narrow isosceles, base plus 150° and 210° | "Finish the arrow" | Either base corner |
+| Monochromatic | **Stair**: steps along one spoke from rim towards centre, same hue, stepping lightness | "Finish the stair" | Any step |
+| Double-complementary | **Crossing**: two bridges 30° apart | "Finish the crossing" | Any corner |
+
+The theory name ("Triad") appears only after the player's first correct answer for that shape, as a quiet caption, and then in the field guide. Players meet the thing before its name.
+
+**Feedback teaches the geometry.** On a pick, the chosen chip flies to its true position on the ring and the shape is drawn through it. A right answer makes a regular shape that settles with a soft chord. A wrong answer makes a visibly lopsided shape; then the correct chip glides in and the shape trues up. No text. The lopsided shape is the explanation.
+
+**Match rounds reveal the miss.** On a wrong match, the pick and the target fill the stage edge to edge, with the size of the miss as one number (ΔE_OK × 100, rounded). A right answer simply merges into the target.
+
+**Scaffold levels.** The same round is harder or easier depending on how much of the wheel is shown. This is fading of worked examples (Renkl & Atkinson's work on example-to-problem transitions; from memory).
+
+| Level | What is shown | Skill used | Finale day |
+|---|---|---|---|
+| S0 Lit ring | Full ring, shape, socket. The answer colour is visible on the ring under the socket | Match a chip to a place on the ring | Mon |
+| S1 Fogged arc | Ring fades out ±50° around the socket | Extrapolate the gradient | Tue, Wed |
+| S2 Dots only | No ring. Known corners at their positions, shape outline with socket | Recall which hues live where | Thu, Fri |
+| S3 Open shape | Known corners and their edges only; no socket marker | Complete the shape mentally | Sat |
+| S4 Swatches | Plain swatches in a row plus a small shape icon; the wheel assembles after the answer | The original game's format | Sun finale only |
+
+**Distractors.** Choices differ from the answer in hue only, at ±δ and ±2δ, same L and C. δ runs from 60° (easy) to 20° (hardest); 20° is ΔE 0.042, twice the 0.02 just-noticeable difference used for ΔE_OK in CSS Color 4 (from memory). Monday uses three chips, other days four.
+
+### 2.4 Teaching arc
+
+**Within a run.** Round 5 is always S0 and round 6 is one step below the day's level, so every run re-teaches the week's shape before rounds 11 and 12 test it. A player who first arrives on a Sunday still gets two guided repetitions.
+
+**Within a week.** The finale climbs S0 → S4 from Monday to Sunday while δ tightens, the same rhythm as the NYT crossword's Monday-to-Saturday ramp.
+
+**Across weeks.** One new shape per week, ordered by geometric simplicity. Earlier shapes return in round 9.
+
+| Week (Mon–Sun) | Shape | Note |
+|---|---|---|
+| 23–29 Nov | Bridge | First public week |
+| 30 Nov–6 Dec | Triangle | |
+| 7–13 Dec | Square | Submission 8 Dec; judging 9–16 Dec |
+| 14–20 Dec | Fan | |
+| 21–27 Dec | Arrow | |
+| 28 Dec–3 Jan | Stair | |
+| 4–10 Jan | Crossing | |
+| After | Remix weeks: two shapes alternate, finales at S3–S4 | |
+
+**First-time players.** Before their first plate only, a three-round unscored prologue (about 15 seconds): a two-chip match that cannot be failed, a four-chip match that shows the reveal, and one S0 Bridge. This is the only per-player difference; the plate itself is identical for everyone.
+
+**What I borrowed.**
+
+| Source | Idea used |
+|---|---|
+| Wordle | One puzzle a day, feedback is the tutorial, spoiler-free share grid |
+| NYT Crossword | Difficulty rises through the week |
+| I Love Hue | No instructional text; the gradient itself is the hint |
+| Duolingo | Learn the pattern by doing before naming it; streak as the retention loop; difficulty tuned to a target success rate ([Birdbrain](https://blog.duolingo.com/learning-how-to-help-you-learn-introducing-birdbrain/), fetched for existence only) |
+| Nintendo, Koichi Hayashida | Four-step level structure: introduce, develop, twist, conclude ([Game Developer](https://www.gamedeveloper.com/design/koichi-hayashida-s-4-step-level-design)) |
+| Syllo (Reddit) | One streak bit per day in Redis, keyed to the post date ([Adding streaks](https://developers.reddit.com/docs/capabilities/notifications/adding-streaks)) |
+
+### 2.5 Calibration
+
+**Dials.**
+
+| Dial | Range | Applies to |
+|---|---|---|
+| Nearest-distractor ΔE_OK | 0.18 (easy) → 0.035 (hardest); never below 0.03 | Colour match |
+| Hue gap δ | 60° → 20° | Harmony |
+| Scaffold level | S0 → S4 | Harmony |
+| Chip count | 3 or 4 | Both |
+| Day-of-week shift | Mon bands +20%, Sun −15% | Both |
+
+**Before any real data: a simulated player.** For each round, run 2,000 simulated answers. The observer perceives each colour with Gaussian noise in OKLab (σ ≈ 0.025 to start) and, for harmony rounds, estimates the socket angle with noise set by scaffold (S0 0°, S1 8°, S2 15°, S3 22°, S4 30° to start). It picks the nearest chip. A plate is accepted only if every round's predicted success rate falls within ±7 points of its slot target in §2.2.
+
+**With real data.** Each pick increments Redis counters for its cell (`harmony | scaffold | δ`, or the ΔE band for match rounds). Every Sunday, before generating the next week:
+
+1. For each cell with at least 50 answers, compare observed success with the target.
+2. If it is off by more than 8 points, move that slot's δ by one 5° step (or its ΔE band by one step) in the correcting direction.
+3. Refit the observer's noise values so the simulation tracks reality.
+
+**What Journeys contributes.** The Journeys dashboard reports daily aggregates only: start rate, completion rate, sessions per user and median session duration ([Journeys dashboard](https://developers.reddit.com/docs/capabilities/analytics/journeys-dashboard)). Use those for the funnel. Targets: start rate above 60%, completion above 85%, median session 2–3 minutes. Per-round tuning comes from our own Redis counters, because Journeys does not expose per-event breakdowns.
+
+### 2.6 Scoring, streaks, trophies
+
+**Score.** Every run ends in one score, shown with windows lit and time: `2,410 · 10/12 in 1:48`. Players rank by score. (Decided 12 Nov; this replaces the earlier lit-then-time ranking.)
+
+| Part | Rule |
+|---|---|
+| Base | 100 for a correct round, 0 for a miss |
+| Quick bonus | Up to +50 on a correct round: full within 3 s, falling in a straight line to zero at 12 s, measured from when the round is fully drawn |
+| Run multiplier | Starts at ×1.0 and rises by 0.1 with each consecutive correct answer, capped at ×2.0. A miss resets it to ×1.0. This is what a miss costs beyond its own round, in place of lives |
+| Finale | Round 12 counts double |
+| Maximum | 3,075 (twelve correct, all within 3 s) |
+
+The running score and the current multiplier sit in the header next to the clock. On a correct answer the points earned rise from the chip into the score. The clock counts up, is always visible, pauses when the page is hidden and has no limit.
+
+**Leaderboard.** A named board for each plate, in the More sheet and reachable by tapping the standing line on the result card.
+
+- **Rows.** Rank, Reddit avatar, username, score, time. Top 10, then your own row with your rank ("41st of 1,204") if you are outside it.
+- **Avatars.** `reddit.getSnoovatarUrl(username)` on the server, cached per user when a run finishes. It returns nothing for users without an avatar; they get a disc in the colour of their best-matched round.
+- **Fastest.** One line above the board: "Fastest: u/x, 1:12". Only runs with at least 10 windows lit qualify, so random tapping cannot take it.
+- **Live.** The board refetches every 15 s while it is open. Devvit has a realtime capability, but polling is enough here and has fewer parts to fail.
+- **Who appears.** Logged-in players only. The first time a player finishes, the result card says "You're on today's board" with a "Hide me" control; hidden players keep their rank privately.
+- **Cheating.** The client holds the answers, and in a match round the right chip has the same hex as the target, so a script can score perfectly. No design prevents that in a perception game. The board therefore carries limits: the server re-scores every run, clamps round times to its own clock, discards any round answered in under 400 ms from the bonus, and moderators get a "Remove from leaderboard" action. I recommended against a named board for this reason; you chose it for the Reddit feel, which is a fair trade at hackathon scale.
+
+**Streak and tower.** A plate counts for the streak if finished before the next plate posts. Storage follows the Syllo pattern: one bit per day in a yearly bitfield. The tower has one storey per completed day; its 3×4 windows are that day's grid. A missed day leaves a bare scaffold storey, so the gap is visible but the tower is never lost.
+
+**Trophies as flair.** Milestones at 3, 7, 14, 30, 50 and 100 days, plus one glyph per shape whose Sunday finale you got right. Flair text example: `Tower 21 · ╱ △ □`. Flair background is the hex of the plate colour on the day the milestone was reached. Flair is opt-in, asked once on the first milestone, because the Devvit rules require consent "before making any modification to redditors' accounts" ([Devvit rules](https://developers.reddit.com/docs/devvit_rules)).
+
+### 2.7 Community features
+
+**Name today's colour.** The featured colour is the finale's answer.
+
+- The result card has a button, "Name this colour". It opens a native form (`showForm`) with one text field and a submit button labelled "Comment as u/you", so no typing happens inside the inline post. Submitting posts a top-level comment as the user: `**Dusty Plum** — my name for Plate № 14's colour`.
+- This matches the rule that user-entered text shown in the app must be published "with reportable, actionable attribution — such as posts or comments submitted as the user" ([Devvit rules, user actions](https://developers.reddit.com/docs/devvit_rules)).
+- Validation: 2–24 characters, at most three words, letters, spaces, hyphen and apostrophe only, no links or usernames, a bundled banned-word list with leetspeak normalisation, one name per user per plate, duplicates rejected with "already suggested, go upvote it".
+- At rollover a scheduler job reads each stored comment's `score`, skips removed or deleted ones, and crowns the highest (earliest wins ties). The winner is shown on the next day's start state ("Yesterday: *Dusty Plum*, named by u/x") and joins the pool of named colours used as colour-match targets in later plates, with credit.
+- Moderators get two comment menu actions: "Crown this colour name" and "Disqualify this colour name". An `onCommentDelete` trigger removes the entry, which honours user deletions.
+
+**Share result.** A button posts the grid as a reply to the app's stickied "Results" comment, as the user. The rules require exactly this: "For generic score comments, reply to a sticky comment." Lit rounds use the nearest coloured square emoji for that round's hue; misses are black.
+
+```
+Plate № 14 · 2,410 · 10/12 in 1:48 · streak 6
+🟧🟩🟦🟪
+🟨⬛🟥🟦
+🟩🟪⬛🟧
+```
+
+A second button opens the native share sheet (`showShareSheet`) for off-Reddit sharing.
+
+**Next week's palette.** A palette is the light the valley is seen in: ring lightness and chroma, the hue region favoured in match rounds, and the paper tone. From Thursday 09:00 UTC the result card's More sheet, and the played state of the post, show three or four candidates as swatch strips. One tap votes; one vote per user. All candidates are generated and validated for the full week before the vote opens, so any winner is ready. The vote locks Sunday 20:00 UTC.
+
+**Subscribe.** A separate "Join r/…" button in the More sheet, shown until used. The rules forbid merging it with any other action.
+
+### 2.8 End screen
+
+One card, no sequence of screens (the brief: "Don't overwhelm players with multiple end screens").
+
+One result, two actions.
+
+1. Today's storey with windows lighting in order, then the result as a sticker: the score large, `10/12 in 1:48` beneath it, and the streak.
+2. One result line in a dry voice, picked by result band. The tone is deadpan and never cruel. About 40 lines, all our own, hand-written, kept in `shared/lines.ts`, and chosen by plate number so everyone in a band sees the same line that day. The line is also the first line of the share comment.
+3. Standing: the avatars of the day's top three, then "41st of 1,204 · 62% got the finale". Tapping it opens the leaderboard.
+4. Two buttons: **Share** and **Name this colour**.
+5. **More** opens a sheet with the leaderboard, the distribution, the tower, the palette vote, Practice, the field guide and Join.
+
+For logged-out players, the two buttons are replaced by "Log in to keep your tower", which calls `showLoginPrompt` at this natural stopping point as the [logged-out guide](https://developers.reddit.com/docs/guides/logged-out-users) recommends. Their run is kept in `localStorage` and migrated on the next load.
+
+---
+
+## 3. Architecture
+
+### 3.1 Split
+
+| Layer | Runs | Contents |
+|---|---|---|
+| `src/shared` | Both | Pure TypeScript: colour maths, seeded PRNG, round generators, validator, simulated observer, scoring, types. No DOM, no Devvit imports |
+| `src/server` | Devvit serverless Node, Hono | Plate storage, runs, streaks, stats, Reddit API calls, scheduler, menu, triggers |
+| `src/client` | Webview iframe | One game UI (React 19) mounted by two entrypoints: `inline` (default) and `expanded` |
+
+The client calls `/api/*` with `fetch`; the server has a 30 s request limit, 4 MB payload, no streaming or websockets, and the client cannot make external requests ([Devvit Web](https://developers.reddit.com/docs/capabilities/devvit-web/devvit_web_overview)). So fonts are bundled, and sound is synthesised with WebAudio.
+
+**Inline and expanded.** The default entrypoint is the game itself, played in the post. The header's expand control calls `requestExpandedMode(event, 'expanded')`; in expanded mode the same control calls `exitExpandedMode(event)`. The two modes are separate documents, so nothing is handed over in memory: every pick is already stored on the server, and each view asks `/api/init` for the run and resumes at the current round with the stored clock. Time spent on the round in progress is carried in `localStorage`, falling back to restarting that round's time. To meet the inline budget, `inline.html` paints the start state from static HTML and inlined CSS, and the game bundle loads deferred. If Lighthouse is under 80 in M4, alias React to Preact for the inline entry before cutting features.
+
+**Answers and trust.** The client receives the full plate, including answers, so feedback is instant. Each pick is also posted to the server in the background and locked there on first write. The server re-scores from its own stored plate, and clamps each reported round time to the wall-clock time since the previous pick. This stops replays and impossible scores; it does not stop someone reading hex values, which no perception game can.
+
+**Colour output.** The engine emits sRGB hex strings, and the UI paints game colours from those, never from CSS `oklch()`. That keeps colours identical across standard and wide-gamut screens.
+
+### 3.2 Devvit features used
+
+| Feature | API | Doc |
+|---|---|---|
+| Custom post, two entrypoints | `reddit.submitCustomPost({ title, entry, postData, textFallback, styles })` | [Creating a custom post](https://developers.reddit.com/docs/capabilities/creating_custom_post) |
+| Inline ↔ expanded | `requestExpandedMode(event, 'expanded')`, `getWebViewMode()`, `exitExpandedMode(event)` from `@devvit/web/client` | [Launch screen customization](https://developers.reddit.com/docs/capabilities/server/launch_screen_and_entry_points/launch_screen_customization) |
+| Native form for the colour name | `showForm` from `@devvit/web/client` | [Forms](https://developers.reddit.com/docs/capabilities/client/forms) |
+| Post data (2 KB) | `postData` on create; `context.postData` on client | [Post data](https://developers.reddit.com/docs/capabilities/server/post-data) |
+| Redis | `redis` from `@devvit/web/server`: strings, hashes, sorted sets, `bitfield`, `hSetNX`, `watch/multi/exec` | [Redis](https://developers.reddit.com/docs/capabilities/server/redis) |
+| Scheduler | `scheduler.tasks` in `devvit.json`; `scheduler.runJob`, `listJobs`, `cancelJob` | [Scheduler](https://developers.reddit.com/docs/capabilities/server/scheduler) |
+| Triggers | `onAppInstall`, `onAppUpgrade`, `onCommentDelete` | [Triggers](https://developers.reddit.com/docs/capabilities/server/triggers) |
+| Menu actions | `menu.items` with `location`, `forUserType`, `endpoint`; respond with `UiResponse` | [Menu actions](https://developers.reddit.com/docs/capabilities/client/menu-actions) |
+| Comment as user | `reddit.submitComment({ id, text, runAs: 'USER' })`; `permissions.reddit.asUser: ["SUBMIT_COMMENT", "SUBSCRIBE_TO_SUBREDDIT"]` | [User actions](https://developers.reddit.com/docs/capabilities/server/userActions) |
+| Subscribe | `reddit.subscribeToCurrentSubreddit()` | same |
+| Avatars | `reddit.getSnoovatarUrl(username)` → URL or `undefined` | [RedditClient](https://developers.reddit.com/docs/api/redditapi/RedditClient/classes/RedditClient) |
+| Read votes | `reddit.getCommentById(id)` → `comment.score`, `comment.removed` | [Comment](https://developers.reddit.com/docs/api/redditapi/models/classes/Comment) |
+| Sticky comment | `comment.distinguish(true)` | same |
+| Flair | `reddit.setUserFlair({ subredditName, username, text, backgroundColor, textColor })` | [RedditClient](https://developers.reddit.com/docs/api/redditapi/RedditClient/classes/RedditClient) |
+| Pin the daily | `post.sticky(1)` | [Post](https://developers.reddit.com/docs/api/redditapi/models/classes/Post) |
+| Journeys | `telemetry` from `@devvit/analytics/client/reddit`; `createTelemetryRouter()` from `@devvit/analytics/server/reddit`; `permissions.journeys: true` | [Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys) |
+| Sharing | `showShareSheet({ title, text, data })`, `getShareData()` | [Logged-out guide](https://developers.reddit.com/docs/guides/logged-out-users) |
+| Share image | `media.upload({ url: dataUrl, type: 'image' })`, then `styles.shareImageUrl` | [Media uploads](https://developers.reddit.com/docs/capabilities/server/media-uploads) |
+| Text fallback | `textFallback: { text }` for old Reddit and search | [Text fallback](https://developers.reddit.com/docs/capabilities/server/text_fallback) |
+| Tests | `createDevvitTest()` from `@devvit/test/server/vitest` | [Testing](https://developers.reddit.com/docs/guides/tools/devvit_test) |
+
+Not used: payments, realtime, HTTP fetch, push notifications (gated beta for established games).
+
+`devvit.json` sketch:
+
+```json
+{
+  "name": "<app-slug, see §6.1>",
+  "post": { "dir": "dist/client", "entrypoints": {
+    "default": { "inline": true, "entry": "inline.html", "height": "tall" },
+    "expanded": { "entry": "expanded.html" } } },
+  "server": { "dir": "dist/server", "entry": "index.cjs" },
+  "permissions": { "redis": true, "media": true, "journeys": true,
+    "reddit": { "enable": true, "asUser": ["SUBMIT_COMMENT", "SUBSCRIBE_TO_SUBREDDIT"] } }
+}
+```
+
+### 3.3 Determinism and the plate pipeline
+
+**PRNG.** `sfc32` seeded from a `cyrb128` hash of `plate:v{generatorVersion}:{YYYY-MM-DD}:{attempt}`. Every function in the engine takes an `rng` argument. A lint rule bans `Math.random` in `src/shared`.
+
+**Pipeline**, run on the server by the weekly job and on install:
+
+1. Read the week's config: shape, palette, per-slot dials.
+2. For each date, generate 12 rounds from the seed.
+3. Validate (below). On failure, increment `attempt` and regenerate, up to 50 times.
+4. Store the finished plate as JSON. Stored plates are immutable, so later engine changes never alter a published or queued day.
+5. Keep at least 14 days queued.
+
+**Validation checks per round.**
+
+| Check | Rule |
+|---|---|
+| Gamut | Every colour is in sRGB without clipping |
+| Separation | Every pair of choices is at least ΔE_OK 0.04 apart (hard floor 0.03) |
+| Band | Answer-to-nearest-distractor distance is inside the slot's band |
+| Uniqueness | Exactly one choice satisfies the harmony within tolerance; mirrored valid positions are excluded |
+| Collision | No distractor within δ/2 of a visible corner's colour |
+| Predicted success | Simulated observer is within ±7 points of the slot target |
+| Colour-vision | Match rounds: answer and every distractor stay at least ΔE 0.025 apart under protan, deutan and tritan simulation ([Machado et al. 2009](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html)) |
+| Variety | Across the plate, answers cover at least five of six hue zones (reuses the original's hue-zone logic) |
+
+A dev script, `npm run plates:preview`, writes an HTML contact sheet of the next 28 plates with each round's ΔE, predicted success and any warnings, for you to eyeball.
+
+### 3.4 Redis schema
+
+Devvit Redis cannot list keys, so every collection has an index ([Redis key design](https://developers.reddit.com/docs/capabilities/server/redis)). Storage for unpublished apps is 100 MB per installation; this schema stays far under it.
+
+| Key | Type | Contents |
+|---|---|---|
+| `cfg` | hash | `epoch` (date of Plate № 1), `generatorVersion`, `currentPlate`, `resultsCommentId:{n}` |
+| `plate:{n}` | string | Plate JSON: date, week, shape, palette, 12 rounds with answers, featured hex |
+| `plate:byPost` | hash | `postId → n` |
+| `plate:post` | hash | `n → postId` |
+| `week:{isoWeek}` | string | Shape, palette id, per-slot dials |
+| `run:{n}:{userId}` | hash | `p0…p11` (choice, written with `hSetNX`), `t0…t11` (ms), `lit`, `score`, `ms` (total), `startedAt`, `doneAt`. Expires after 60 days |
+| `lb:{n}` | sorted set | `userId → score × 10⁶ + (999,999 − min(ms, 999,999))`, so order is score, then time; top 10 via `zRange` in reverse, rank via `zRank` / `zCard` |
+| `fast:{n}` | sorted set | `userId → ms`, only runs with at least 10 lit |
+| `lb:{n}:hidden` | hash | `userId → 1` for players who chose "Hide me" or were removed by a moderator |
+| `dist:{n}` | hash | `lit count → players` |
+| `stats:{n}` | hash | Per round: `r{i}:n`, `r{i}:c`, `r{i}:pick{k}`, `r{i}:ms` |
+| `calib` | hash | Cumulative per cell: `{shape}|S{k}|{δ}:n` and `:c`; `match|{band}:n` and `:c` |
+| `user:{id}` | hash | `name`, `avatar` (cached URL), `lbHidden`, `onboarded`, `storeys`, `bestStreak`, `flairOptIn`, `glyphs`, `cvd`, `sound`, `joined` |
+| `streak:{id}:{year}` | bitfield | One `u1` per day of year |
+| `mastery:{id}` | hash | Per shape: seen, correct, practice scaffold level |
+| `names:{n}` | sorted set | `commentId → createdAt` |
+| `names:{n}:users` | hash | `userId → commentId` (`hSetNX` enforces one per user) |
+| `names:{n}:norm` | hash | `normalisedName → commentId` (duplicate check) |
+| `name:{commentId}` | hash | `userId`, `username`, `text`, `plate`, `disqualified` |
+| `named` | hash | `n → {hex, name, by}`: canon colour names |
+| `vote:{week}` | string | Candidates JSON and status |
+| `vote:{week}:voters` | hash | `userId → candidateId` (`hSetNX` enforces one vote) |
+| `vote:{week}:tally` | hash | `candidateId → count` (`hIncrBy`) |
+
+### 3.5 Scheduler jobs
+
+Limit is 10 recurring jobs per installation; this uses three.
+
+| Task | Cron (UTC, see §9) | Does |
+|---|---|---|
+| `daily-rollover` | `0 9 * * *` | Queue `names-tally` for the closing plate. Create today's post if `plate:post` has no entry (idempotent). Pin it, add the stickied Results comment, top up the plate queue |
+| `weekly-lock` | `0 20 * * 0` | Close the vote, run the calibration step, write next week's config, generate and validate its plates, open nothing (the vote opens from `daily-rollover` on Thursdays) |
+| `watchdog` | `15 * * * *` | If today's post is missing, run the rollover. If the queue is under 7 days, top up |
+| `names-tally` | one-off via `runJob` | Reads up to 40 comments per run, saves a cursor, re-queues itself until done, then crowns the winner |
+
+### 3.6 Journeys events
+
+A journey is one plate run. `Journey.Start` must be "an explicit user action (like pressing 'Play')" and events fire on `touchEnd`/`click`, never on views ([guidelines](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys)).
+
+| Event | When | Payload |
+|---|---|---|
+| `App.Ready` | The game is interactive, in either mode | none |
+| `Journey.Start` | Player taps Play and round 1 is drawn | none |
+| `Journey.Progress` | After each answered round | `progress: (i+1)/12`, `action: "round"`, `actionDetails: "r05|triangle|S1|hit"` |
+| `Journey.Interaction` | `name_submit`, `share_comment`, `share_sheet`, `vote`, `join`, `practice_start`, `cvd_toggle`, `flair_optin`, `expand`, `collapse`, `more_open`, `leaderboard_open` | `action`, optional `actionDetails` |
+| `Journey.End` | Round 12 answered | `complete: true`, `game: { win: finaleCorrect, score }` |
+
+No usernames or free text go in any field. Each call's receipt status is logged; until the app is allowlisted the expected status is `JOURNEY_RECEIPT_DENIED_NOT_ALLOWLISTED` ([receipts](https://developers.reddit.com/docs/capabilities/analytics/journeys-receipts)). Journey maps "must be reviewed and approved prior to activation", so the repo carries a `JOURNEY_MAP.md` ready to submit.
+
+### 3.7 Moderation and compliance
+
+| Concern | Handling |
+|---|---|
+| Free-text names | Never shown in-app unless they exist as a Reddit comment by the user, so Reddit's report and removal tools apply. Removed or deleted comments drop out at tally and on `onCommentDelete` |
+| App-account fallback before approval | After `submitComment`, if `comment.authorName` is not the current user, edit the comment to append "— suggested by u/name" |
+| Consent | Every user action has its own button whose label says it posts as the user; nothing is automatic; none gates play |
+| Leaderboard | Shows only username and avatar, which are already public on Reddit. Players can hide themselves; moderators can remove an entry |
+| Mod overrides | Comment menu: crown, disqualify. Post menu: remove a player from the leaderboard. Subreddit menu: post today's plate now, regenerate queue, calibration report, open or lock vote |
+| Inline rules | Tap only, no scroll, `touch-action: pan-y`, first paint under 1 s, Lighthouse above 80 ([view modes](https://developers.reddit.com/docs/capabilities/server/launch_screen_and_entry_points/view_modes_entry_points), [scroll traps](https://developers.reddit.com/docs/guides/best-practices/scroll-traps)) |
+| Sound | Off until a tap, mute button, muted on `visibilitychange` |
+| README | Root `README.md` describing the game and how to play (required by both the hackathon rules and the Devvit rules) |
+
+---
+
+## 4. Project structure and port map
+
+### 4.1 Tree
+
+```
+chromatic_devvit/
+├── devvit.json
+├── README.md            # player-facing, required for submission
+├── PORTING.md           # before/after trail
+├── JOURNEY_MAP.md
+├── legacy/              # verbatim import from chromatic-valley@5d2801f, excluded from build
+├── design/              # style-round candidates (S1)
+├── scripts/plates-preview.ts
+└── src/
+    ├── shared/
+    │   ├── color/       # hsl.ts (ported), oklab.ts, cvd.ts, gamut.ts
+    │   ├── rng.ts
+    │   ├── engine/      # rounds/{match,bridge,triangle,square,fan,arrow,stair,crossing}.ts
+    │   │                # plate.ts, validate.ts, observer.ts, scoring.ts, runReducer.ts
+    │   ├── config.ts    # slot targets, dials, palettes, shape calendar
+    │   ├── names.ts     # validation and normalisation
+    │   ├── lines.ts     # hand-written result lines
+    │   ├── api.ts       # request and response types
+    │   └── types.ts
+    ├── server/
+    │   ├── index.ts
+    │   ├── routes/      # api.ts, scheduler.ts, menu.ts, forms.ts, triggers.ts
+    │   └── core/        # plates.ts, runs.ts, streaks.ts, stats.ts, names.ts,
+    │                    # votes.ts, flair.ts, posts.ts, calibrate.ts
+    └── client/
+        ├── inline.html, inline.tsx       # default entry; static first paint
+        ├── expanded.html, expanded.tsx   # same App, full screen
+        ├── styles/      # tokens.css, base.css
+        ├── fonts/       # subset woff2
+        ├── state/       # useRun.ts, api.ts, telemetry.ts, storage.ts
+        ├── audio/synth.ts
+        └── ui/          # Chip, HueRing, ShapeOverlay, MatchStage, HarmonyStage,
+                         # RunHeader, RunClock, ResultCard, MoreSheet, Leaderboard, Tower, FieldGuide,
+                         # Practice, Prologue
+```
+
+### 4.2 File-by-file map
+
+| Original | Status | Destination and change |
+|---|---|---|
+| `src/utils/colorUtils.ts` | Adapted | `shared/color/hsl.ts`. Conversions as-is. Every `Math.random()` replaced by an `rng` parameter. `colorDistance` renamed `hslDistance` and kept only for the legacy tests. Harmony helpers reimplemented on OKLCH in `engine/rounds` |
+| `src/types/index.ts` | Adapted | `shared/types.ts`. Round types kept; `timeLeft` replaced by elapsed `ms`; `scaffold`, `Plate`, `Run` added; screen and tutorial types dropped |
+| `src/constants/theme.ts` | Split | `GAME_CONFIG` and `HARMONY_CONFIG` → `shared/config.ts`, with unlock thresholds replaced by the calendar. Named palettes kept as the seed pool for match targets. UI colours rewritten as `tokens.css` |
+| `src/hooks/useGame.ts` | Adapted and rewritten | Eight round generators → pure functions in `engine/rounds`. Scoring → `engine/scoring.ts`. Countdown, lives, level ramp, unlock logic dropped. State machine rewritten as `runReducer.ts` |
+| `src/hooks/useStorage.ts` | Rewritten | Redis through the API; `localStorage` only for logged-out runs |
+| `src/hooks/useSound.ts`, `SoundContext.tsx` | Rewritten | WebAudio synth; `expo-av` assets dropped |
+| `src/hooks/useHaptics.ts` | Rewritten | `navigator.vibrate` where available |
+| `src/hooks/useTutorial.ts`, `TutorialOverlay`, `ContextualTutorial`, `HarmonyIntroduction`, `HarmonyUnlockBanner` | Dropped | Replaced by prologue and scaffolds |
+| `ColorWheel.tsx`, `ColorWheelChallenge.tsx` | Rewritten | `HueRing` and `ShapeOverlay` in DOM SVG |
+| `HarmonyChallenge.tsx`, `HarmonyPalette.tsx` | Rewritten | `HarmonyStage` |
+| `ColorMatchChallenge.tsx`, `TargetColor.tsx`, `ColorButton.tsx` | Rewritten | `MatchStage`, `Chip` |
+| `Monument.tsx`, `MiniCastle.tsx`, `ProgressiveCastle.tsx` | Adapted | `Tower`. `react-native-svg` paths carry over to DOM `<svg>` nearly unchanged; the growth logic is new |
+| `GameHeader.tsx` | Rewritten | `RunHeader` with 12 window pips, clock, expand, menu |
+| `Timer.tsx` | Rewritten | `RunClock`: counts up, no limit |
+| `Feedback.tsx`, `StreakCelebration.tsx` | Rewritten | Folded into stage animations and the result card |
+| `LivesIndicator.tsx`, `BackgroundShapes.tsx`, `ComplementaryScreen.tsx` | Dropped | No lives; decorative backgrounds compete with the game colours |
+| `ZenModeSelector.tsx` | Adapted | Shape picker in `Practice` |
+| `StartScreen`, `GameScreen`, `ResultScreen`, `StatsScreen`, `ScoreHistoryScreen` | Rewritten | start state, run view, `ResultCard`, `MoreSheet` with `Tower` |
+| `__tests__/colorUtils.test.ts` (30 tests) | As-is, then extended | Vitest; passes against `hsl.ts` with a seeded rng |
+| `__tests__/gameLogic.test.ts` (33 tests) | Adapted | Config, scoring and difficulty tests ported; `renderHook` tests rewritten against the reducer |
+| `app/`, Expo, EAS, Metro, Babel config | Dropped | |
+
+### 4.3 Before/after trail
+
+1. `git init` in this directory. Commit 1: the React template, unmodified (`reddit/devvit-template-react@d6ca73a`).
+2. Commit 2: copy `src/utils`, `src/types`, `src/constants`, `src/hooks/useGame.ts` and `src/__tests__` from `chromatic-valley@5d2801f71f6a579173b2e704a7a37edd8e2a1ac9` (last commit 2026-01-21) into `legacy/`, byte-for-byte. Tag it `port-baseline`.
+3. Everything after the tag is hackathon work. `PORTING.md` records the source hash, the table above, and the output of `git diff --stat port-baseline..HEAD` at submission.
+4. The original repo is not touched.
+
+---
+
+## 5. Onboarding and visual design
+
+### 5.1 Onboarding
+
+There are no instruction screens. Total instructional text a new player reads before playing: the Play button, then three stage labels ("Match this colour", "Match this colour", "Finish the bridge").
+
+| Moment | What teaches |
+|---|---|
+| Start state | One button |
+| Prologue round 1 | Two chips, one obviously right. Teaches the verb |
+| Prologue round 2 | Four chips. A miss shows the two colours edge to edge, which teaches the reveal |
+| Prologue round 3 | Ring draws itself, bridge extends to a pulsing socket. Teaches "the shape points at the answer" |
+| New shape (round 5, any day) | S0, so it is a colour match to a place on the ring |
+| Wrong harmony answer | Lopsided shape, then the true one |
+| Hesitation (6 s idle) | Socket pulses and the ring beneath it brightens once. No text |
+| Shape's name | Appears after the first correct answer |
+| Field guide | Blank outlines for unmet shapes; fills in as you go |
+
+### 5.2 Visual direction
+
+**The look is not decided.** It is chosen in a style round (milestone S1, §6) from three candidates built as static pages. The winner's tokens then apply everywhere. Nothing in the engine, the server or the component structure depends on the choice, so S1 runs in parallel with M2.
+
+**Style round.** Each candidate draws the same four frames with real engine colours: inline start, a match round, a harmony round at S1, and the result card. Each frame is shown at 390×512 (inline on a phone), 720×512 (inline on desktop) and 390×844 (expanded), in light and dark. The pages are live, not flat images: tapping a chip plays the pick, the correct state and the miss state, because movement and the way a correct answer is marked are part of what you are choosing. Output is one HTML page per candidate in `design/`, plus one page showing all three side by side. You pick one, or one with named borrowings from another. The wordmark is a placeholder until the name is chosen (N0).
+
+Each candidate starts from this game's own objects (the wheel, the shapes, the tower, the numbered plates), not from another game. The screenshots in `visual_references/` record what you liked while play-testing; they are not style sources, and no candidate should resemble them.
+
+| Candidate | Starting point | Description |
+|---|---|---|
+| A. Instrument | The wheel as a measuring tool | Fine drawn line on a neutral ground. Game colours are the only colour on screen. Precise, quiet, numerals in a mono face |
+| B. Swatch | The chip as a physical paint card | Flat solid blocks, heavy type, pieces that look placed by hand. Bold and tactile |
+| C. Window | The tower's lit windows | Dark-first. Colour appears as light: the target fills the stage, the UI recedes, the result is one large numeral |
+
+These are briefs, not specifications. The designing agent may push each one further, provided the three stay clearly different from each other.
+
+**Rules every candidate must meet.**
+
+- **Surround.** The ground touching chips and ring is near-neutral (OKLCH chroma at most 0.03) in both themes, because a tinted surround shifts how the game colours look. S1 measures this for each candidate. Chips keep a hairline border so light colours keep an edge.
+- **Theme.** Follow `prefers-color-scheme`, and set `styles.backgroundColor` and `backgroundColorDark` on the post so there is no flash while the iframe loads.
+- **Type.** At most two self-hosted, subset faces with open licences (external font requests are blocked). Sizes use `clamp()`; nothing below 14 px.
+- **Header.** At most three controls: clock, expand or collapse, menu. Mute, Hue marks and the field guide live in the menu.
+- **No pop-ups.** No modal tutorials, no instruction cards, no coach marks.
+- **Avoid.** Tailwind defaults (remove Tailwind from the template; write CSS against tokens), rounded-card-with-shadow layouts, gradient buttons, emoji as icons, Snoo or any Reddit iconography.
+
+**Layout, the same for every candidate.** One game UI runs in two sizes. Inline is the default; expanding is the player's choice and can be undone (§3.1).
+
+- **Inline (tall, 512 px high, 288–880 px wide).** Three bands: header 40 px (plate number, 12 pips, score with multiplier, clock, expand, menu), stage about 270 px (target swatch or ring), tray about 180 px (chips at least 56 px, 2×2 or one row). Before play the stage shows the week's shape on a small ring, with Play, and "1,204 played". After play it shows the result card. Everything fits; nothing scrolls. From 600 px wide, stage and tray sit side by side.
+- **Expanded.** The same three bands sized in `dvh`, chips at least 72 px. On desktop the layout reflows to use the width up to 960 px. The header's expand control becomes collapse.
+
+**Motion and sound.** CSS transitions and the Web Animations API only; no animation library. Correct round: 700 ms to the next. Wrong: 1,400 ms (the original's 2,500 ms felt long). The clock stops during these transitions. `prefers-reduced-motion` swaps movement for fades. Each hue maps to a pitch, so a completed shape plays as a chord.
+
+**Voice.** The game speaks once per run, in one dry line on the result card (§2.8). Everything else is labels. The lines are written by hand, not generated at run time, and you approve the list.
+
+**Colour-vision mode.** A setting called "Hue marks". Each chip and ring dot carries a small glyph for its hue family (six families, six shapes), so red and green can never be confused, while telling two nearby hues apart still takes the eye. Combined with the validator's simulated-deficiency check on match rounds, every plate is solvable in this mode. The marks are drawn in the chosen style's own line so they read as part of the design.
+
+---
+
+## 6. Implementation plan
+
+Each milestone is sized for one agent session and ends with `npm run test:types`, lint and tests green. Core is complete at the end of M5. N0 and S1 run beside the build and each ends with a decision from you.
+
+| # | Milestone | Target | Acceptance criteria |
+|---|---|---|---|
+| N0 | Name brainstorm (smaller model) | Fri 13 Nov; your pick by **Fri 20 Nov** | Brief in §6.1. Output is `NAMING.md`: 20 candidates, then a shortlist of five with subreddit, app-slug and app-store checks. Nothing else waits on it until the public subreddit is created in M5 |
+| M0 | Scaffold and trail | Fri 13 Nov | Template commit, `legacy/` import, `port-baseline` tag, `PORTING.md`. `npm run dev` shows the template post in a dev subreddit under a throwaway app slug. Every item in §9 checked against installed types and this plan corrected |
+| M1 | Colour core | Sat 14 Nov | `oklab.ts`, `gamut.ts`, `rng.ts`, `hsl.ts`. 30 legacy colour tests pass on Vitest. New tests: hex↔OKLCH round-trip within 1/255; `deltaEOK` matches reference values; same seed gives same sequence; no `Math.random` in `shared` |
+| S1 | Style round | Sat–Sun 14–15 Nov; your pick by **Mon 16 Nov** | Three candidates from §5.2 as static pages in `design/`, four frames each at three sizes, light and dark, using colours from M1. Surround chroma measured and reported per candidate. After your pick: `tokens.css` and the two font files committed |
+| M2 | Engine | Sun–Mon 15–16 Nov | Match plus Bridge and Triangle generators, S0–S2. `validate.ts`, `observer.ts`, `plate.ts`, `scoring.ts`, `runReducer.ts`. Same date always yields a byte-identical plate. 60 generated plates all pass validation. `plates:preview` writes the contact sheet |
+| M3 | Server | Tue 17 Nov | Plate queue in Redis on install. `/api/init`, `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
+| M4 | Run loop, inline and expanded | Wed–Thu 18–19 Nov | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. **Decision point:** you play it both ways and confirm inline stays the default |
+| M5 | Start, result, tower | Fri–Sat 20–21 Nov | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, and the More sheet with the leaderboard (avatars, your row, fastest line, 15 s refresh, Hide me). Result lines drafted for your approval. Streak and tower persist across days. Public subreddit and final app slug created with the chosen name; Plate № 1 queued for Monday. **Core complete** |
+| M6 | Community | Sun–Mon 22–23 Nov | Share-as-comment under the stickied Results comment. Name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
+| M7 | Telemetry and stats | Tue 24 Nov | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
+| M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining five shapes; scaffolds S3 and S4; prologue; field guide; practice with per-player staircase; shape-name reveal. Each shape has generator tests for uniqueness and mirrored-answer exclusion |
+| M9 | Palette vote and weekly lock | Sat–Sun 28–29 Nov | Three validated candidates each week. One vote per user enforced. Voting works by tap in the More sheet. `weekly-lock` picks the winner, runs the calibration step and queues next week |
+| M10 | Flair | Mon 30 Nov | Opt-in prompt on first milestone; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
+| M11 | Accessibility | Tue–Wed 1–2 Dec | Hue marks mode. Colour-vision check in the validator. Keyboard play (1–4, Enter) on desktop. Every chip has an accessible name. Text contrast at least 4.5:1 in both themes. Reduced-motion path |
+| M12 | Polish | Thu–Sun 3–6 Dec | Sound synth and mute. Share image per plate. Logged-out flow with login prompt and migration. Watchdog job. Manual pass on iOS app, Android app, mobile web and desktop in both themes, inline and expanded. Lighthouse re-run |
+| M13 | Submission | Mon 7 Dec | Checklist in §7 complete. Tuesday 8 Dec is buffer only |
+
+Running from Monday 23 Nov: check the day's post each morning, read the calibration report, and note any change made in `PORTING.md`. That log is evidence for the "significantly updated" explanation.
+
+### 6.0 Handoff: how to run this plan
+
+Planning is finished. From here each row of the table is one session with an implementing model.
+
+**Session prompt.** Start every session with: "Read `PLAN.md`. Do milestone M‹n› only. Stop when its acceptance criteria pass, list anything in the plan you found to be wrong, and correct the plan." The agent should not start the next milestone on its own.
+
+**Order for the next four days.**
+
+1. **N0, today or Fri 13 Nov.** Give §6.1 to a small model. No code. You read `NAMING.md` and pick by Fri 20 Nov.
+2. **M0, Fri 13 Nov.** Needs you first: a Reddit developer account, `npx devvit login`, a private dev subreddit, and Node 24. Then the agent scaffolds.
+3. **M1, Sat 14 Nov.** Colour core.
+4. **S1, Sat–Sun 14–15 Nov,** in a separate session from M2. You open the three pages in `design/` on your phone and pick by Mon 16 Nov.
+5. **M2, Sun–Mon 15–16 Nov.** Engine. Open the contact sheet from `npm run plates:preview` and check the plates look fair.
+
+**Which model.** A mid-tier model is enough for N0, M0, M1, M3, M6, M7, M9, M10 and M13. Use the strongest model you have for M2 (the validator and simulated player are where subtle errors hide), S1 (taste), and M4 (the feel of the run and the inline budget).
+
+**Your checkpoints.** Name by 20 Nov. Style by 16 Nov. Inline versus expanded default at M4. Result lines at M5. Create the public subreddit at M5. From 23 Nov, a look at each morning's post.
+
+### 6.1 Naming brief (N0)
+
+"Chromatic Valley" is a working title. It leans on Monument Valley, and an iOS game called "Chromatic: Color Puzzles" already exists. The code must not depend on the name: one `GAME_NAME` constant, no name in file paths, Redis keys or the PRNG seed, and post titles are "Plate № N" whatever the game is called.
+
+Give the brainstorming model this brief:
+
+- **The game.** A daily colour-perception game on Reddit. Players match colours by eye and complete harmonies drawn as shapes on a hue wheel. Each day adds a storey to a personal tower. The community names each day's colour.
+- **Avoid.** "Hue", "Color" or "Colour", "Chromatic", "Valley", and anything ending in "-dle". Reddit already has r/ColorPuzzleGame, r/ColorMaps, r/HueBlocks and r/DesignerEye; the web has Hued, Huedle, Hexcodle, Colorfle, Colordle and Dialed.
+- **Must work as** a subreddit name (letters, digits and underscores, 21 characters at most), a Devvit app slug (confirm the length limit in M0), and a spoken word ("have you done today's …?").
+- **Directions to explore.** The wheel and its shapes; the eye and judgement; the tower and its lit windows; plates and printing; the act of naming colours.
+- **Rejected already.** Undertone, Wheelwright, Kindred.
+- **Output.** Twenty candidates with one line of reasoning each. Then five finalists, each checked for: subreddit free, no game of that name on Reddit, the App Store or Google Play, and no trademark that is obvious from a search.
+
+---
+
+## 7. Submission checklist
+
+**Required by the rules** ([rules §5](https://redditgameofday2026.devpost.com/rules)).
+
+- [ ] App uploaded with `devvit upload`, **not** published. App listing link: `developers.reddit.com/apps/<app-slug>`.
+- [ ] Public subreddit with **fewer than 200 members**, app installed, with a link to the subreddit and to one post running the game.
+- [ ] `README.md` in the app root describing the game and how to play, written for non-developers.
+- [ ] Text description of features and functionality.
+- [ ] Port declared in the submission ("Make sure to note your game is a port when you submit").
+- [ ] Explanation of how the project was significantly updated during the submission period.
+
+**Optional but worth doing.**
+
+- [ ] Video under one minute on YouTube. Judges "may choose to judge based solely on the text description, images, and video".
+- [ ] Public repository link.
+- [ ] Developer feedback survey (separate $200 prize).
+
+**Subreddit setup.**
+
+- [ ] User flair enabled; app account has flair and post permissions.
+- [ ] Today's plate pinned; a pinned text post explaining the weekly rhythm, the naming rule and the vote.
+- [ ] Post flair for Plate, Announcement and Feedback.
+- [ ] At least two weeks of daily posts visible, with named colours and one completed palette vote.
+- [ ] Sidebar: one-paragraph description, link to the original repo, how to report a problem.
+
+**"Significant update" write-up.** Lead with the comparison, then the list.
+
+- Platform: Expo/React Native app to Devvit Web; new server, Redis persistence, scheduler.
+- Format: endless countdown run to a shared daily plate with weekly rhythm, playable in the feed.
+- Colour model: HSL to OKLCH with perceptual validation.
+- Harmonies: swatch quiz to shapes on a wheel with fading scaffolds.
+- New: tower, flair trophies, colour naming, palette vote, share grid, colour-vision mode, telemetry.
+- Evidence: `port-baseline` tag, `PORTING.md`, diff statistics, commit dates.
+
+**What to show judges.** The demo link should be the current day's post. A judge who plays once must meet, in order: a one-tap start, the prologue, one new shape taught and tested, the result card, and one community action. The pinned post and the visible history of named colours carry the "Daily Content" and "Reddit-y" criteria for judges who do not return a second day.
+
+---
+
+## 8. Decisions and open questions
+
+**Decided on 12 Nov** after you played the competitors (`COMPETITORS.md`, `visual_references/`).
+
+| Topic | Decision |
+|---|---|
+| Timer | A visible count-up clock. No countdown, no time limit |
+| Lives | None. A miss scores zero and resets the run multiplier (§2.6) |
+| Score | Points with a quick-answer bonus and a run multiplier; maximum 3,075 (§2.6) |
+| Leaderboard | Named top 10 per plate with Reddit avatars, score and time, refreshed while open (§2.6) |
+| Visual style | Chosen in the style round S1 from three candidates (§5.2) |
+| Full screen | Inline is the default. Expand and collapse are always available. Reviewed at M4 once you can play both |
+| Name | "Chromatic Valley" is a working title. Brainstorm N0, your pick by Fri 20 Nov (§6.1) |
+| Round count | 12 for launch; tuned from completion data after the first week |
+
+**Still open.**
+
+1. **Rollover at 09:00 UTC.** Fine, or do you want a different hour?
+2. **Asking Reddit for allowlisting.** Are you willing to ask in the Devvit Discord whether hackathon entries can be allowlisted for Journeys and user actions without publishing? It decides whether judges see real telemetry and user-authored comments.
+3. **Was the original ever public as a playable build?** The repo has a GitHub Pages deploy workflow. It does not affect eligibility (you own it), but the port declaration should describe it accurately.
+4. **Public repo for the new project?** I recommend yes; the trail in §4.3 is more convincing when judges can see it.
+
+---
+
+## 9. To verify in M0
+
+The docs are silent or inconsistent on these. Check each against the installed package types or a playtest before building on it.
+
+| Item | What I found |
+|---|---|
+| App slug | I believe the slug is fixed when the app is first uploaded, so development uses a throwaway slug and the final app is created in M5. Confirm, and confirm the slug's length limit |
+| Returning from expanded mode | Not documented whether the inline view reloads after `exitExpandedMode`. If it does not, refresh the run on `visibilitychange` and `focus` |
+| `showForm` from an inline view | Confirm the native form opens over an inline post on iOS, Android and web |
+| Avatar images in the webview | `getSnoovatarUrl` is documented; whether the client may load that image host inside the webview is not. If blocked, use the coloured disc for everyone |
+| Cron timezone | Not stated in the scheduler doc. Assumed UTC |
+| Inline entrypoint config | The template uses `"inline": true`; the configuration page lists only `entry` and `height`. Follow the template and the JSON schema |
+| `@devvit/analytics` | Not in the template's dependencies. Confirm the package name and the client method for `App.Ready`; the doc names `startJourney`, `progress`, `interaction`, `endJourney`, `getActiveJourneyId`, `setJourneyId` |
+| `showLoginPrompt` import | The guide imports it from `@devvit/client`, but other client functions from `@devvit/web/client` |
+| `shareImageUrl` placement | One doc puts it under `styles`, another at the top level of `submitCustomPost` |
+| Flair text length and permissions | Not documented. Reddit's limit is 64 characters as far as I know. Confirm the app account can set flair |
+| `comment.score` | Documented as "upvotes minus downvotes, or `0` when unavailable". Confirm it is populated for the app |
+| `comment.distinguish(true)` | Confirm it works for a comment authored by the app account |
+| `node:zlib` on the server | Needed to encode the share PNG without native packages. If unavailable, drop the share image |
+| Server framework | Docs prose says Express; the template ships Hono. Use Hono |
+| Node version | Template requires Node 24 or later |

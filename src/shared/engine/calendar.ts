@@ -2,7 +2,13 @@
  * Dates, plate numbers and the weekly shape calendar. All dates are UTC
  * `YYYY-MM-DD` strings; the plate's identity is its date, not the player's clock.
  */
-import { BUILT_SHAPES, EPOCH, GENERATOR_VERSION } from '../config';
+import {
+  BUILT_SHAPES,
+  EPOCH,
+  GENERATOR_VERSION,
+  ROLLOVER_HOUR_UTC,
+  SHAPE_CALENDAR,
+} from '../config';
 import type { Shape, Weekday } from '../types';
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -63,4 +69,33 @@ export const weekShapes = (
   if (shape === undefined) throw new Error('Empty shape calendar');
   const earlier = [...new Set(calendar.slice(0, w))].filter((s) => s !== shape);
   return { shape, earlier };
+};
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * The date of the plate that is live at `nowMs`: plates roll over at
+ * `ROLLOVER_HOUR_UTC`, so before that hour it is still yesterday's.
+ */
+export const plateDateAt = (nowMs: number): string =>
+  new Date(nowMs - ROLLOVER_HOUR_UTC * HOUR_MS).toISOString().slice(0, 10);
+
+/** When a plate's day ends: the next plate's rollover, as epoch ms. */
+export const plateClosesAt = (date: string): number =>
+  (dayNumber(date) + 1) * DAY_MS + ROLLOVER_HOUR_UTC * HOUR_MS;
+
+/**
+ * Why `generatePlate(date)` cannot build this date yet, or null if it can:
+ * the week is past the calendar, or its shape (or a review shape) has no
+ * generator. The queue stops at the first such date (PLAN §9.2).
+ */
+export const unbuildableReason = (
+  date: string,
+  calendar: readonly Shape[] = SHAPE_CALENDAR
+): string | null => {
+  const { week } = dateInfo(date);
+  if (week >= calendar.length) return `week ${week + 1} is past the calendar`;
+  const { shape, earlier } = weekShapes(week, calendar);
+  const missing = [shape, ...earlier].filter((s) => !BUILT_SHAPES.includes(s));
+  return missing.length === 0 ? null : `no generator for ${missing.join(', ')}`;
 };

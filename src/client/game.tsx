@@ -1,78 +1,195 @@
+/**
+ * M3 server probe: a throwaway page that drives /api/init, /api/run/start,
+ * /api/run/pick and /api/run/finish so the server can be tried in
+ * r/Culori_dev. It has no design on purpose; M4 replaces it with the real
+ * run loop.
+ */
 import './index.css';
 
-import { StrictMode } from 'react';
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { navigateTo } from '@devvit/web/client';
-import { useCounter } from './hooks/useCounter';
+import type {
+  ErrorResponse,
+  FinishResponse,
+  InitResponse,
+  PickResponse,
+  RunView,
+  StartResponse,
+} from '../shared/api';
+import type { Round } from '../shared/types';
+
+type Loaded = Extract<InitResponse, { status: 'ok' }>;
+
+const post = async <T,>(
+  path: string,
+  body: object = {}
+): Promise<T | ErrorResponse> => {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+};
+
+export const Swatch = ({ hex, label }: { hex: string; label?: string }) => (
+  <div className="flex flex-col items-center gap-1">
+    <div
+      className="w-12 h-12 border border-gray-400"
+      style={{ background: hex }}
+    />
+    {label ? <span className="text-xs">{label}</span> : null}
+  </div>
+);
+
+export const Prompt = ({ round }: { round: Round }) =>
+  round.kind === 'match' ? (
+    <div className="flex flex-col items-center gap-1">
+      <span>Match this colour ({round.tier})</span>
+      <Swatch hex={round.goal.hex} />
+    </div>
+  ) : (
+    <div className="flex flex-col items-center gap-1">
+      <span>
+        Finish the {round.shape} · S{round.scaffold} · socket{' '}
+        {Math.round(round.socket)}°
+      </span>
+      <div className="flex gap-2">
+        {round.corners.map((c) => (
+          <Swatch key={c.hex} hex={c.hex} label={`${Math.round(c.h)}°`} />
+        ))}
+      </div>
+    </div>
+  );
 
 export const App = () => {
-  const { count, username, loading, increment, decrement } = useCounter();
+  const [init, setInit] = useState<InitResponse | null>(null);
+  const [run, setRun] = useState<RunView | null>(null);
+  const [log, setLog] = useState<string[]>([]);
+  const roundStart = useRef(0);
+  const note = (s: string) => setLog((l) => [s, ...l].slice(0, 8));
+
+  useEffect(() => {
+    void fetch('/api/init')
+      .then((r) => r.json())
+      .then((d: InitResponse) => {
+        setInit(d);
+        if (d.status === 'ok') setRun(d.run);
+        roundStart.current = performance.now();
+      });
+  }, []);
+
+  const start = useCallback(async () => {
+    const d = await post<StartResponse>('/api/run/start');
+    if (d.type === 'error') return note(d.message);
+    setRun(d.run);
+    roundStart.current = performance.now();
+  }, []);
+
+  const pick = useCallback(async (round: number, choice: number) => {
+    const ms = Math.round(performance.now() - roundStart.current);
+    const d = await post<PickResponse>('/api/run/pick', { round, choice, ms });
+    if (d.type === 'error') return note(d.message);
+    note(
+      `r${round + 1}: ${d.correct ? 'hit' : 'miss'} · sent ${ms} ms, stored ${d.pick.ms} ms${d.duplicate ? ' (duplicate)' : ''}`
+    );
+    setRun(d.run);
+    roundStart.current = performance.now();
+  }, []);
+
+  const finish = useCallback(async () => {
+    const d = await post<FinishResponse>('/api/run/finish');
+    if (d.type === 'error') return note(d.message);
+    setRun(d.run);
+    note(`streak ${d.streak.current}, best ${d.streak.best}`);
+  }, []);
+
+  if (init === null) return <p className="p-4">Loading…</p>;
+  if (init.status === 'no-plate') {
+    return (
+      <p className="p-4">
+        This post has no plate. Use the subreddit menu: "Post today's plate
+        now".
+      </p>
+    );
+  }
+  const loaded: Loaded = init;
+  const { plate } = loaded;
+  const next = run?.picks.length ?? 0;
+  const round = plate.rounds[next];
+
   return (
-    <div className="flex relative flex-col justify-center items-center min-h-screen gap-4 bg-white dark:bg-gray-900">
-      <img
-        className="object-contain w-1/2 max-w-[250px] mx-auto"
-        src="/snoo.png"
-        alt="Snoo"
-      />
-      <div className="flex flex-col items-center gap-2">
-        <h1 className="text-2xl font-bold text-center text-gray-900 dark:text-gray-100">
-          {username ? `Hey ${username} 👋` : ''}
-        </h1>
-        <p className="text-base text-center text-gray-600 dark:text-gray-300">
-          Edit{' '}
-          <span className="bg-[#e5ebee] dark:bg-gray-700 px-1 py-0.5 rounded">
-            src/client/game.tsx
-          </span>{' '}
-          to get started.
+    <div className="flex flex-col gap-3 p-4 min-h-screen bg-white text-gray-900 dark:bg-gray-900 dark:text-gray-100">
+      <h1 className="font-bold">
+        Plate {plate.number} · {plate.date} · {plate.shape} · server probe (M3)
+      </h1>
+      <p className="text-sm">
+        {loaded.user ? `u/${loaded.user.username}` : 'logged out'} · streak{' '}
+        {loaded.streak?.current ?? 0} · closes{' '}
+        {new Date(loaded.closesAt).toISOString().slice(0, 16)}Z
+      </p>
+      {run ? (
+        <p className="text-sm">
+          Score {run.score} · {run.lit}/{run.picks.length} lit ·{' '}
+          {(run.ms / 1000).toFixed(1)} s · ×
+          {(run.multiplierTenths / 10).toFixed(1)}
+          {run.done
+            ? ` · done${run.standing ? ` · rank ${run.standing.rank} of ${run.standing.of}` : ' · not on board (late)'}`
+            : ''}
         </p>
-      </div>
-      <div className="flex items-center justify-center mt-5">
+      ) : null}
+      {!run?.started ? (
         <button
-          className="flex items-center justify-center bg-[#d93900] dark:bg-orange-600 text-white w-14 h-14 text-[2.5em] rounded-full cursor-pointer font-mono leading-none transition-colors hover:bg-[#c23300] dark:hover:bg-orange-700"
-          onClick={decrement}
-          disabled={loading}
+          className="border px-3 py-2 self-start"
+          onClick={() => void start()}
         >
-          -
+          Play
         </button>
-        <span className="text-[1.8em] font-medium mx-5 min-w-[50px] text-center leading-none text-gray-900 dark:text-white">
-          {loading ? '...' : count}
-        </span>
+      ) : round && !run.done ? (
+        <div className="flex flex-col gap-3">
+          <span>Round {next + 1} of 12</span>
+          <Prompt round={round} />
+          <div className="flex gap-3">
+            {round.choices.map((c, i) => (
+              <button
+                key={i}
+                aria-label={`Choice ${i + 1}`}
+                className="w-16 h-16 border border-gray-400"
+                style={{ background: c.hex }}
+                onClick={() => void pick(next, i)}
+              />
+            ))}
+          </div>
+          <button
+            className="border px-2 py-1 self-start text-sm"
+            disabled={next === 0}
+            onClick={() => void pick(Math.max(0, next - 1), 0)}
+          >
+            Re-send previous round (double-pick test)
+          </button>
+        </div>
+      ) : (
         <button
-          className="flex items-center justify-center bg-[#d93900] dark:bg-orange-600 text-white w-14 h-14 text-[2.5em] rounded-full cursor-pointer font-mono leading-none transition-colors hover:bg-[#c23300] dark:hover:bg-orange-700"
-          onClick={increment}
-          disabled={loading}
+          className="border px-3 py-2 self-start"
+          onClick={() => void finish()}
         >
-          +
+          Fetch result again (finish is idempotent)
         </button>
-      </div>
-      <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-3 text-[0.8em] text-gray-600 dark:text-gray-400">
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://developers.reddit.com/docs')}
-        >
-          Docs
-        </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://www.reddit.com/r/Devvit')}
-        >
-          r/Devvit
-        </button>
-        <span className="text-gray-300 dark:text-gray-600">|</span>
-        <button
-          className="cursor-pointer hover:text-gray-900 dark:hover:text-white transition-colors"
-          onClick={() => navigateTo('https://discord.com/invite/R7yu2wh9Qz')}
-        >
-          Discord
-        </button>
-      </footer>
+      )}
+      <ul className="text-xs font-mono">
+        {log.map((l, i) => (
+          <li key={i}>{l}</li>
+        ))}
+      </ul>
     </div>
   );
 };
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+const root = document.getElementById('root');
+if (root) {
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+}

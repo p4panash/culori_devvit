@@ -1,30 +1,31 @@
 import { Hono } from 'hono';
-import type { OnAppInstallRequest, TriggerResponse } from '@devvit/web/shared';
-import { context } from '@devvit/web/server';
-import { createPost } from '../core/post';
+import type { TriggerResponse } from '@devvit/web/shared';
+import { rollover } from '../core/posts';
 
 export const triggers = new Hono();
 
-triggers.post('/on-app-install', async (c) => {
+/**
+ * Install and upgrade both fill the queue (PLAN §3.3) and post the live plate
+ * if it's past the epoch. Upgrades matter: once a new shape is built, the
+ * next upload extends the queue past it.
+ */
+const fillAndPost = async (): Promise<TriggerResponse> => {
   try {
-    const post = await createPost();
-    const input = await c.req.json<OnAppInstallRequest>();
-
-    return c.json<TriggerResponse>(
-      {
-        status: 'success',
-        message: `Post created in subreddit ${context.subredditName} with id ${post.id} (trigger: ${input.type})`,
-      },
-      200
-    );
+    const result = await rollover(Date.now(), { allowRehearsal: false });
+    const { through, blocked } = result.queue;
+    return {
+      status: 'success',
+      message: `Rollover ${result.status}; queued through ${through ?? 'nothing'}${blocked ? `, blocked at ${blocked.date}: ${blocked.reason}` : ''}`,
+    };
   } catch (error) {
-    console.error(`Error creating post: ${error}`);
-    return c.json<TriggerResponse>(
-      {
-        status: 'error',
-        message: 'Failed to create post',
-      },
-      400
-    );
+    console.error('Install/upgrade rollover failed:', error);
+    return { status: 'error', message: 'Rollover failed' };
   }
-});
+};
+
+triggers.post('/on-app-install', async (c) =>
+  c.json<TriggerResponse>(await fillAndPost())
+);
+triggers.post('/on-app-upgrade', async (c) =>
+  c.json<TriggerResponse>(await fillAndPost())
+);

@@ -262,7 +262,7 @@ The client calls `/api/*` with `fetch`; the server has a 30 s request limit, 4 M
 
 **Inline and expanded.** The default entrypoint is the game itself, played in the post. The header's expand control calls `requestExpandedMode(event, 'expanded')`; in expanded mode the same control calls `exitExpandedMode(event)`. The two modes are separate documents, so nothing is handed over in memory: every pick is already stored on the server, and each view asks `/api/init` for the run and resumes at the current round with the stored clock. Time spent on the round in progress is carried in `localStorage`, falling back to restarting that round's time. To meet the inline budget, `inline.html` paints the start state from static HTML and inlined CSS, and the game bundle loads deferred. If Lighthouse is under 80 in M4, alias React to Preact for the inline entry before cutting features.
 
-**Answers and trust.** The client receives the full plate, including answers, so feedback is instant. Each pick is also posted to the server in the background and locked there on first write. The server re-scores from its own stored plate, and clamps each reported round time to the wall-clock time since the previous pick. This stops replays and impossible scores; it does not stop someone reading hex values, which no perception game can.
+**Answers and trust.** The client receives the full plate, including answers, so feedback is instant. Each pick is also posted to the server in the background and locked there on first write. The server re-scores from its own stored plate, and clamps each reported round time to the wall-clock time since the previous pick (plus 250 ms for network jitter, §9.3). This stops replays and instant scripted answers from earning the quick bonus; it does not stop a script that waits half a second per round, or someone reading hex values, which no perception game can.
 
 **Colour output.** The engine emits sRGB hex strings, and the UI paints game colours from those, never from CSS `oklch()`. That keeps colours identical across standard and wide-gamut screens.
 
@@ -289,7 +289,7 @@ The client calls `/api/*` with `fetch`; the server has a 30 s request limit, 4 M
 | Sharing | `showShareSheet({ title, text, data })` (`data` at most 1,024 characters), `getShareData()` | [Logged-out guide](https://developers.reddit.com/docs/guides/logged-out-users) |
 | Share image | `media.upload({ url: dataUrl, type: 'image' })`, then `styles.shareImageUrl` (under `styles` in both `submitCustomPost` and `devvit.json`) | [Media uploads](https://developers.reddit.com/docs/capabilities/server/media-uploads) |
 | Text fallback | `textFallback: { text }` for old Reddit and search | [Text fallback](https://developers.reddit.com/docs/capabilities/server/text_fallback) |
-| Tests | `createDevvitTest()` from `@devvit/test/server/vitest` | [Testing](https://developers.reddit.com/docs/guides/tools/devvit_test) |
+| Tests | `createDevvitTest()` from `@devvit/test/server/vitest` (`@devvit/test@0.15.3`, a dev dependency since M3; not in the template) | [Testing](https://developers.reddit.com/docs/guides/tools/devvit_test) |
 
 Not used: payments, realtime, HTTP fetch, push notifications (gated beta for established games).
 
@@ -321,7 +321,7 @@ Checked against the 0.15.3 schema in M0: `"inline"` is deprecated and has no eff
 2. For each date, generate 12 rounds from the seed.
 3. Validate (below). On failure, increment `attempt` and regenerate, up to 50 times.
 4. Store the finished plate as JSON. Stored plates are immutable, so later engine changes never alter a published or queued day.
-5. Keep at least 14 days queued.
+5. Keep 14 plates queued, counting the live one, as far as built shapes reach (§9.3).
 
 **Validation checks per round.**
 
@@ -345,12 +345,13 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 
 | Key | Type | Contents |
 |---|---|---|
-| `cfg` | hash | `epoch` (date of Plate № 1), `generatorVersion`, `currentPlate`, `resultsCommentId:{n}` |
+| `cfg` | hash | `currentPlate`, `queuedThrough`, `queueBlocked` (first unbuildable date and why), `resultsCommentId:{n}` (M6). Epoch and generator version are code constants; each plate carries its own `generatorVersion` |
 | `plate:{n}` | string | Plate JSON: date, week, shape, palette, 12 rounds with answers, featured hex |
 | `plate:byPost` | hash | `postId → n` |
 | `plate:post` | hash | `n → postId` |
+| `lock:post:{n}` | string | `incrBy` lock, 60 s expiry, held while one rollover creates the post |
 | `week:{isoWeek}` | string | Shape, palette id, per-slot dials |
-| `run:{n}:{userId}` | hash | `p0…p11` (choice, written with `hSetNX`), `t0…t11` (ms), `lit`, `score`, `ms` (total), `startedAt`, `doneAt`. Expires after 60 days |
+| `run:{n}:{userId}` | hash | `p0…p11`, each `choice,ms,arrivedAt` in one field written with `hSetNX` (ms is the clamped round time), `startedAt`, `doneAt` (`hSetNX`, gates the board and streak), `lit`, `score`, `ms` (total). Expires 60 days after the last write |
 | `lb:{n}` | sorted set | `userId → score × 10⁶ + (999,999 − min(ms, 999,999))`, so order is score, then time; top 10 via `zRange` in reverse, rank via `zRank` / `zCard` |
 | `fast:{n}` | sorted set | `userId → ms`, only runs with at least 10 lit |
 | `lb:{n}:hidden` | hash | `userId → 1` for players who chose "Hide me" or were removed by a moderator |
@@ -358,7 +359,7 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 | `stats:{n}` | hash | Per round: `r{i}:n`, `r{i}:c`, `r{i}:pick{k}`, `r{i}:ms` |
 | `calib` | hash | Cumulative per cell: `{shape}|S{k}|{δ}:n` and `:c`; `match|{band}:n` and `:c` |
 | `user:{id}` | hash | `name`, `avatar` (cached URL), `lbHidden`, `onboarded`, `plays` (plates completed), `bestStreak`, `trophies`, `flairOptIn`, `glyphs`, `cvd`, `sound`, `joined` |
-| `streak:{id}:{year}` | bitfield | One `u1` per day of year |
+| `streak:{id}:{year}` | bitfield | One `u1` per day of year, offset 0 = 1 January, keyed by the plate's date |
 | `mastery:{id}` | hash | Per shape: seen, correct, practice scaffold level |
 | `names:{n}` | sorted set | `commentId → createdAt` |
 | `names:{n}:users` | hash | `userId → commentId` (`hSetNX` enforces one per user) |
@@ -371,11 +372,13 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 
 ### 3.5 Scheduler jobs
 
+The live plate at any moment is the one dated `now − 9 h` (UTC), so between midnight and 09:00 it is still yesterday's. A plate closes at 09:00 UTC the day after its date, whether or not the next post exists yet. Install and upgrade triggers run the same rollover as `daily-rollover`, so an upload that adds a shape also extends the queue.
+
 Limit is 10 recurring jobs per installation; this uses three.
 
 | Task | Cron (UTC, see §9) | Does |
 |---|---|---|
-| `daily-rollover` | `0 9 * * *` | Queue `names-tally` for the closing plate. Create today's post if `plate:post` has no entry (idempotent). Pin it, add the stickied Results comment, top up the plate queue |
+| `daily-rollover` | `0 9 * * *` | Top up the plate queue. Create the live plate's post if `plate:post` has no entry (idempotent, locked). Pin it (soft-fail). Built in M3. Still to add: the stickied Results comment and queueing `names-tally` (M6) |
 | `weekly-lock` | `0 20 * * 0` | Close the vote, run the calibration step, write next week's config, generate and validate its plates, open nothing (the vote opens from `daily-rollover` on Thursdays) |
 | `watchdog` | `15 * * * *` | If today's post is missing, run the rollover. If the queue is under 7 days, top up |
 | `names-tally` | one-off via `runJob` | Reads up to 40 comments per run, saves a cursor, re-queues itself until done, then crowns the winner |
@@ -554,7 +557,7 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M1 | Colour core | **Done 12 Nov** | `oklab.ts`, `gamut.ts`, `rng.ts`, `hsl.ts` (plus `hex.ts`). 37 legacy colour tests pass on Vitest (`npm test`). New tests: hex↔OKLCH round-trip within 1/255; `deltaEOK` matches reference values; same seed gives same sequence; no `Math.random` in `shared` |
 | S1 | Style round | Sat–Sun 14–15 Nov; your pick by **Mon 16 Nov** | Three candidates from §5.2 as static pages in `design/`, four frames each at three sizes, light and dark, using colours from M1. Surround chroma measured and reported per candidate. After your pick: `tokens.css` and the two font files committed |
 | M2 | Engine | **Done 12 Nov** | Match plus Bridge and Triangle generators, S0–S2 (the engine also emits S3–S4 rounds; see §9.2). `validate.ts`, `observer.ts`, `plate.ts`, `scoring.ts`, `runReducer.ts`. Same date always yields a byte-identical plate. 60 generated plates all pass validation. `plates:preview` writes the contact sheet |
-| M3 | Server | Tue 17 Nov | Plate queue in Redis on install, filled only as far as built shapes reach (§9.2). **Then build the Square generator** (decided 12 Nov), so the queue reaches Square week (7 Dec) before launch. `/api/init`, `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
+| M3 | Server | **Done 12 Nov** (§9.3); Square generator next | Plate queue in Redis on install, filled only as far as built shapes reach (§9.2). **Then build the Square generator** (decided 12 Nov), so the queue reaches Square week (7 Dec) before launch. `/api/init`, `/api/run/start` (added, §9.3), `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
 | M4 | Run loop, inline and expanded | Wed–Thu 18–19 Nov | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. **Decision point:** you play it both ways and confirm inline stays the default |
 | M5 | Start, result, streak | Fri–Sat 20–21 Nov | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, and the More sheet with the leaderboard (avatars, your row, fastest line, 15 s refresh, Hide me). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf in the More sheet; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
 | M6 | Community | Sun–Mon 22–23 Nov | Share-as-comment under the stickied Results comment. Name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
@@ -729,3 +732,28 @@ Numbers are from 60 consecutive plates from 23 Nov (`plate.test.ts`), with built
 | Named colours | The original's four palettes hold 212 entries, 199 unique. Ported to `shared/palette.ts` as the match-goal pool. Stored hexes can differ from the original's by 1/255, because every colour is rounded to 4 dp in OKLCH and re-encoded |
 | Running TS scripts | No `tsx` needed: Node 24 strips types, and `scripts/ts-resolve.mjs` resolves the extensionless imports. Scripts are type-checked by `tools/tsconfig.scripts.json` |
 | Original `gameLogic.test.ts` | Its scoring and difficulty tests check formulas that no longer exist (level bonus, countdown), so they're not ported. Its hook tests (streak, reset on miss, processing guard, not-playing guard) are rewritten against `runReducer` |
+
+### 9.3 Found in M3 (12 Nov 2026)
+
+| Item | Result |
+|---|---|
+| `@devvit/test` | **Not in the template.** Added `@devvit/test@0.15.3` as a dev dependency. Its Redis mock covers everything §3.4 uses (`bitfield`, `getBuffer`, `hSetNX`, sorted sets, `watch/multi`). Its Reddit mock implements `submitCustomPost` but throws on `sticky`, so pinning is soft-fail and only a playtest can confirm it. Test fixtures carry a user and a subreddit but no `postId`, so core functions take ids and `nowMs` as arguments and the routes stay thin |
+| Before the epoch | **Plan didn't say what the dev sub plays before 23 Nov.** Dates before the epoch get plate numbers ≤ 0 and are **rehearsal plates**, titled "Rehearsal plate · Thu 12 Nov". They're queued like any other day, but only the moderator menu action posts them, never the scheduler or the install trigger, so r/Culori can't get one by accident |
+| Round 1 has no clamp anchor | **The plan's three endpoints left round 1 unclamped**: nothing marks when play began. Added `POST /api/run/start` (writes `startedAt` with `hSetNX`; call it on Play, the same moment as `Journey.Start`). A pick without a start is anchored to its own arrival, which leaves round 1 only the slack |
+| What clamping stops | **Overstated in §3.1.** Clamping only caps the claimed time at the real gap, so it can't stop a script that waits 0.5–3 s per round and claims the full bonus. It does stop instant answers: the slack is **250 ms**, below the 400 ms bonus floor, so twelve picks 50 ms apart earn no quick bonus. Honest clients aren't clamped, because their round clock stops for the 700/1,400 ms feedback transition and the wall clock doesn't. The moderator "Remove from leaderboard" action (§3.7) remains the real defence; **no milestone builds it yet**, so it should be added to M5 |
+| `p{k}` and `t{k}` | **Can't be locked together** as two fields. Each pick is now one `hSetNX` field, `p{k}` = `choice,ms,arrivedAt`, so the first write wins whole. The arrival time anchors the next round's clamp. Concurrent picks of the same round store exactly one (tested) |
+| Picks in order | A pick must be for the next unanswered round, or it gets 409. A pick for an answered round returns the stored one with `duplicate: true`. The M4 client should therefore send picks one at a time, in order, and retry on failure |
+| Finish | The pick for round 12 finishes the run on the server, so the board and streak don't depend on the client calling `/api/run/finish`. That call is idempotent: `doneAt` is written with `hSetNX`, and only the call that writes it touches the board, the distribution, `plays` and the streak |
+| Streak deadline | "Finished before the next plate posts" is implemented as **before 09:00 UTC the day after the plate's date**, a fixed time, so a late rollover never extends a day. Late runs are stored (`onTime: false`) but count for neither the board nor the streak, which matches "old plates are practice" |
+| Current streak | Not defined in the plan for "today not played yet". It counts back from the live plate if that's done, otherwise from the day before, so the streak survives until a whole day is missed. It also crosses year keys (tested) |
+| Board details | `lb:{n}` as planned. Rank is `zCard − zRank`, ties on the combined score fall back to member order. `fast:{n}` and `dist:{n}` are written at finish; `user:{id}.plays` counts on-time runs only |
+| Concurrent rollovers | Need a lock as well as the `plate:post` check: two rollovers at the same instant would both see no post. `lock:post:{n}` is taken with `incrBy` (the winner sees 1) and expires after 60 s, so a crash can't wedge it |
+| Install and upgrade | Both run the rollover (fill the queue; post the live plate if past the epoch). **Upgrade was missing from the plan.** Until the weekly job exists (M9), uploading the Square build is what extends the queue past 6 Dec, along with the next daily rollover |
+| Queue reach | 14 plates from the live one. From 24 Nov the queue is shorter than 14 days until Square ships; from 30 Nov it is 7 days; on 6 Dec it is one. `cfg.queueBlocked` names the first unbuildable date and the menu action's toast repeats it |
+| Post title | "Plate № 14 · Thu 26 Nov", date formatted in UTC by hand (no locale). Text fallback names the game and says to open the post in the app or on new Reddit |
+| `permissions.redis` | The schema's default is `false`; now set explicitly, along with `reddit.enable` |
+| Template removed | Counter API, `useCounter`, the example form, and the "Create a new post" menu item (it made posts with no plate). `/api/init` on such a post returns `status: 'no-plate'`. `game.tsx` is now a bare **server probe** (plain swatches and buttons, a double-pick button, the server's score and rank) for trying M3 in r/Culori_dev; M4 replaces it. The splash entry is still the template's |
+| Not in M3 | Results comment and `names-tally` (M6), watchdog (M12), leaderboard endpoint and avatars (M5), `stats`/`calib` counters (M7), mod "remove from leaderboard" (unassigned; suggest M5). `"inline": true` in `devvit.json` is still there (deprecated, harmless; M4 replaces the entrypoints) |
+| Speed | Filling 14 plates takes about 1 s in tests on an M-series Mac. On Devvit it is unmeasured; check the install trigger's log line in the first playtest. The 30 s request limit leaves room |
+| Type-checking server tests | `tools/tsconfig.test.json` now references `tsconfig.server.json`; without it, `tsc --build` rejects test imports of server files (TS6307) |
+

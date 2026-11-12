@@ -1,0 +1,127 @@
+/**
+ * Daily rollover (PLAN §3.5): top up the queue, then create the live plate's
+ * post unless `plate:post` already has one. Safe to run any number of times:
+ * a short Redis lock stops two concurrent runs from both posting, and the
+ * `plate:post` check stops a later run.
+ *
+ * Plates dated before the epoch are rehearsals. The scheduler never posts
+ * them; the moderator menu action can, so the dev subreddit can play before
+ * Plate № 1 (PLAN §9.3).
+ */
+import { reddit, redis } from '@devvit/web/server';
+import { GAME_NAME } from '../../shared/config';
+import {
+  dateInfo,
+  plateDateAt,
+  unbuildableReason,
+} from '../../shared/engine/calendar';
+import type { Plate } from '../../shared/types';
+import { keys } from './keys';
+import { ensurePlate, topUpQueue, type QueueReport } from './plates';
+
+const LOCK_SECONDS = 60;
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/** "Thu 26 Nov" for a plate date. */
+export const shortDate = (plate: Plate): string => {
+  const month = MONTHS[Number(plate.date.slice(5, 7)) - 1] ?? '';
+  return `${WEEKDAYS[plate.weekday] ?? ''} ${Number(plate.date.slice(8, 10))} ${month}`;
+};
+
+/** "Plate № 14 · Thu 26 Nov"; never "Daily Color …" (PLAN §1). */
+export const postTitle = (plate: Plate): string =>
+  plate.number >= 1
+    ? `Plate № ${plate.number} · ${shortDate(plate)}`
+    : `Rehearsal plate · ${shortDate(plate)}`;
+
+export type RolloverResult =
+  | {
+      status: 'created' | 'exists';
+      plate: number;
+      postId: string;
+      queue: QueueReport;
+    }
+  | { status: 'busy'; plate: number; queue: QueueReport }
+  | { status: 'pre-epoch' | 'unbuildable'; date: string; queue: QueueReport };
+
+export const getPostId = async (n: number): Promise<string | null> =>
+  (await redis.hGet(keys.platePost, String(n))) ?? null;
+
+export const plateNumberForPost = async (
+  postId: string
+): Promise<number | null> => {
+  const n = await redis.hGet(keys.plateByPost, postId);
+  return n === undefined ? null : Number(n);
+};
+
+const createPlatePost = async (plate: Plate): Promise<string> => {
+  const post = await reddit.submitCustomPost({
+    title: postTitle(plate),
+    entry: 'default',
+    postData: { plate: plate.number, date: plate.date },
+    textFallback: {
+      text: `${GAME_NAME} · ${postTitle(plate)}. A daily colour game: open this post in the Reddit app or on new Reddit to play.`,
+    },
+  });
+  await redis.hSet(keys.platePost, { [String(plate.number)]: post.id });
+  await redis.hSet(keys.plateByPost, { [post.id]: String(plate.number) });
+  await redis.hSet(keys.cfg, { currentPlate: String(plate.number) });
+  try {
+    await post.sticky(1);
+  } catch (error) {
+    // Pinning is cosmetic; the app may lack the permission in a test sub.
+    console.warn(`Could not pin plate ${plate.number}:`, error);
+  }
+  return post.id;
+};
+
+export const rollover = async (
+  nowMs: number,
+  options: { allowRehearsal: boolean }
+): Promise<RolloverResult> => {
+  const queue = await topUpQueue(nowMs);
+  const date = plateDateAt(nowMs);
+  const { number } = dateInfo(date);
+
+  const existing = await getPostId(number);
+  if (existing !== null) {
+    return { status: 'exists', plate: number, postId: existing, queue };
+  }
+  if (number < 1 && !options.allowRehearsal) {
+    return { status: 'pre-epoch', date, queue };
+  }
+  if (unbuildableReason(date) !== null) {
+    return { status: 'unbuildable', date, queue };
+  }
+  const plate = await ensurePlate(date);
+
+  const lock = keys.postLock(number);
+  const holders = await redis.incrBy(lock, 1);
+  if (holders !== 1) return { status: 'busy', plate: number, queue };
+  try {
+    await redis.expire(lock, LOCK_SECONDS);
+    const raced = await getPostId(number);
+    if (raced !== null) {
+      return { status: 'exists', plate: number, postId: raced, queue };
+    }
+    const postId = await createPlatePost(plate);
+    return { status: 'created', plate: number, postId, queue };
+  } finally {
+    await redis.del(lock);
+  }
+};

@@ -1,0 +1,264 @@
+/**
+ * Runs on the server (PLAN §2.6, §3.1). Every pick is locked on first write,
+ * its round time is clamped to the server's own clock, and the score is always
+ * recomputed from the stored picks with the shared `scoreRun`, never taken
+ * from the client.
+ *
+ * Each pick is one hash field, `p{k}` = `choice,ms,arrivedAt`, written with
+ * `hSetNX`, so a pick and its time land together and a double pick (two
+ * views, a retry, a replay) can never overwrite the first.
+ */
+import { redis } from '@devvit/web/server';
+import type { RunView, StoredPick, StreakView } from '../../shared/api';
+import { ROUND_COUNT } from '../../shared/config';
+import { plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
+import { scoreRun } from '../../shared/engine/scoring';
+import type { Plate } from '../../shared/types';
+import { keys } from './keys';
+import { addToBoard, getStanding } from './leaderboard';
+import { getStreak, recordStreakDay } from './streaks';
+
+/** Runs expire 60 days after their last write (PLAN §3.4). */
+export const RUN_TTL_SECONDS = 60 * 86_400;
+
+/**
+ * Allowance on top of the wall-clock gap between picks, for network jitter
+ * (a late previous request shortens the gap the server sees). Honest clients
+ * already have 700–1,400 ms of headroom: their round clock stops during the
+ * feedback transition and pauses while hidden, but the wall clock doesn't.
+ * Kept under `SCORING.minBonusMs` so a script answering instantly earns no
+ * quick bonus (PLAN §9.3).
+ */
+export const CLAMP_SLACK_MS = 250;
+
+export class RunError extends Error {
+  constructor(
+    readonly status: 400 | 409,
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+type Pick = StoredPick & { at: number };
+type RunHash = Record<string, string>;
+
+const pickField = (k: number): string => `p${k}`;
+
+const parsePick = (raw: string | undefined): Pick | null => {
+  if (raw === undefined) return null;
+  const [choice, ms, at] = raw.split(',').map(Number);
+  if (choice === undefined || ms === undefined || at === undefined) return null;
+  if (![choice, ms, at].every(Number.isFinite)) return null;
+  return { choice, ms, at };
+};
+
+/** Picks in order, stopping at the first gap. */
+const readPicks = (hash: RunHash): Pick[] => {
+  const picks: Pick[] = [];
+  for (let k = 0; k < ROUND_COUNT; k++) {
+    const p = parsePick(hash[pickField(k)]);
+    if (p === null) break;
+    picks.push(p);
+  }
+  return picks;
+};
+
+const toView = (
+  plate: Plate,
+  hash: RunHash,
+  standing: RunView['standing']
+): RunView => {
+  const picks = readPicks(hash);
+  const scored = scoreRun(
+    picks.map((p, i) => ({
+      correct: p.choice === plate.rounds[i]?.answer,
+      ms: p.ms,
+    }))
+  );
+  const doneAt = hash.doneAt === undefined ? null : Number(hash.doneAt);
+  return {
+    started: hash.startedAt !== undefined || picks.length > 0,
+    done: doneAt !== null,
+    picks: picks.map(({ choice, ms }) => ({ choice, ms })),
+    score: scored.score,
+    lit: scored.lit,
+    ms: scored.ms,
+    multiplierTenths: scored.nextMultiplierTenths,
+    onTime: doneAt !== null && doneAt < plateClosesAt(plate.date),
+    standing,
+  };
+};
+
+const readHash = (plate: Plate, userId: string): Promise<RunHash> =>
+  redis.hGetAll(keys.run(plate.number, userId));
+
+export const getRun = async (
+  plate: Plate,
+  userId: string
+): Promise<RunView | null> => {
+  const hash = await readHash(plate, userId);
+  if (Object.keys(hash).length === 0) return null;
+  const view = toView(plate, hash, null);
+  return view.done && view.onTime
+    ? { ...view, standing: await getStanding(plate.number, userId) }
+    : view;
+};
+
+const touch = (plate: Plate, userId: string): Promise<void> =>
+  redis.expire(keys.run(plate.number, userId), RUN_TTL_SECONDS);
+
+/** Records when the player tapped Play; round 1's clock is clamped from here. */
+export const startRun = async (
+  plate: Plate,
+  userId: string,
+  nowMs: number
+): Promise<RunView> => {
+  await redis.hSetNX(
+    keys.run(plate.number, userId),
+    'startedAt',
+    String(nowMs)
+  );
+  await touch(plate, userId);
+  return toView(plate, await readHash(plate, userId), null);
+};
+
+/** Reported round time, clamped to [0, wall-clock gap + slack]. */
+export const clampRoundMs = (reported: number, gapMs: number): number => {
+  const limit = Math.max(0, gapMs) + CLAMP_SLACK_MS;
+  return Math.min(Math.max(0, Math.round(reported)), limit);
+};
+
+export type PickResult = {
+  duplicate: boolean;
+  round: number;
+  correct: boolean;
+  pick: StoredPick;
+  run: RunView;
+};
+
+export const recordPick = async (
+  plate: Plate,
+  userId: string,
+  username: string,
+  nowMs: number,
+  req: { round: number; choice: number; ms: number }
+): Promise<PickResult> => {
+  const { round, choice } = req;
+  const r = plate.rounds[round];
+  if (!Number.isInteger(round) || r === undefined) {
+    throw new RunError(400, `No round ${round}`);
+  }
+  if (!Number.isInteger(choice) || choice < 0 || choice >= r.choices.length) {
+    throw new RunError(400, `No choice ${choice} in round ${round}`);
+  }
+  if (!Number.isFinite(req.ms)) throw new RunError(400, 'ms must be a number');
+
+  const key = keys.run(plate.number, userId);
+  let hash = await redis.hGetAll(key);
+  const answered = (): PickResult | null => {
+    const p = parsePick(hash[pickField(round)]);
+    if (p === null) return null;
+    return {
+      duplicate: true,
+      round,
+      correct: p.choice === r.answer,
+      pick: { choice: p.choice, ms: p.ms },
+      run: toView(plate, hash, null),
+    };
+  };
+  const dup = answered();
+  if (dup !== null) return dup;
+
+  const picks = readPicks(hash);
+  if (round !== picks.length) {
+    throw new RunError(
+      409,
+      `Round ${round} is out of order; next is ${picks.length}`
+    );
+  }
+
+  // No start recorded (a client that skipped /api/run/start): start now, so
+  // round 1 gets only the slack.
+  if (hash.startedAt === undefined) {
+    await redis.hSetNX(key, 'startedAt', String(nowMs));
+  }
+  const startedAt = Number(hash.startedAt ?? nowMs);
+  const prevAt = round === 0 ? startedAt : (picks[round - 1]?.at ?? nowMs);
+  const ms = clampRoundMs(req.ms, nowMs - prevAt);
+
+  const won = await redis.hSetNX(
+    key,
+    pickField(round),
+    `${choice},${ms},${nowMs}`
+  );
+  await touch(plate, userId);
+  hash = await redis.hGetAll(key);
+  if (won === 0) {
+    const lost = answered();
+    if (lost !== null) return lost;
+  }
+
+  if (round === ROUND_COUNT - 1) {
+    const done = await finishRun(plate, userId, username, nowMs);
+    return {
+      duplicate: false,
+      round,
+      correct: choice === r.answer,
+      pick: { choice, ms },
+      run: done.run,
+    };
+  }
+  return {
+    duplicate: false,
+    round,
+    correct: choice === r.answer,
+    pick: { choice, ms },
+    run: toView(plate, hash, null),
+  };
+};
+
+export type FinishResult = { run: RunView; streak: StreakView };
+
+/**
+ * Closes a run once all rounds are picked. Idempotent: `doneAt` is written
+ * with `hSetNX`, and only the call that writes it updates the board, the
+ * distribution and the streak. Late finishes (after the plate closed) are
+ * stored but count for neither (PLAN §2.6 streak rule).
+ */
+export const finishRun = async (
+  plate: Plate,
+  userId: string,
+  username: string,
+  nowMs: number
+): Promise<FinishResult> => {
+  const key = keys.run(plate.number, userId);
+  const before = await redis.hGetAll(key);
+  if (readPicks(before).length < ROUND_COUNT) {
+    throw new RunError(409, 'Run is not complete');
+  }
+  const won = (await redis.hSetNX(key, 'doneAt', String(nowMs))) === 1;
+  const hash = await redis.hGetAll(key);
+  const view = toView(plate, hash, null);
+
+  if (won) {
+    await redis.hSet(key, {
+      lit: String(view.lit),
+      score: String(view.score),
+      ms: String(view.ms),
+    });
+    await touch(plate, userId);
+    await redis.hSet(keys.user(userId), { name: username });
+    if (view.onTime) {
+      await addToBoard(plate.number, userId, view);
+      await recordStreakDay(userId, plate.date);
+      await redis.hIncrBy(keys.user(userId), 'plays', 1);
+    }
+  }
+
+  const [standing, streak] = await Promise.all([
+    view.onTime ? getStanding(plate.number, userId) : Promise.resolve(null),
+    getStreak(userId, plateDateAt(nowMs)),
+  ]);
+  return { run: { ...view, standing }, streak };
+};

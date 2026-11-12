@@ -5,13 +5,25 @@
  */
 import type { MatchTier, Scaffold, Shape, Weekday } from './types';
 
-/** Part of the seed: `plate:v{GENERATOR_VERSION}:{date}:{attempt}` (PLAN §3.3). */
+/** The only place the name appears in code (PLAN §6.1). */
+export const GAME_NAME = 'Culori';
+
+/** Part of the seed:`plate:v{GENERATOR_VERSION}:{date}:{attempt}` (PLAN §3.3). */
 export const GENERATOR_VERSION = 1;
 
 /** Date of Plate № 1, a Monday (PLAN §2.4, first public week). */
 export const EPOCH = '2026-11-23';
 
 export const ROUND_COUNT = 12;
+
+/**
+ * A new plate posts at this hour UTC (PLAN §2.1). Between midnight and this
+ * hour the current plate is still yesterday's.
+ */
+export const ROLLOVER_HOUR_UTC = 9;
+
+/** Keep this many plates queued from the current one (PLAN §3.3 step 5). */
+export const QUEUE_DAYS = 14;
 
 /** Regenerate with `attempt + 1` up to this many times (PLAN §3.3). */
 export const MAX_ATTEMPTS = 50;

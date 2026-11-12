@@ -24,6 +24,14 @@ See `PLAN.md` §4.2. Each row moves into this table as it's ported (original pat
 
 | Original (`chromatic-valley@5d2801f`) | New | Status | Change |
 |---|---|---|---|
+| `src/utils/colorUtils.ts`: `hexToHSL`, `hslToHex` | `src/shared/color/hsl.ts` | As-is | Unchanged conversions (M1) |
+| `src/utils/colorUtils.ts`: `generateSimilarColor` | `src/shared/color/hsl.ts` | Adapted | `Math.random()` replaced by an injected seeded `rng` (M1) |
+| `src/utils/colorUtils.ts`: `colorDistance` | `src/shared/color/hsl.ts` `hslDistance` | Renamed | Kept for legacy tests only; game decisions use `deltaEOK` in OKLab (M1) |
+| `src/utils/colorUtils.ts`: `getHueZone`, `findLeastUsedZones` | `src/shared/color/hsl.ts` | Adapted | Same logic, typed for `noUncheckedIndexedAccess`; feeds the plate variety check (M1) |
+| `src/utils/colorUtils.ts`: `shuffleArray` | `src/shared/rng.ts` `shuffle` | Adapted | Takes an `rng` (M1) |
+| `src/utils/colorUtils.ts`: harmony helpers, distractor generators, `generateRandomVibrantColor`, `generateColorFromZone`, `generateVibrantColorAvoidingRecent`, `isLightColor`, `getContrastColor` | — | Not ported | Harmonies are rebuilt on OKLCH in `engine/rounds` (M2); UI contrast comes from design tokens (S1) |
+| `src/__tests__/colorUtils.test.ts` (37 tests) | `src/shared/color/hsl.test.ts` | Adapted | Jest → Vitest; imports the real module instead of a copy; `jest.spyOn(Math, 'random')` → injected rng; assertions unchanged (M1) |
+| — | `src/shared/color/hex.ts`, `oklab.ts`, `gamut.ts`, `src/shared/rng.ts` | New | OKLab/OKLCH, ΔE_OK, sRGB gamut, seeded sfc32/cyrb128 PRNG, with tests (M1) |
 
 ## Change log after launch
 

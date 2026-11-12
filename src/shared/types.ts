@@ -1,0 +1,84 @@
+/**
+ * Engine types shared by server and client (PLAN §3.1, §4.2).
+ *
+ * A plate is plain JSON: the server stores it immutably and the client renders
+ * it. Every colour carries both the OKLCH the engine reasoned about and the
+ * `#RRGGBB` the UI paints, and `hex === oklchToHex({ l, c, h })` always holds.
+ */
+
+/** Harmony shapes in calendar order (PLAN §2.4). Only `BUILT_SHAPES` generate. */
+export type Shape =
+  'bridge' | 'triangle' | 'square' | 'fan' | 'arrow' | 'stair' | 'crossing';
+
+/** S0 lit ring … S4 swatches (PLAN §2.3). */
+export type Scaffold = 0 | 1 | 2 | 3 | 4;
+
+/** Monday = 0 … Sunday = 6, in UTC. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export type MatchTier = 'easy' | 'medium' | 'hard' | 'hardest';
+
+/** A colour as the engine stores it: OKLCH (rounded to 4 dp) plus its hex. */
+export type Swatch = { hex: string; l: number; c: number; h: number };
+
+/** The perceptual wheel a harmony round is drawn on: one L and one C. */
+export type Ring = { l: number; c: number };
+
+type RoundBase = {
+  /** 1–12. */
+  slot: number;
+  choices: Swatch[];
+  /** Index into `choices`. */
+  answer: number;
+  /** Slot target success rate, 0–1 (PLAN §2.2). */
+  target: number;
+  /** Simulated observer success rate, 0–1 (PLAN §2.5). */
+  predicted: number;
+};
+
+export type MatchRound = RoundBase & {
+  kind: 'match';
+  tier: MatchTier;
+  /** The colour to match; `choices[answer]` has the same hex. */
+  goal: Swatch;
+  /** Name from the named-colour pool, or null. */
+  goalName: string | null;
+  /** ΔE_OK from the goal to the nearest distractor, measured on the hexes. */
+  nearest: number;
+};
+
+export type HarmonyRound = RoundBase & {
+  kind: 'harmony';
+  shape: Shape;
+  scaffold: Scaffold;
+  ring: Ring;
+  /** Visible corners, in shape order, without the hidden one. */
+  corners: Swatch[];
+  /** Hue of the hidden corner; equals `choices[answer].h`. */
+  socket: number;
+  /** Hue gap δ in degrees between neighbouring chips. */
+  delta: number;
+};
+
+export type Round = MatchRound | HarmonyRound;
+
+export type Plate = {
+  generatorVersion: number;
+  /** `YYYY-MM-DD`, the UTC date the plate posts. */
+  date: string;
+  /** Plate № (1 on the epoch date). */
+  number: number;
+  weekday: Weekday;
+  /** 0-based week since the epoch. */
+  week: number;
+  shape: Shape;
+  /** Shape of the round-9 review, or null in week 1. */
+  review: Shape | null;
+  palette: string;
+  seed: string;
+  attempt: number;
+  chipCount: number;
+  rounds: Round[];
+  /** Hex of the finale's answer: the day's featured colour (PLAN §2.7). */
+  featured: string;
+};

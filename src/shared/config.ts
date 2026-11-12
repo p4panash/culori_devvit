@@ -1,0 +1,196 @@
+/**
+ * Slot targets, dials, palettes and the shape calendar (PLAN §2.2, §2.4, §2.5,
+ * §2.6). Changing anything that alters generated plates means bumping
+ * `GENERATOR_VERSION`; stored plates are immutable, so old days never change.
+ */
+import type { MatchTier, Scaffold, Shape, Weekday } from './types';
+
+/** Part of the seed: `plate:v{GENERATOR_VERSION}:{date}:{attempt}` (PLAN §3.3). */
+export const GENERATOR_VERSION = 1;
+
+/** Date of Plate № 1, a Monday (PLAN §2.4, first public week). */
+export const EPOCH = '2026-11-23';
+
+export const ROUND_COUNT = 12;
+
+/** Regenerate with `attempt + 1` up to this many times (PLAN §3.3). */
+export const MAX_ATTEMPTS = 50;
+
+/** Round 12 counts double and supplies the featured colour. */
+export const FINALE_SLOT = 12;
+
+// ---------------------------------------------------------------- calendar
+
+/** One new shape per week from the epoch (PLAN §2.4). Remix weeks come later. */
+export const SHAPE_CALENDAR: readonly Shape[] = [
+  'bridge',
+  'triangle',
+  'square',
+  'fan',
+  'arrow',
+  'stair',
+  'crossing',
+];
+
+/** Shapes with a generator. The rest arrive in M8. */
+export const BUILT_SHAPES: readonly Shape[] = ['bridge', 'triangle'];
+
+// ---------------------------------------------------------------- palettes
+
+export type Palette = {
+  id: string;
+  /** Ring lightness and chroma for every harmony colour (PLAN §2.3). */
+  ringL: number;
+  ringC: number;
+};
+
+/**
+ * C 0.12 at L 0.72 fits every hue with 0.0024 of headroom (PLAN §9.1). More
+ * candidates arrive with the palette vote (M9).
+ */
+export const PALETTES: Readonly<Record<string, Palette>> = {
+  dawn: { id: 'dawn', ringL: 0.72, ringC: 0.12 },
+};
+
+export const DEFAULT_PALETTE = 'dawn';
+
+// ---------------------------------------------------------------- dials
+
+/**
+ * Nearest-distractor ΔE_OK band per match tier (PLAN §2.5 dial 0.18 → 0.035).
+ * The generator solves for the ΔE inside the band that best hits the slot's
+ * target success; the band says what each tier is allowed to look like.
+ */
+export const MATCH_BANDS: Readonly<
+  Record<MatchTier, readonly [number, number]>
+> = {
+  easy: [0.08, 0.18],
+  medium: [0.05, 0.1],
+  hard: [0.04, 0.07],
+  hardest: [0.03, 0.05],
+};
+
+/**
+ * Further distractors sit at these multiples of the nearest one's ΔE, drawn
+ * uniformly in each range: the 2nd and 3rd distractor.
+ */
+export const MATCH_SPREAD: readonly (readonly [number, number])[] = [
+  [1.25, 1.6],
+  [1.6, 2.2],
+];
+
+/** Hue gap δ between neighbouring harmony chips, degrees (PLAN §2.3). */
+export const HUE_GAP: { min: number; max: number } = { min: 20, max: 60 };
+
+/** Choice separation (PLAN §3.3): every pair ≥ floor, distractor pairs ≥ min. */
+export const SEPARATION = { floor: 0.03, distractors: 0.04 };
+
+/** Monday uses three chips, other days four (PLAN §2.3). */
+export const chipCountFor = (weekday: Weekday): number =>
+  weekday === 0 ? 3 : 4;
+
+/** Scaffold of rounds 6 and 11 is driven by this; Mon S0 … Sat–Sun S3. */
+export const DAY_SCAFFOLD: readonly Scaffold[] = [0, 1, 1, 2, 2, 3, 3];
+
+/** Finale scaffold: as the day, except S4 on Sunday (PLAN §2.3 table). */
+export const FINALE_SCAFFOLD: readonly Scaffold[] = [0, 1, 1, 2, 2, 3, 4];
+
+/** Finale target success, Mon 85% → Sun 55% (PLAN §2.2). */
+export const FINALE_TARGET: readonly number[] = [
+  0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55,
+];
+
+/**
+ * Round 11 sits 10 points above the finale, capped at round 5's 92%, so the
+ * finale is always the hardest harmony round of the day (PLAN §9.2).
+ */
+export const round11Target = (weekday: Weekday): number =>
+  Math.min(0.92, (FINALE_TARGET[weekday] ?? 0.55) + 0.1);
+
+/** What a slot asks for once the day is known. */
+export type SlotSpec =
+  | { kind: 'match'; slot: number; tier: MatchTier; target: number }
+  | {
+      kind: 'harmony';
+      slot: number;
+      role: 'week' | 'review';
+      scaffold: Scaffold;
+      target: number;
+    };
+
+/** The 12-round arc of PLAN §2.2 for one day. */
+export const slotSpecs = (weekday: Weekday, hasReview: boolean): SlotSpec[] => {
+  const day = DAY_SCAFFOLD[weekday] ?? 0;
+  const below: Scaffold = day === 0 ? 0 : day === 1 ? 0 : day === 2 ? 1 : 2;
+  const match = (slot: number, tier: MatchTier, target: number): SlotSpec => ({
+    kind: 'match',
+    slot,
+    tier,
+    target,
+  });
+  const harmony = (
+    slot: number,
+    role: 'week' | 'review',
+    scaffold: Scaffold,
+    target: number
+  ): SlotSpec => ({ kind: 'harmony', slot, role, scaffold, target });
+  return [
+    match(1, 'easy', 0.95),
+    match(2, 'easy', 0.95),
+    match(3, 'medium', 0.88),
+    match(4, 'medium', 0.88),
+    harmony(5, 'week', 0, 0.92),
+    harmony(6, 'week', below, 0.85),
+    match(7, 'hard', 0.775),
+    match(8, 'hard', 0.775),
+    hasReview ? harmony(9, 'review', 1, 0.8) : match(9, 'hard', 0.8),
+    match(10, 'hardest', 0.675),
+    harmony(11, 'week', day, round11Target(weekday)),
+    harmony(
+      FINALE_SLOT,
+      'week',
+      FINALE_SCAFFOLD[weekday] ?? 0,
+      FINALE_TARGET[weekday] ?? 0.55
+    ),
+  ];
+};
+
+// ---------------------------------------------------------------- observer
+
+/**
+ * The simulated player (PLAN §2.5). `colourRms` is the RMS length of the 3-D
+ * OKLab noise vector, so each axis gets colourRms / √3 ≈ 0.0144. Angle noise
+ * is the socket-position error per scaffold level, in degrees.
+ */
+export const OBSERVER = {
+  colourRms: 0.025,
+  angleSigma: [0, 8, 15, 22, 30] satisfies readonly number[],
+  /** Trials for the stored prediction and the validator. */
+  trials: 2000,
+  /** Trials per step while the generator searches a dial. */
+  tuneTrials: 600,
+};
+
+/** Predicted success must be within this of the slot target (PLAN §2.5). */
+export const TARGET_TOLERANCE = 0.07;
+
+/** Answers must cover at least `minZones` of `zones` HSL hue zones (PLAN §3.3). */
+export const VARIETY = { zones: 6, minZones: 5 };
+
+// ---------------------------------------------------------------- scoring
+
+/** PLAN §2.6. Multiplier is kept in integer tenths so ×1.1 is exact. */
+export const SCORING = {
+  base: 100,
+  quickBonus: 50,
+  /** Full bonus at or under this. */
+  quickFullMs: 3000,
+  /** Bonus reaches zero here, linearly from `quickFullMs`. */
+  quickZeroMs: 12000,
+  /** Rounds faster than this get no bonus (PLAN §2.6, cheating). */
+  minBonusMs: 400,
+  multiplierStartTenths: 10,
+  multiplierStepTenths: 1,
+  multiplierMaxTenths: 20,
+  finaleFactor: 2,
+};

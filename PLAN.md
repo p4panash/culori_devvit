@@ -65,10 +65,10 @@ The 12 rounds follow a fixed arc: introduce, develop, twist, conclude.
 | 7–8 | Colour match, hard | 75–80% | |
 | 9 | Review harmony from an earlier week, S1 | 80% | Weeks 2+ only; a match round in week 1 |
 | 10 | Colour match, hardest | 65–70% | |
-| 11 | Week's harmony at the day's scaffold level | 75% | |
-| 12 | **Finale**: week's harmony, day's level, tighter spacing | Mon 85% → Sun 55% | Worth double; supplies the day's featured colour |
+| 11 | Week's harmony at the day's scaffold level (Sun: S3) | Finale + 10, capped at 92%: Mon 92% → Sun 65% | Was a flat 75%, which made Monday's finale easier than round 11 (§9.2) |
+| 12 | **Finale**: week's harmony, day's level, tighter spacing | Mon 85% → Sun 55% | Worth double; supplies the day's featured colour. δ is never wider than round 11's |
 
-Expected result is about 9.6 of 12 lit, a mean success rate near 80%. That sits close to the ~85% accuracy found optimal for learning in [Wilson et al. 2019](https://www.nature.com/articles/s41467-019-12552-4).
+Expected result is about 10 of 12 lit (measured in M2 over 60 plates: 10.05, from 10.3 on Monday to 9.8 on Sunday), a mean success rate near 84%. That sits close to the ~85% accuracy found optimal for learning in [Wilson et al. 2019](https://www.nature.com/articles/s41467-019-12552-4).
 
 **Modes.** Daily is the game. **Practice** replaces Endless and Zen: pick any shape you have met, untimed and unscored, with a per-player staircase on scaffold level. Practice rounds are generated on the client from the shared engine. Old plates stay playable from their posts as practice; they do not affect streaks or the day's stats.
 
@@ -116,13 +116,13 @@ The theory name ("Triad") appears only after the player's first correct answer f
 | S3 Open shape | Known corners and their edges only; no socket marker | Complete the shape mentally | Sat |
 | S4 Swatches | Plain swatches in a row plus a small shape icon; the wheel assembles after the answer | The original game's format | Sun finale only |
 
-**Distractors.** Choices differ from the answer in hue only, at ±δ and ±2δ, same L and C. δ runs from 60° (easy) to 20° (hardest); 20° is ΔE 0.042, twice the 0.02 just-noticeable difference used for ΔE_OK in CSS Color 4 (from memory). Monday uses three chips, other days four.
+**Distractors.** Choices differ from the answer in hue only, same L and C. The chips are a run of hues δ apart with the answer at a random position in the run, so neither spacing nor rank gives it away (a literal ±δ set with three chips always puts the answer in the middle). The run stays inside the arc between the socket's neighbouring corners and never jumps over a corner. δ is solved per round for the slot's target success, between 20° and 60°; 20° is ΔE 0.042, twice the 0.02 just-noticeable difference used for ΔE_OK in CSS Color 4 (from memory). Monday uses three chips, other days four.
 
 ### 2.4 Teaching arc
 
 **Within a run.** Round 5 is always S0 and round 6 is one step below the day's level, so every run re-teaches the week's shape before rounds 11 and 12 test it. A player who first arrives on a Sunday still gets two guided repetitions.
 
-**Within a week.** The finale climbs S0 → S4 from Monday to Sunday while δ tightens, the same rhythm as the NYT crossword's Monday-to-Saturday ramp.
+**Within a week.** The finale climbs S0 → S4 from Monday to Sunday while its target success falls from 85% to 55%, the same rhythm as the NYT crossword's Monday-to-Saturday ramp. δ does not tighten across the week: the generator solves it for the target, and as the scaffold hides more of the ring it has to stay roughly level to hold the target (finale mean δ 23–28° every day in M2, §9.2). Within a day the finale's δ is always at most round 11's.
 
 **Across weeks.** One new shape per week, ordered by geometric simplicity. Earlier shapes return in round 9.
 
@@ -156,13 +156,14 @@ The theory name ("Triad") appears only after the player's first correct answer f
 
 | Dial | Range | Applies to |
 |---|---|---|
-| Nearest-distractor ΔE_OK | 0.18 (easy) → 0.035 (hardest); never below 0.03 | Colour match |
-| Hue gap δ | 60° → 20° | Harmony |
+| Nearest-distractor ΔE_OK | Band per tier: easy 0.08–0.18, medium 0.05–0.10, hard 0.04–0.07, hardest 0.03–0.05; never below 0.03. Solved values in M2: 0.082, 0.054, 0.043, 0.035 | Colour match |
+| Hue gap δ | 20°–60°, solved per round | Harmony |
 | Scaffold level | S0 → S4 | Harmony |
-| Chip count | 3 or 4 | Both |
-| Day-of-week shift | Mon bands +20%, Sun −15% | Both |
+| Chip count | 3 (Monday) or 4 | Both |
 
-**Before any real data: a simulated player.** For each round, run 2,000 simulated answers. The observer perceives each colour with Gaussian noise in OKLab (σ ≈ 0.025 to start) and, for harmony rounds, estimates the socket angle with noise set by scaffold (S0 0°, S1 8°, S2 15°, S3 22°, S4 30° to start). It picks the nearest chip. A plate is accepted only if every round's predicted success rate falls within ±7 points of its slot target in §2.2.
+The day-of-week band shift (Mon +20%, Sun −15%) is dropped: slot targets are fixed per slot, so shifting the bands would only push predicted success outside its ±7 points. The weekly ramp comes from the scaffold level, the finale target and Monday's three chips (§9.2).
+
+**Before any real data: a simulated player.** For each round, run 2,000 simulated answers. The observer perceives each colour with Gaussian noise in OKLab (RMS radius 0.025 to start, so σ ≈ 0.0144 per axis) and, for harmony rounds, estimates the socket angle with noise set by scaffold (S0 0°, S1 8°, S2 15°, S3 22°, S4 30° to start). It picks the nearest chip. The generator searches each round's dial (ΔE or δ) for the value whose simulated success is closest to the slot target; the stored prediction is seeded so the validator reproduces it exactly. A plate is accepted only if every round's predicted success rate falls within ±7 points of its slot target in §2.2.
 
 **With real data.** Each pick increments Redis counters for its cell (`harmony | scaffold | δ`, or the ΔE band for match rounds). Every Sunday, before generating the next week:
 
@@ -327,15 +328,16 @@ Checked against the 0.15.3 schema in M0: `"inline"` is deprecated and has no eff
 | Check | Rule |
 |---|---|
 | Gamut | Every colour is in sRGB without clipping |
-| Separation | Every pair of choices is at least ΔE_OK 0.04 apart (hard floor 0.03) |
-| Band | Answer-to-nearest-distractor distance is inside the slot's band |
-| Uniqueness | Exactly one choice satisfies the harmony within tolerance; mirrored valid positions are excluded |
-| Collision | No distractor within δ/2 of a visible corner's colour |
-| Predicted success | Simulated observer is within ±7 points of the slot target |
+| Separation | Every pair of distractors is at least ΔE_OK 0.04 apart; the answer and any distractor at least 0.03 (the hardest band reaches 0.03, so 0.04 cannot apply to answer pairs) |
+| Band | Match: answer-to-nearest-distractor distance is inside the tier's band. Harmony: δ in 20°–60°, and the finale's δ at most round 11's |
+| Uniqueness | Exactly one choice satisfies the harmony within δ/2; mirrored valid positions are excluded. Match: exactly one chip equals the goal |
+| Collision | No distractor within δ/2 of a visible corner's colour, and the chip run does not cross a corner |
+| Predicted success | Simulated observer is within ±7 points of the slot target, and the stored prediction reproduces from its seed |
+| Structure | Slots follow §2.2 for the weekday, every hex equals its stored OKLCH, the featured colour is the finale answer |
 | Colour-vision | Match rounds: answer and every distractor stay at least ΔE 0.025 apart under protan, deutan and tritan simulation ([Machado et al. 2009](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html)) |
 | Variety | Across the plate, answers cover at least five of six hue zones (reuses the original's hue-zone logic) |
 
-A dev script, `npm run plates:preview`, writes an HTML contact sheet of the next 28 plates with each round's ΔE, predicted success and any warnings, for you to eyeball.
+A dev script, `npm run plates:preview`, writes an HTML contact sheet of the next 28 plates (from today or the epoch, whichever is later) to `dist/plates-preview.html`, with each round's ΔE or δ, predicted success and any warnings, for you to eyeball. Flags: `-- --from YYYY-MM-DD --days N --out FILE`. Warnings flag patterns a player could exploit (the answer is the middle chip in most match rounds; at this δ the answer can never be an end chip); they do not reject the plate.
 
 ### 3.4 Redis schema
 
@@ -418,14 +420,16 @@ culori_devvit/
 ├── PORTING.md           # before/after trail
 ├── JOURNEY_MAP.md
 ├── design/              # style-round candidates (S1)
-├── scripts/plates-preview.ts
+├── scripts/             # plates-preview.ts; ts-resolve.mjs lets Node run the TS directly
 └── src/
     ├── shared/
     │   ├── color/       # hex.ts, hsl.ts (ported), oklab.ts, gamut.ts, cvd.ts (M11)
     │   ├── rng.ts
-    │   ├── engine/      # rounds/{match,bridge,triangle,square,fan,arrow,stair,crossing}.ts
-    │   │                # plate.ts, validate.ts, observer.ts, scoring.ts, runReducer.ts
-    │   ├── config.ts    # slot targets, dials, palettes, shape calendar
+    │   ├── palette.ts   # 199 named colours from the original: match-goal pool
+    │   ├── engine/      # rounds/{match,harmony,shapes,bridge,triangle,…}.ts
+    │   │                # plate.ts, calendar.ts, validate.ts, observer.ts, solve.ts,
+    │   │                # swatch.ts, scoring.ts, runReducer.ts
+    │   ├── config.ts    # slot targets, dials, palettes, shape calendar, scoring
     │   ├── names.ts     # validation and normalisation
     │   ├── lines.ts     # hand-written result lines
     │   ├── api.ts       # request and response types
@@ -549,13 +553,13 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M0 | Scaffold and trail | **Done 12 Nov** | Template commit, planning-docs commit, `port-baseline` tag, `PORTING.md` (no `legacy/` copy, §4.3). `npm run dev` shows the template post in r/Culori_dev under the final slug `culori-game`. §9 checked against installed types and a live probe; plan corrected |
 | M1 | Colour core | **Done 12 Nov** | `oklab.ts`, `gamut.ts`, `rng.ts`, `hsl.ts` (plus `hex.ts`). 37 legacy colour tests pass on Vitest (`npm test`). New tests: hex↔OKLCH round-trip within 1/255; `deltaEOK` matches reference values; same seed gives same sequence; no `Math.random` in `shared` |
 | S1 | Style round | Sat–Sun 14–15 Nov; your pick by **Mon 16 Nov** | Three candidates from §5.2 as static pages in `design/`, four frames each at three sizes, light and dark, using colours from M1. Surround chroma measured and reported per candidate. After your pick: `tokens.css` and the two font files committed |
-| M2 | Engine | Sun–Mon 15–16 Nov | Match plus Bridge and Triangle generators, S0–S2. `validate.ts`, `observer.ts`, `plate.ts`, `scoring.ts`, `runReducer.ts`. Same date always yields a byte-identical plate. 60 generated plates all pass validation. `plates:preview` writes the contact sheet |
-| M3 | Server | Tue 17 Nov | Plate queue in Redis on install. `/api/init`, `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
+| M2 | Engine | **Done 12 Nov** | Match plus Bridge and Triangle generators, S0–S2 (the engine also emits S3–S4 rounds; see §9.2). `validate.ts`, `observer.ts`, `plate.ts`, `scoring.ts`, `runReducer.ts`. Same date always yields a byte-identical plate. 60 generated plates all pass validation. `plates:preview` writes the contact sheet |
+| M3 | Server | Tue 17 Nov | Plate queue in Redis on install, filled only as far as built shapes reach (§9.2). **Then build the Square generator** (decided 12 Nov), so the queue reaches Square week (7 Dec) before launch. `/api/init`, `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
 | M4 | Run loop, inline and expanded | Wed–Thu 18–19 Nov | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. **Decision point:** you play it both ways and confirm inline stays the default |
 | M5 | Start, result, streak | Fri–Sat 20–21 Nov | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, and the More sheet with the leaderboard (avatars, your row, fastest line, 15 s refresh, Hide me). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf in the More sheet; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
 | M6 | Community | Sun–Mon 22–23 Nov | Share-as-comment under the stickied Results comment. Name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
 | M7 | Telemetry and stats | Tue 24 Nov | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
-| M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining five shapes; scaffolds S3 and S4; prologue; field guide; practice with per-player staircase; shape-name reveal. Each shape has generator tests for uniqueness and mirrored-answer exclusion |
+| M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining four shapes (Square is built after M3); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue; field guide; practice with per-player staircase; shape-name reveal. Each shape has generator tests for uniqueness and mirrored-answer exclusion |
 | M9 | Palette vote and weekly lock | Sat–Sun 28–29 Nov | Three validated candidates each week. One vote per user enforced. Voting works by tap in the More sheet. `weekly-lock` picks the winner, runs the calibration step and queues next week |
 | M10 | Flair | Mon 30 Nov | Opt-in prompt on first trophy or first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
 | M11 | Accessibility | Tue–Wed 1–2 Dec | Hue marks mode. Colour-vision check in the validator. Keyboard play (1–4, Enter) on desktop. Every chip has an accessible name. Text contrast at least 4.5:1 in both themes. Reduced-motion path |
@@ -696,3 +700,32 @@ Checked against the installed package types, the `devvit.json` JSON schema, and 
 | Test setup | Vitest 5.0.5 with its own `vitest.config.ts` (keeps the Devvit Vite plugin out). Tests are type-checked by `tools/tsconfig.test.json`, which adds Node types; `tsconfig.shared.json` excludes `*.test.ts`. `npm test` runs everything, `npm test -- <name>` one file. `type-check` is an alias of `test:types` to match `AGENTS.md`. The template's `test:unit` (node:test) was removed |
 | `Math.random` ban | `no-restricted-properties` in `src/shared` (lint) plus a test that scans `src/shared` sources with comments stripped |
 | PRNG golden values | `rng.test.ts` freezes the first five outputs for `plate:v1:2026-11-23:0`. If it ever fails, every stored-plate assumption is broken; bump `generatorVersion` instead of editing the test |
+
+### 9.2 Found in M2 (12 Nov 2026)
+
+Numbers are from 60 consecutive plates from 23 Nov (`plate.test.ts`), with built shapes standing in for weeks that need M8.
+
+| Item | Result |
+|---|---|
+| Observer σ (§2.5) | **Plan was ambiguous.** Read as 0.025 per OKLab axis, the hardest match at ΔE 0.035 is 42% with four chips, far below its 65–70% target. Read as the RMS radius of the noise (0.0144 per axis), the solved dials land on the plan's own values: the hardest tier averages ΔE 0.035. Defined as the RMS radius in `config.ts` |
+| Easy match ΔE 0.18 (§2.5) | Never needed: at ΔE 0.08 the observer already scores 98–99%, inside 95% ± 7. The easy band is 0.08–0.18 so easy rounds still look easy; the solver sits at its floor |
+| Day-of-week shift (§2.5) | **Dropped.** With fixed per-slot targets a +20% / −15% ΔE shift would push predicted success outside ±7. The weekly ramp is the scaffold level, the finale target and Monday's three chips. Kept dropped (decided 12 Nov). If Monday match rounds should ever be easier, shift the match targets instead (say +3 points Monday, −3 Sunday) |
+| Round 11 target (§2.2) | **Plan was inconsistent.** A flat 75% made Monday's finale (85%) easier and wider-spaced than round 11, against "tighter spacing". Now finale + 10, capped at 92%: Mon 92, Tue 90, Wed 85, Thu 80, Fri 75, Sat 70, Sun 65. Kept (decided 12 Nov) |
+| Finale "tighter spacing" | Enforced: the finale's δ is capped at round 11's, and the validator rejects a wider one. Held on all 60 plates |
+| "δ tightens through the week" (§2.4) | **Not true under the observer.** Holding a target as the scaffold hides more of the ring keeps δ roughly level. Finale mean δ: Mon 23°, Tue 28°, Wed 26°, Thu 26°, Fri 25°, Sat 28°, Sun 26°. Round 6 widens from 24° (Mon) to 48° (Sun). The difficulty is in the scaffold, not in δ |
+| Answer position in the run | Matters a lot at S3–S4: an answer at the end of the chip run is far easier than one in the middle, because any overshoot still lands on it. The δ solver compensates, so δ varies widely within a slot (Sunday finale 20°–46°) |
+| Distractor layout (§2.3) | **Plan's "±δ and ±2δ" is exploitable**: with three chips it always puts the answer in the middle. Chips are now a run of hues δ apart with the answer at a uniformly random valid position |
+| Separation vs band (§3.3) | **Plan contradicted itself**: "every pair ≥ 0.04" conflicts with the hardest band reaching 0.035. Now distractor pairs ≥ 0.04 and answer pairs ≥ 0.03 |
+| δ 20° at C 0.12 | Is ΔE 0.0417, so after hex rounding two neighbouring chips can fall just under 0.04 and the plate regenerates. 10 of 60 plates needed a second attempt, at most 3 |
+| Triangle with four chips | A run of four fits between the two visible corners only up to δ 48°, and above δ 34° only the middle two positions fit, so the answer is never an end chip. The bridge allows ends up to δ 51°. The sheet warns on these (42 of 293 harmony rounds); a player would need to know the rule to use it |
+| Match "middle chip" | With random distractor directions the answer is usually the chip in the middle of the others. The generator now picks the answer as the medoid at chance rate (1 in n). Measured: 21% with three chips, 32% with four |
+| Scaffolds S3–S4 | The engine generates them already: a scaffold changes only the observer's angle noise and how the UI draws the round. M8's S3–S4 work is rendering. Sunday's round 11 is S3 (S4 is finale-only, §2.3) |
+| Shape calendar vs queue | Square week starts 7 Dec, and the generator throws for shapes it can't build. A 14-day queue from 23 Nov needs Square by about 23 Nov, before M8's slot (25–27 Nov). Decided 12 Nov: M3 queues only as far as built shapes reach, and the Square generator is built right after M3, before launch. The calendar ends 10 Jan; remix weeks must exist by then |
+| 60-plate test | 60 days from 23 Nov run past the 7-week calendar. Tests and the preview use `withBuiltShapes`, which stands in built shapes for unbuilt weeks; the sheet labels them. Real plates never use it |
+| Expected result | 10.05 of 12 lit, not 9.6 (the plan's own targets add up to about 9.9) |
+| Determinism | Byte-identical per JS engine. `Math.sin`, `cbrt` and `pow` may differ in the last bit between V8 and JavaScriptCore, so plates must be generated on the server only (Node) and stored; client-generated practice rounds don't need to match. A golden SHA-256 of Plate № 1 is frozen in `plate.test.ts`; if it changes, bump `GENERATOR_VERSION` |
+| Sub-seeds | Generation uses one rng from the plate seed. The observer uses `{seed}:obs:{slot}` and the dial search `{seed}:tune:{slot}` (same noise for every step, so success rises smoothly with the dial) |
+| Speed and size | About 85 ms per plate on an M-series Mac, including validation; 28 plates in 2.5 s. Plate JSON is 4.5–5.3 KB |
+| Named colours | The original's four palettes hold 212 entries, 199 unique. Ported to `shared/palette.ts` as the match-goal pool. Stored hexes can differ from the original's by 1/255, because every colour is rounded to 4 dp in OKLCH and re-encoded |
+| Running TS scripts | No `tsx` needed: Node 24 strips types, and `scripts/ts-resolve.mjs` resolves the extensionless imports. Scripts are type-checked by `tools/tsconfig.scripts.json` |
+| Original `gameLogic.test.ts` | Its scoring and difficulty tests check formulas that no longer exist (level bonus, countdown), so they're not ported. Its hook tests (streak, reset on miss, processing guard, not-playing guard) are rewritten against `runReducer` |

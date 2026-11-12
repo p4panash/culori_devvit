@@ -32,6 +32,13 @@ See `PLAN.md` §4.2. Each row moves into this table as it's ported (original pat
 | `src/utils/colorUtils.ts`: harmony helpers, distractor generators, `generateRandomVibrantColor`, `generateColorFromZone`, `generateVibrantColorAvoidingRecent`, `isLightColor`, `getContrastColor` | — | Not ported | Harmonies are rebuilt on OKLCH in `engine/rounds` (M2); UI contrast comes from design tokens (S1) |
 | `src/__tests__/colorUtils.test.ts` (37 tests) | `src/shared/color/hsl.test.ts` | Adapted | Jest → Vitest; imports the real module instead of a copy; `jest.spyOn(Math, 'random')` → injected rng; assertions unchanged (M1) |
 | — | `src/shared/color/hex.ts`, `oklab.ts`, `gamut.ts`, `src/shared/rng.ts` | New | OKLab/OKLCH, ΔE_OK, sRGB gamut, seeded sfc32/cyrb128 PRNG, with tests (M1) |
+| `src/constants/theme.ts`: `EASY_PALETTE`, `MEDIUM_PALETTE`, `HARD_PALETTE`, `HARDCORE_PALETTE` | `src/shared/palette.ts` | Adapted | 212 named colours merged, de-duplicated to 199; tiers dropped. Used as the colour-match goal pool (M2) |
+| `src/constants/theme.ts`: `GAME_CONFIG`, `HARMONY_CONFIG` | `src/shared/config.ts` | Rewritten | Countdown, lives, level ramp and score-based unlocks replaced by slot targets, ΔE and δ dials, scaffold levels, the shape calendar and the §2.6 scoring constants (M2) |
+| `src/hooks/useGame.ts`: round generators | `src/shared/engine/rounds/` | Rewritten | Pure functions over a seeded rng. Harmonies built on the OKLCH ring as shapes with a hidden corner; distractors solved against a simulated observer (M2) |
+| `src/hooks/useGame.ts`: scoring | `src/shared/engine/scoring.ts` | Rewritten | Base + quick bonus × run multiplier, finale double, max 3,075 (M2) |
+| `src/hooks/useGame.ts`: state machine | `src/shared/engine/runReducer.ts` | Rewritten | Pure reducer with timestamped actions; count-up clock that pauses when hidden; restore from server picks (M2) |
+| `src/__tests__/gameLogic.test.ts` (33 tests) | `src/shared/engine/runReducer.test.ts`, `scoring.test.ts` | Adapted | Hook tests for streak, miss reset, processing guard and not-playing guard rewritten against the reducer. Old scoring/difficulty formula tests dropped with those formulas (M2) |
+| — | `src/shared/engine/` `plate.ts`, `calendar.ts`, `validate.ts`, `observer.ts`, `solve.ts`, `swatch.ts`; `scripts/plates-preview.ts` | New | Daily plate pipeline, validator, simulated player, contact sheet (M2) |
 
 ## Change log after launch
 

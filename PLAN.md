@@ -263,23 +263,23 @@ The client calls `/api/*` with `fetch`; the server has a 30 s request limit, 4 M
 | Feature | API | Doc |
 |---|---|---|
 | Custom post, two entrypoints | `reddit.submitCustomPost({ title, entry, postData, textFallback, styles })` | [Creating a custom post](https://developers.reddit.com/docs/capabilities/creating_custom_post) |
-| Inline ↔ expanded | `requestExpandedMode(event, 'expanded')`, `getWebViewMode()`, `exitExpandedMode(event)` from `@devvit/web/client` | [Launch screen customization](https://developers.reddit.com/docs/capabilities/server/launch_screen_and_entry_points/launch_screen_customization) |
+| Inline ↔ expanded | `requestExpandedMode(event, 'expanded')`, `getWebViewMode()`, `exitExpandedMode(event)` from `@devvit/web/client`. All return `void`, need a trusted event, and `exitExpandedMode` throws when already inline. Detect the return to inline with `window` `focus` (the mode listener is deprecated) | [Launch screen customization](https://developers.reddit.com/docs/capabilities/server/launch_screen_and_entry_points/launch_screen_customization) |
 | Native form for the colour name | `showForm` from `@devvit/web/client` | [Forms](https://developers.reddit.com/docs/capabilities/client/forms) |
 | Post data (2 KB) | `postData` on create; `context.postData` on client | [Post data](https://developers.reddit.com/docs/capabilities/server/post-data) |
 | Redis | `redis` from `@devvit/web/server`: strings, hashes, sorted sets, `bitfield`, `hSetNX`, `watch/multi/exec` | [Redis](https://developers.reddit.com/docs/capabilities/server/redis) |
 | Scheduler | `scheduler.tasks` in `devvit.json`; `scheduler.runJob`, `listJobs`, `cancelJob` | [Scheduler](https://developers.reddit.com/docs/capabilities/server/scheduler) |
 | Triggers | `onAppInstall`, `onAppUpgrade`, `onCommentDelete` | [Triggers](https://developers.reddit.com/docs/capabilities/server/triggers) |
 | Menu actions | `menu.items` with `location`, `forUserType`, `endpoint`; respond with `UiResponse` | [Menu actions](https://developers.reddit.com/docs/capabilities/client/menu-actions) |
-| Comment as user | `reddit.submitComment({ id, text, runAs: 'USER' })`; `permissions.reddit.asUser: ["SUBMIT_COMMENT", "SUBSCRIBE_TO_SUBREDDIT"]` | [User actions](https://developers.reddit.com/docs/capabilities/server/userActions) |
+| Comment as user | `reddit.submitComment({ id, text, runAs: 'USER' })`; `permissions.reddit: { "enable": true, "scope": "user" }` (the schema marks `asUser` "not currently in use"). Client can check the grant first with `canRunAsUser(event)` from `@devvit/web/client` | [User actions](https://developers.reddit.com/docs/capabilities/server/userActions) |
 | Subscribe | `reddit.subscribeToCurrentSubreddit()` | same |
 | Avatars | `reddit.getSnoovatarUrl(username)` → URL or `undefined` | [RedditClient](https://developers.reddit.com/docs/api/redditapi/RedditClient/classes/RedditClient) |
 | Read votes | `reddit.getCommentById(id)` → `comment.score`, `comment.removed` | [Comment](https://developers.reddit.com/docs/api/redditapi/models/classes/Comment) |
 | Sticky comment | `comment.distinguish(true)` | same |
-| Flair | `reddit.setUserFlair({ subredditName, username, text, backgroundColor, textColor })` | [RedditClient](https://developers.reddit.com/docs/api/redditapi/RedditClient/classes/RedditClient) |
+| Flair | `reddit.setUserFlair({ subredditName, username, text, backgroundColor, textColor })`; `textColor` is `'dark'` or `'light'`, `backgroundColor` a hex like `#FFC0CB` | [RedditClient](https://developers.reddit.com/docs/api/redditapi/RedditClient/classes/RedditClient) |
 | Pin the daily | `post.sticky(1)` | [Post](https://developers.reddit.com/docs/api/redditapi/models/classes/Post) |
-| Journeys | `telemetry` from `@devvit/analytics/client/reddit`; `createTelemetryRouter()` from `@devvit/analytics/server/reddit`; `permissions.journeys: true` | [Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys) |
-| Sharing | `showShareSheet({ title, text, data })`, `getShareData()` | [Logged-out guide](https://developers.reddit.com/docs/guides/logged-out-users) |
-| Share image | `media.upload({ url: dataUrl, type: 'image' })`, then `styles.shareImageUrl` | [Media uploads](https://developers.reddit.com/docs/capabilities/server/media-uploads) |
+| Journeys | `telemetry` from `@devvit/analytics/client/reddit` (0.15.3: `appReady`, `startJourney`, `progress`, `interaction`, `endJourney`, `getActiveJourneyId`, `setJourneyId`, `clearJourneyId`); `createTelemetryRouter()` from `@devvit/analytics/server/reddit`; `permissions.journeys: true`. Not in the template; add the package in M7 | [Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys) |
+| Sharing | `showShareSheet({ title, text, data })` (`data` at most 1,024 characters), `getShareData()` | [Logged-out guide](https://developers.reddit.com/docs/guides/logged-out-users) |
+| Share image | `media.upload({ url: dataUrl, type: 'image' })`, then `styles.shareImageUrl` (under `styles` in both `submitCustomPost` and `devvit.json`) | [Media uploads](https://developers.reddit.com/docs/capabilities/server/media-uploads) |
 | Text fallback | `textFallback: { text }` for old Reddit and search | [Text fallback](https://developers.reddit.com/docs/capabilities/server/text_fallback) |
 | Tests | `createDevvitTest()` from `@devvit/test/server/vitest` | [Testing](https://developers.reddit.com/docs/guides/tools/devvit_test) |
 
@@ -289,15 +289,19 @@ Not used: payments, realtime, HTTP fetch, push notifications (gated beta for est
 
 ```json
 {
-  "name": "<app-slug, see §6.1>",
+  "name": "culori",
   "post": { "dir": "dist/client", "entrypoints": {
-    "default": { "inline": true, "entry": "inline.html", "height": "tall" },
+    "default": { "entry": "inline.html", "height": "tall",
+      "styles": { "backgroundColor": "#RRGGBBAA", "backgroundColorDark": "#RRGGBBAA" } },
     "expanded": { "entry": "expanded.html" } } },
   "server": { "dir": "dist/server", "entry": "index.cjs" },
   "permissions": { "redis": true, "media": true, "journeys": true,
-    "reddit": { "enable": true, "asUser": ["SUBMIT_COMMENT", "SUBSCRIBE_TO_SUBREDDIT"] } }
+    "reddit": { "enable": true, "scope": "user" } },
+  "dev": { "subreddit": "Culori_dev" }
 }
 ```
+
+Checked against the 0.15.3 schema in M0: `"inline"` is deprecated and has no effect (every entrypoint shows inline and any can be expanded); `name` is 3–20 characters matching `^[a-z][a-z0-9-]*$`; entrypoint `styles` takes `backgroundColor`, `backgroundColorDark` (both eight-digit `#RRGGBBAA`), `height` (`short`, `regular`, `tall` or 72–512 px) and `shareImageUrl`.
 
 ### 3.3 Determinism and the plate pipeline
 
@@ -401,12 +405,11 @@ No usernames or free text go in any field. Each call's receipt status is logged;
 ### 4.1 Tree
 
 ```
-chromatic_devvit/
+culori_devvit/
 ├── devvit.json
 ├── README.md            # player-facing, required for submission
 ├── PORTING.md           # before/after trail
 ├── JOURNEY_MAP.md
-├── legacy/              # verbatim import from chromatic-valley@5d2801f, excluded from build
 ├── design/              # style-round candidates (S1)
 ├── scripts/plates-preview.ts
 └── src/
@@ -466,9 +469,10 @@ chromatic_devvit/
 ### 4.3 Before/after trail
 
 1. `git init` in this directory. Commit 1: the React template, unmodified (`reddit/devvit-template-react@d6ca73a`).
-2. Commit 2: copy `src/utils`, `src/types`, `src/constants`, `src/hooks/useGame.ts` and `src/__tests__` from `chromatic-valley@5d2801f71f6a579173b2e704a7a37edd8e2a1ac9` (last commit 2026-01-21) into `legacy/`, byte-for-byte. Tag it `port-baseline`.
-3. Everything after the tag is hackathon work. `PORTING.md` records the source hash, the table above, and the output of `git diff --stat port-baseline..HEAD` at submission.
-4. The original repo is not touched.
+2. Commit 2: the planning docs. Tag it `port-baseline`.
+3. The original code is **not** copied in (decided 12 Nov). The original repo is public, so `PORTING.md` links to `chromatic-valley@5d2801f71f6a579173b2e704a7a37edd8e2a1ac9` (last commit 2026-01-21), and each file is ported straight from the local clone at `~/Personal Projects/color_picker_game`. Each ported file gets a row in `PORTING.md`'s map.
+4. Everything after the tag is hackathon work. At submission `PORTING.md` gets the output of `git diff --stat port-baseline..HEAD`.
+5. The original repo is not touched.
 
 ---
 

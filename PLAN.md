@@ -1,6 +1,6 @@
-# Chromatic Valley on Reddit: port plan
+# Culori on Reddit: port plan
 
-Plan for porting [chromatic-valley](https://github.com/p4panash/chromatic-valley) (Expo/React Native) to a Devvit Web daily game for [Reddit's Game of the Day Hackathon](https://redditgameofday2026.devpost.com/). Written 2026-11-12, revised the same day after competitor play-testing (§8). "Chromatic Valley" is a working title (§6.1). Deadline: **Tue 8 Dec 2026, 6:00 pm PT** ([rules §1](https://redditgameofday2026.devpost.com/rules)).
+Plan for porting [chromatic-valley](https://github.com/p4panash/chromatic-valley) (Expo/React Native) to a Devvit Web daily game for [Reddit's Game of the Day Hackathon](https://redditgameofday2026.devpost.com/). Written 2026-11-12, revised the same day after competitor play-testing (§8). The game is called **Culori** (Romanian for "colours"; decided 12 Nov, see `NAMING.md`). Deadline: **Tue 8 Dec 2026, 6:00 pm PT** ([rules §1](https://redditgameofday2026.devpost.com/rules)).
 
 **How to read this.** Sections 1–5 are design and architecture. Section 6 is the ordered build plan for the implementing agent. Section 9 lists every API detail I could not confirm from the docs; check those against the installed package types in milestone M0 before relying on them.
 
@@ -289,7 +289,7 @@ Not used: payments, realtime, HTTP fetch, push notifications (gated beta for est
 
 ```json
 {
-  "name": "culori",
+  "name": "culori-game",
   "post": { "dir": "dist/client", "entrypoints": {
     "default": { "entry": "inline.html", "height": "tall",
       "styles": { "backgroundColor": "#RRGGBBAA", "backgroundColorDark": "#RRGGBBAA" } },
@@ -538,14 +538,14 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 
 | # | Milestone | Target | Acceptance criteria |
 |---|---|---|---|
-| N0 | Name brainstorm (smaller model) | Fri 13 Nov; your pick by **Fri 20 Nov** | Brief in §6.1. Output is `NAMING.md`: 20 candidates, then a shortlist of five with subreddit, app-slug and app-store checks. Nothing else waits on it until the public subreddit is created in M5 |
-| M0 | Scaffold and trail | Fri 13 Nov | Template commit, `legacy/` import, `port-baseline` tag, `PORTING.md`. `npm run dev` shows the template post in a dev subreddit under a throwaway app slug. Every item in §9 checked against installed types and this plan corrected |
+| N0 | Name brainstorm | **Done 12 Nov** | **Culori.** `NAMING.md` has both rounds. r/Culori (private until launch) and r/Culori_dev created; app slug `culori-game` |
+| M0 | Scaffold and trail | **Done 12 Nov** | Template commit, planning-docs commit, `port-baseline` tag, `PORTING.md` (no `legacy/` copy, §4.3). `npm run dev` shows the template post in r/Culori_dev under the final slug `culori-game`. §9 checked against installed types and a live probe; plan corrected |
 | M1 | Colour core | Sat 14 Nov | `oklab.ts`, `gamut.ts`, `rng.ts`, `hsl.ts`. 30 legacy colour tests pass on Vitest. New tests: hex↔OKLCH round-trip within 1/255; `deltaEOK` matches reference values; same seed gives same sequence; no `Math.random` in `shared` |
 | S1 | Style round | Sat–Sun 14–15 Nov; your pick by **Mon 16 Nov** | Three candidates from §5.2 as static pages in `design/`, four frames each at three sizes, light and dark, using colours from M1. Surround chroma measured and reported per candidate. After your pick: `tokens.css` and the two font files committed |
 | M2 | Engine | Sun–Mon 15–16 Nov | Match plus Bridge and Triangle generators, S0–S2. `validate.ts`, `observer.ts`, `plate.ts`, `scoring.ts`, `runReducer.ts`. Same date always yields a byte-identical plate. 60 generated plates all pass validation. `plates:preview` writes the contact sheet |
 | M3 | Server | Tue 17 Nov | Plate queue in Redis on install. `/api/init`, `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
 | M4 | Run loop, inline and expanded | Wed–Thu 18–19 Nov | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. **Decision point:** you play it both ways and confirm inline stays the default |
-| M5 | Start, result, tower | Fri–Sat 20–21 Nov | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, and the More sheet with the leaderboard (avatars, your row, fastest line, 15 s refresh, Hide me). Result lines drafted for your approval. Streak and tower persist across days. Public subreddit and final app slug created with the chosen name; Plate № 1 queued for Monday. **Core complete** |
+| M5 | Start, result, tower | Fri–Sat 20–21 Nov | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, and the More sheet with the leaderboard (avatars, your row, fastest line, 15 s refresh, Hide me). Result lines drafted for your approval. Streak and tower persist across days. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
 | M6 | Community | Sun–Mon 22–23 Nov | Share-as-comment under the stickied Results comment. Name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
 | M7 | Telemetry and stats | Tue 24 Nov | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
 | M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining five shapes; scaffolds S3 and S4; prologue; field guide; practice with per-player staircase; shape-name reveal. Each shape has generator tests for uniqueness and mirrored-answer exclusion |
@@ -577,7 +577,7 @@ Planning is finished. From here each row of the table is one session with an imp
 
 ### 6.1 Naming brief (N0)
 
-"Chromatic Valley" is a working title. It leans on Monument Valley, and an iOS game called "Chromatic: Color Puzzles" already exists. The code must not depend on the name: one `GAME_NAME` constant, no name in file paths, Redis keys or the PRNG seed, and post titles are "Plate № N" whatever the game is called.
+**Decided 12 Nov: Culori** (see `NAMING.md`). The brief below is kept for the record. The code must still not depend on the name: one `GAME_NAME` constant, no name in file paths, Redis keys or the PRNG seed, and post titles are "Plate № N" whatever the game is called.
 
 Give the brainstorming model this brief:
 
@@ -594,7 +594,7 @@ Give the brainstorming model this brief:
 
 **Required by the rules** ([rules §5](https://redditgameofday2026.devpost.com/rules)).
 
-- [ ] App uploaded with `devvit upload`, **not** published. App listing link: `developers.reddit.com/apps/<app-slug>`.
+- [ ] App uploaded with `devvit upload`, **not** published. App listing link: `developers.reddit.com/apps/culori-game`.
 - [ ] Public subreddit with **fewer than 200 members**, app installed, with a link to the subreddit and to one post running the game.
 - [ ] `README.md` in the app root describing the game and how to play, written for non-developers.
 - [ ] Text description of features and functionality.
@@ -640,8 +640,9 @@ Give the brainstorming model this brief:
 | Leaderboard | Named top 10 per plate with Reddit avatars, score and time, refreshed while open (§2.6) |
 | Visual style | Chosen in the style round S1 from three candidates (§5.2) |
 | Full screen | Inline is the default. Expand and collapse are always available. Reviewed at M4 once you can play both |
-| Name | "Chromatic Valley" is a working title. Brainstorm N0, your pick by Fri 20 Nov (§6.1) |
+| Name | **Culori**, Romanian for "colours". Subreddits r/Culori and r/Culori_dev; app slug `culori-game` (§6.1, `NAMING.md`) |
 | Round count | 12 for launch; tuned from completion data after the first week |
+| Tower | **Dropped** (12 Nov): remove the castle/tower everywhere. The streak still needs a visible artefact; replacement not yet chosen (proposal: a personal "swatch book", one card per day's finale colour, blank for missed days). Until decided, the tower references in §2.1, §2.6, §2.8, §4, §5 and M5 are stale; do not build them |
 
 **Still open.**
 
@@ -652,24 +653,27 @@ Give the brainstorming model this brief:
 
 ---
 
-## 9. To verify in M0
+## 9. Verified in M0 (12 Nov 2026, Devvit 0.15.3)
 
-The docs are silent or inconsistent on these. Check each against the installed package types or a playtest before building on it.
+Checked against the installed package types, the `devvit.json` JSON schema, and a live playtest of `culori-game` in r/Culori_dev. "Playtest later" items can only be settled once the feature exists; each is assigned to the milestone that builds it.
 
-| Item | What I found |
-|---|---|
-| App slug | I believe the slug is fixed when the app is first uploaded, so development uses a throwaway slug and the final app is created in M5. Confirm, and confirm the slug's length limit |
-| Returning from expanded mode | Not documented whether the inline view reloads after `exitExpandedMode`. If it does not, refresh the run on `visibilitychange` and `focus` |
-| `showForm` from an inline view | Confirm the native form opens over an inline post on iOS, Android and web |
-| Avatar images in the webview | `getSnoovatarUrl` is documented; whether the client may load that image host inside the webview is not. If blocked, use the coloured disc for everyone |
-| Cron timezone | Not stated in the scheduler doc. Assumed UTC |
-| Inline entrypoint config | The template uses `"inline": true`; the configuration page lists only `entry` and `height`. Follow the template and the JSON schema |
-| `@devvit/analytics` | Not in the template's dependencies. Confirm the package name and the client method for `App.Ready`; the doc names `startJourney`, `progress`, `interaction`, `endJourney`, `getActiveJourneyId`, `setJourneyId` |
-| `showLoginPrompt` import | The guide imports it from `@devvit/client`, but other client functions from `@devvit/web/client` |
-| `shareImageUrl` placement | One doc puts it under `styles`, another at the top level of `submitCustomPost` |
-| Flair text length and permissions | Not documented. Reddit's limit is 64 characters as far as I know. Confirm the app account can set flair |
-| `comment.score` | Documented as "upvotes minus downvotes, or `0` when unavailable". Confirm it is populated for the app |
-| `comment.distinguish(true)` | Confirm it works for a comment authored by the app account |
-| `node:zlib` on the server | Needed to encode the share PNG without native packages. If unavailable, drop the share image |
-| Server framework | Docs prose says Express; the template ships Hono. Use Hono |
-| Node version | Template requires Node 24 or later |
+| Item | Result | Status |
+|---|---|---|
+| App slug | Created on the web at developers.reddit.com/new (the CLI's `devvit init` hands off to it); immutable. Schema: 3–20 characters, `^[a-z][a-z0-9-]*$`. `culori` was taken, so the slug is **`culori-game`**. No throwaway slug; dev and launch use the same app | Confirmed |
+| Returning from expanded mode | Types: `exitExpandedMode(event)` returns `void`, throws if already inline; `addWebViewModeListener` is deprecated in favour of `window` `focus`. Refresh the run on `focus` and `visibilitychange`. Whether the inline view also reloads: playtest in M4 | Partly confirmed; playtest in M4 |
+| `showForm` from an inline view | Exported from `@devvit/web/client`; returns `{ action: SUBMITTED, values }` or `CANCELED`. Behaviour over an inline post on iOS/Android/web: playtest in M6 | Playtest in M6 |
+| Avatar images in the webview | `getSnoovatarUrl(username): Promise<string \| undefined>` confirmed. Whether the webview may load the image host: playtest in M5; fallback is the coloured disc | Playtest in M5 |
+| Cron timezone | **UTC.** A probe task with cron `15 16 * * *` fired at 16:15:57Z (local machine is UTC+2). Server `Intl` timezone is also UTC | Confirmed |
+| Inline entrypoint config | `"inline"` is **deprecated and has no effect**: every entrypoint shows inline and any can be expanded. Drop it. `height` and `styles` per entrypoint | Confirmed; plan corrected |
+| `@devvit/analytics` | Exists at 0.15.3: `./client/reddit`, `./server/reddit`, `./server/reddit/test`. Client `telemetry` has `appReady()`, `startJourney`, `progress`, `interaction`, `endJourney`, `getActiveJourneyId`, `setJourneyId`, `clearJourneyId`. Not installed until M7 | Confirmed |
+| `showLoginPrompt` import | `@devvit/web/client` re-exports all of `@devvit/client`; import everything from `@devvit/web/client` | Confirmed |
+| `shareImageUrl` placement | Under `styles`, both in `devvit.json` entrypoints and in `submitCustomPost` (`CustomPostStylesInput`) | Confirmed |
+| Comment as the user | **Plan was wrong.** The schema says `permissions.reddit.asUser` is "not currently in use"; set `"reddit": { "scope": "user" }` and pass `runAs: 'USER'`. Client has `canRunAsUser(event)` to check the grant | Confirmed; plan corrected |
+| Flair | `setUserFlair({ subredditName, username, text, cssClass, textColor: 'dark' \| 'light', backgroundColor: '#RRGGBB' \| 'transparent' })`. Text length and app permission: playtest in M10 | Types confirmed; playtest in M10 |
+| `comment.score`, `comment.removed` | Both are getters on `Comment`. Whether `score` is populated for the app: playtest in M6 | Playtest in M6 |
+| `comment.distinguish(true)` | `distinguish(makeSticky?: boolean)` exists. Works on an app-authored comment: playtest in M6 | Playtest in M6 |
+| `node:zlib` on the server | **Available**: `deflateSync` and `crc32` both work in the live server. The share PNG can be encoded there | Confirmed |
+| Server framework | Hono (template). The template's `AGENTS.md` mentions tRPC, but there is none | Confirmed |
+| Node version | Template `engines` says `>=24.0.0`; its `.nvmrc` pins 24.18.0. Use `nvm use` | Confirmed |
+| Share sheet | `showShareSheet` `data` is capped at 1,024 characters | New |
+| npm | npm 11 holds back package install scripts by default (esbuild, protobufjs). Build, types and lint pass without them; don't approve them unless something breaks | New |

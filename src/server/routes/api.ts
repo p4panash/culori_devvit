@@ -15,6 +15,7 @@ import {
   RunError,
   finishRun,
   getRun,
+  getTipsSeen,
   recordPick,
   startRun,
 } from '../core/runs';
@@ -78,12 +79,13 @@ api.get('/init', (c) =>
     }
     const user = player();
     const now = Date.now();
-    const [run, streak] =
+    const [run, streak, tipsSeen] =
       user === null
-        ? [null, null]
+        ? [null, null, []]
         : await Promise.all([
             getRun(plate, user.userId),
             getStreak(user.userId, plateDateAt(now)),
+            getTipsSeen(user.userId),
           ]);
     return c.json<InitResponse>({
       type: 'init',
@@ -95,6 +97,7 @@ api.get('/init', (c) =>
       user,
       run,
       streak,
+      tipsSeen,
     });
   })
 );

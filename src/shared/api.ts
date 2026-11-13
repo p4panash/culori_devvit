@@ -3,7 +3,16 @@
  * the whole plate, answers included, so feedback is instant; the server keeps
  * its own copy and re-scores every run from it.
  */
-import type { Plate } from './types';
+import type { Plate, Round, Shape } from './types';
+
+/**
+ * A first-miss tip, one per round kind: match, and each harmony shape
+ * (PLAN §5.1, §9.11). Stored as `user:{id}.tip:{kind}`.
+ */
+export type TipKind = 'match' | Shape;
+
+export const tipKindFor = (round: Round): TipKind =>
+  round.kind === 'match' ? 'match' : round.shape;
 
 /** A pick as the server stored it: `ms` is the clamped round time. */
 export type StoredPick = { choice: number; ms: number };
@@ -42,6 +51,8 @@ export type InitResponse =
       user: { userId: string; username: string } | null;
       run: RunView | null;
       streak: StreakView | null;
+      /** Tips this account has already been shown (PLAN §9.11). */
+      tipsSeen: TipKind[];
     }
   | { type: 'init'; status: 'no-plate'; postId: string };
 
@@ -64,6 +75,11 @@ export type PickResponse = {
   /** The stored pick for `round`: the first one ever written. */
   pick: StoredPick;
   run: RunView;
+  /**
+   * Set on a miss when this pick was the first ever to claim the tip for its
+   * round kind, so it shows once per account across views and devices.
+   */
+  tip: TipKind | null;
 };
 
 export type FinishResponse = {

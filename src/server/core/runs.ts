@@ -9,7 +9,13 @@
  * views, a retry, a replay) can never overwrite the first.
  */
 import { redis } from '@devvit/web/server';
-import type { RunView, StoredPick, StreakView } from '../../shared/api';
+import {
+  tipKindFor,
+  type RunView,
+  type StoredPick,
+  type StreakView,
+  type TipKind,
+} from '../../shared/api';
 import { ROUND_COUNT } from '../../shared/config';
 import { plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
 import { scoreRun } from '../../shared/engine/scoring';
@@ -135,7 +141,43 @@ export type PickResult = {
   correct: boolean;
   pick: StoredPick;
   run: RunView;
+  tip: TipKind | null;
 };
+
+const tipField = (kind: TipKind): string => `tip:${kind}`;
+
+const TIP_KINDS: readonly TipKind[] = [
+  'match',
+  'bridge',
+  'triangle',
+  'square',
+  'fan',
+  'arrow',
+  'stair',
+  'crossing',
+];
+
+/**
+ * Claims the first-miss tip for a round kind: `hSetNX` on `user:{id}`, so
+ * only one pick ever wins it, whichever view or device sends it (PLAN §9.11).
+ */
+export const claimTip = async (
+  userId: string,
+  kind: TipKind,
+  nowMs: number
+): Promise<boolean> =>
+  (await redis.hSetNX(keys.user(userId), tipField(kind), String(nowMs))) === 1;
+
+/** Tips this account has been shown, for `/api/init`. */
+export const getTipsSeen = async (userId: string): Promise<TipKind[]> => {
+  const hash = await redis.hGetAll(keys.user(userId));
+  const seen: TipKind[] = [];
+  for (const kind of TIP_KINDS) {
+    if (hash[tipField(kind)] !== undefined) seen.push(kind);
+  }
+  return seen;
+};
+
 
 export const recordPick = async (
   plate: Plate,
@@ -165,6 +207,7 @@ export const recordPick = async (
       correct: p.choice === r.answer,
       pick: { choice: p.choice, ms: p.ms },
       run: toView(plate, hash, null),
+      tip: null,
     };
   };
   const dup = answered();
@@ -199,22 +242,28 @@ export const recordPick = async (
     if (lost !== null) return lost;
   }
 
+  const correct = choice === r.answer;
+  const kind = tipKindFor(r);
+  const tip = !correct && (await claimTip(userId, kind, nowMs)) ? kind : null;
+
   if (round === ROUND_COUNT - 1) {
     const done = await finishRun(plate, userId, username, nowMs);
     return {
       duplicate: false,
       round,
-      correct: choice === r.answer,
+      correct,
       pick: { choice, ms },
       run: done.run,
+      tip,
     };
   }
   return {
     duplicate: false,
     round,
-    correct: choice === r.answer,
+    correct,
     pick: { choice, ms },
     run: toView(plate, hash, null),
+    tip,
   };
 };
 

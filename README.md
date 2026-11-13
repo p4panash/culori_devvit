@@ -6,7 +6,6 @@ A starter to build web applications on Reddit's developer platform
 - [Vite](https://vite.dev/): For compiling the webView
 - [React](https://react.dev/): For UI
 - [Hono](https://hono.dev/): For backend logic
-- [Tailwind](https://tailwindcss.com/): For styles
 - [TypeScript](https://www.typescriptlang.org/): For type safety
 
 ## Getting Started

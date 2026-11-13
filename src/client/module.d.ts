@@ -1,9 +1,8 @@
-declare module '*.png' {
-  const content: string;
-  export default content;
-}
+/** Lets components set CSS custom properties (`--c`) in `style`. */
+import 'react';
 
-declare module '*.jpg' {
-  const content: string;
-  export default content;
+declare module 'react' {
+  interface CSSProperties {
+    [key: `--${string}`]: string | number | undefined;
+  }
 }

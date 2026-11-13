@@ -2,7 +2,7 @@ You are writing a Devvit web application that will be executed on Reddit.com.
 
 ## Tech Stack
 
-- **Frontend**: React 19, Tailwind CSS 4, Vite
+- **Frontend**: React 19, plain CSS against `src/client/styles/tokens.css` (no Tailwind), Vite
 - **Backend**: Node.js v22 serverless environment (Devvit), Hono, TRPC
 - **Communication**: tRPC v11 for end-to-end type safety
 
@@ -15,8 +15,8 @@ You are writing a Devvit web application that will be executed on Reddit.com.
 - `/src/client`: **Frontend Code**. This is executed inside of an iFrame on reddit.com
   - To add an entrypoint, create a HTML file and add to the mapping inside of `devvit.json`
   - Entrypoints:
-    - `game.html`: The main React entry point (Expanded View).
-    - `splash.html`: The initial React entry point (Inline View). This will be shown in the reddit.com feed. Please keep it fast and keep heavy dependencies inside of `game.html`
+    - `inline.html`: The default entry point (`default` in `devvit.json`), the game played inline in the feed. Keep it fast: static first paint, no heavy dependencies.
+    - `expanded.html`: The same game full screen (`expanded` in `devvit.json`), opened with `requestExpandedMode(event, 'expanded')`.
 - `/src/shared`: **Shared Code**. Code to share between the client and server
 
 ## Frontend

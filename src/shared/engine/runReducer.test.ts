@@ -182,4 +182,42 @@ describe('run reducer: restore', () => {
     expect(s.status).toBe('done');
     expect(s.score).toBe(3075);
   });
+
+  it('carries the round in progress clock, banked until drawn', () => {
+    const picks = [{ choice: answerOf(0), ms: 2000 }];
+    let s = runReducer(createRun(plate), {
+      type: 'restore',
+      picks,
+      roundMs: 1500,
+    });
+    expect(s.roundMs).toBe(1500);
+    expect(runClockMs(s, 50_000)).toBe(3500);
+    s = run([{ type: 'drawn', at: 10_000 }], s);
+    expect(currentRoundMs(s, 10_400)).toBe(1900);
+    s = run([{ type: 'pick', choice: answerOf(1), at: 10_400 }], s);
+    expect(s.results[1]?.ms).toBe(1900);
+  });
+
+  it('ignores a carried clock that is missing, negative or for a done run', () => {
+    const one = [{ choice: answerOf(0), ms: 2000 }];
+    expect(
+      runReducer(createRun(plate), { type: 'restore', picks: one, roundMs: -5 })
+        .roundMs
+    ).toBe(0);
+    expect(
+      runReducer(createRun(plate), {
+        type: 'restore',
+        picks: one,
+        roundMs: Number.NaN,
+      }).roundMs
+    ).toBe(0);
+    const all = Array.from({ length: 12 }, (_, i) => ({
+      choice: answerOf(i),
+      ms: 1000,
+    }));
+    expect(
+      runReducer(createRun(plate), { type: 'restore', picks: all, roundMs: 900 })
+        .roundMs
+    ).toBe(0);
+  });
 });

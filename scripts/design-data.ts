@@ -16,12 +16,12 @@ import { resolve } from 'node:path';
 import { GAME_NAME } from '../src/shared/config';
 import {
   deltaEOKHex,
-  hexToOklab,
   hexToOklch,
   oklchToHex,
   srgbToLinear,
 } from '../src/shared/color/oklab';
 import { hexToRgb } from '../src/shared/color/hex';
+import { describeMiss } from '../src/shared/color/describe';
 import { generatePlate } from '../src/shared/engine/plate';
 import { NAMED_COLORS } from '../src/shared/palette';
 import { createRng, randInt, shuffle } from '../src/shared/rng';
@@ -98,35 +98,6 @@ const headerAt = (plate: Plate, path: Path, slot: number) => {
         : { state: i === slot - 1 ? 'now' : 'todo', hex: answerHex(r) }
     ),
   };
-};
-
-/**
- * How a pick differs from the goal, in words (PLAN §9.10): the one or two
- * largest of OKLab's three axes, which follow the eye's own opponent channels
- * (light–dark, red–green, yellow–blue), plus a size word from ΔE_OK.
- */
-const describeMiss = (goal: string, pick: string): string => {
-  const g = hexToOklab(goal);
-  const p = hexToOklab(pick);
-  const axes = [
-    { d: p.l - g.l, up: 'lighter', down: 'darker' },
-    { d: p.a - g.a, up: 'redder', down: 'greener' },
-    { d: p.b - g.b, up: 'yellower', down: 'bluer' },
-  ];
-  const max = Math.max(...axes.map((x) => Math.abs(x.d)));
-  const big = axes
-    .filter((x) => Math.abs(x.d) >= 0.55 * max)
-    .sort((x, y) => Math.abs(y.d) - Math.abs(x.d))
-    .slice(0, 2)
-    .map((x) => (x.d > 0 ? x.up : x.down));
-  // Red and blue together read as purple, not as two words.
-  const words =
-    big.includes('redder') && big.includes('bluer')
-      ? ['more purple']
-      : big;
-  const dE = deltaEOKHex(goal, pick);
-  const size = dE <= 0.045 ? 'A touch' : dE <= 0.09 ? 'A bit' : 'Clearly';
-  return `${size} ${words.join(' and ')}`;
 };
 
 const matchFrame = (plate: Plate, path: Path, slots: number[]) =>

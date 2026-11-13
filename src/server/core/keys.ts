@@ -15,7 +15,7 @@ export const keys = {
   platePost: 'plate:post',
   /** String with expiry: held while one rollover creates a post. */
   postLock: (n: number) => `lock:post:${n}`,
-  /** Hash: p{k} choice, t{k} clamped ms, a{k} arrival ms, startedAt, doneAt, lit, score, ms. */
+  /** Hash: p{k} = `choice,ms,arrivedAt`, startedAt, doneAt, lit, score, ms. */
   run: (n: number, userId: string) => `run:${n}:${userId}`,
   /** Sorted set: userId → score × 10⁶ + (999,999 − min(ms, 999,999)). */
   board: (n: number) => `lb:${n}`,
@@ -23,7 +23,7 @@ export const keys = {
   fastest: (n: number) => `fast:${n}`,
   /** Hash: lit count → players. */
   dist: (n: number) => `dist:${n}`,
-  /** Hash: `name`, `plays`, `bestStreak`, … */
+  /** Hash: `name`, `plays`, `bestStreak`, `tip:{kind}` (ms first shown), … */
   user: (userId: string) => `user:${userId}`,
   /** Bitfield: one u1 per day of the year, bit 0 = 1 January. */
   streak: (userId: string, year: number) => `streak:${userId}:${year}`,

@@ -5,11 +5,19 @@
     "dir": "dist/client",
     "entrypoints": {
       "default": {
-        "inline": true,
-        "entry": "splash.html"
+        "entry": "inline.html",
+        "height": "tall",
+        "styles": {
+          "backgroundColor": "#E5E6E7FF",
+          "backgroundColorDark": "#0C0D0EFF"
+        }
       },
-      "game": {
-        "entry": "game.html"
+      "expanded": {
+        "entry": "expanded.html",
+        "styles": {
+          "backgroundColor": "#E5E6E7FF",
+          "backgroundColorDark": "#0C0D0EFF"
+        }
       }
     }
   },

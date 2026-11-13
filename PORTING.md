@@ -38,6 +38,13 @@ See `PLAN.md` §4.2. Each row moves into this table as it's ported (original pat
 | `src/hooks/useGame.ts`: scoring | `src/shared/engine/scoring.ts` | Rewritten | Base + quick bonus × run multiplier, finale double, max 3,075 (M2) |
 | `src/hooks/useGame.ts`: state machine | `src/shared/engine/runReducer.ts` | Rewritten | Pure reducer with timestamped actions; count-up clock that pauses when hidden; restore from server picks (M2) |
 | `src/__tests__/gameLogic.test.ts` (33 tests) | `src/shared/engine/runReducer.test.ts`, `scoring.test.ts` | Adapted | Hook tests for streak, miss reset, processing guard and not-playing guard rewritten against the reducer. Old scoring/difficulty formula tests dropped with those formulas (M2) |
+| `src/components/ColorWheel.tsx`, `ColorWheelChallenge.tsx` | `src/client/ui/HueRing.tsx`, `src/shared/wheel.ts` | Rewritten | DOM SVG ring on the OKLCH wheel (yellow at 12), shape overlay in perimeter order, S1 fog that widens on harder slots, pick disc (M4) |
+| `src/components/HarmonyChallenge.tsx`, `HarmonyPalette.tsx` | `src/client/ui/HarmonyStage.tsx` | Rewritten | The shape on the ring with an empty socket; the pick flies to its place, a miss draws the lopsided shape then trues up (M4) |
+| `src/components/ColorMatchChallenge.tsx`, `TargetColor.tsx`, `ColorButton.tsx` | `src/client/ui/MatchStage.tsx`, `Tray.tsx` | Rewritten | Target fills the stage; a miss splits it into Target and Yours with a worded difference (`src/shared/color/describe.ts`) (M4) |
+| `src/components/GameHeader.tsx`, `Timer.tsx` | `src/client/ui/RunHeader.tsx` | Rewritten | 12 pips, score × multiplier, count-up clock, expand/collapse, menu (M4) |
+| `src/components/Feedback.tsx` | `src/client/ui/motion.ts`, stage components | Rewritten | Feedback is the stage animation (WAAPI/CSS, reduced-motion fades) (M4) |
+| `src/components/TutorialOverlay.tsx`, `ContextualTutorial.tsx` | `src/client/ui/TipCard.tsx` | Replaced | One first-miss tip per round kind, stored once per account (`user:{id}.tip:*`) (M4) |
+| `src/screens/GameScreen.tsx` | `src/client/ui/App.tsx`, `src/client/state/useGame.ts` | Rewritten | One app for the inline and expanded entries; picks posted in order and resumed from the server (M4) |
 | — | `src/shared/engine/` `plate.ts`, `calendar.ts`, `validate.ts`, `observer.ts`, `solve.ts`, `swatch.ts`; `scripts/plates-preview.ts` | New | Daily plate pipeline, validator, simulated player, contact sheet (M2) |
 
 ## Change log after launch

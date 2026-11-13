@@ -174,7 +174,7 @@ window.CULORI = {
           {
             "hex": "#679684",
             "miss": 0,
-            "diff": "A touch darker and greener"
+            "diff": "The same colour"
           },
           {
             "hex": "#62A475",
@@ -262,7 +262,7 @@ window.CULORI = {
           {
             "hex": "#7AA894",
             "miss": 0,
-            "diff": "A touch darker and greener"
+            "diff": "The same colour"
           }
         ]
       },
@@ -340,7 +340,7 @@ window.CULORI = {
           {
             "hex": "#F0D4D8",
             "miss": 0,
-            "diff": "A touch darker and greener"
+            "diff": "The same colour"
           },
           {
             "hex": "#EEE0FB",

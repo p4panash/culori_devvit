@@ -45,8 +45,16 @@ export type RunAction =
   | { type: 'next' }
   | { type: 'pause'; at: number }
   | { type: 'resume'; at: number }
-  /** Rebuild from picks stored on the server (resume, other view mode). */
-  | { type: 'restore'; picks: readonly { choice: number; ms: number }[] };
+  /**
+   * Rebuild from picks stored on the server (resume, other view mode).
+   * `roundMs` is clock time already spent on the round in progress, carried
+   * between views in local storage (PLAN §3.1); it is banked, not running.
+   */
+  | {
+      type: 'restore';
+      picks: readonly { choice: number; ms: number }[];
+      roundMs?: number | undefined;
+    };
 
 /** Only answers and chip counts are needed, so any plate-shaped value works. */
 export type RunPlate = {
@@ -172,7 +180,10 @@ export const runReducer = (s: RunState, a: RunAction): RunState => {
             : 'ready',
         round: done ? totalRounds(s) - 1 : picks.length,
         clockStartedAt: null,
-        roundMs: 0,
+        roundMs:
+          done || a.roundMs === undefined || !Number.isFinite(a.roundMs)
+            ? 0
+            : Math.max(0, a.roundMs),
         drawn: false,
       };
     }

@@ -12,9 +12,11 @@ import {
   RunError,
   finishRun,
   getRun,
+  getTipsSeen,
   recordPick,
   startRun,
 } from './runs';
+import { tipKindFor } from '../../shared/api';
 import { currentStreak, getStreak } from './streaks';
 
 const test = createDevvitTest();
@@ -266,4 +268,74 @@ test('streaks run across the new year', async () => {
   await redis.bitfield(keys.streak(u, 2026), 'set', 'u1', 364, 1); // 31 Dec
   await redis.bitfield(keys.streak(u, 2027), 'set', 'u1', 0, 1); // 1 Jan
   expect(await currentStreak(u, '2027-01-01')).toBe(2);
+});
+
+test('a first-miss tip is claimed once per account and kind', async () => {
+  const plate = await ensurePlate(DAY1);
+  await startRun(plate, 't2_tip', OPEN);
+  const firstHarmony = plate.rounds.findIndex((r) => r.kind === 'harmony');
+  const tips: (string | null)[] = [];
+  let now = OPEN;
+  for (let k = 0; k <= firstHarmony + 1; k++) {
+    now += 3000;
+    // Miss the first two match rounds and the first two harmony rounds.
+    const r = plate.rounds[k];
+    const miss = k < 2 || k === firstHarmony || k === firstHarmony + 1;
+    const res = await recordPick(plate, 't2_tip', 'tip', now, {
+      round: k,
+      choice: choiceFor(plate, k, !miss),
+      ms: 2000,
+    });
+    tips.push(res.tip);
+    if (!miss) expect(res.tip).toBeNull();
+    if (r !== undefined && k === firstHarmony) {
+      expect(res.tip).toBe(tipKindFor(r));
+    }
+  }
+  expect(tips[0]).toBe('match');
+  expect(tips[1]).toBeNull();
+  expect(tips[firstHarmony + 1]).toBeNull();
+  expect(await getTipsSeen('t2_tip')).toEqual(['match', plate.shape]);
+
+  // A duplicate of a missed round never claims anything.
+  const dup = await recordPick(plate, 't2_tip', 'tip', now + 3000, {
+    round: 0,
+    choice: choiceFor(plate, 0, false),
+    ms: 2000,
+  });
+  expect(dup.duplicate).toBe(true);
+  expect(dup.tip).toBeNull();
+
+  // Another plate: the account has already seen the match tip.
+  const plate2 = await ensurePlate('2026-11-24');
+  await startRun(plate2, 't2_tip', OPEN + 86_400_000);
+  const next = await recordPick(plate2, 't2_tip', 'tip', OPEN + 86_403_000, {
+    round: 0,
+    choice: choiceFor(plate2, 0, false),
+    ms: 2000,
+  });
+  expect(next.tip).toBeNull();
+  // Someone else still gets theirs.
+  await startRun(plate2, 't2_other', OPEN + 86_400_000);
+  const other = await recordPick(plate2, 't2_other', 'o', OPEN + 86_403_000, {
+    round: 0,
+    choice: choiceFor(plate2, 0, false),
+    ms: 2000,
+  });
+  expect(other.tip).toBe('match');
+});
+
+test('concurrent misses from two views show the tip once', async () => {
+  const plate = await ensurePlate(DAY1);
+  await startRun(plate, 't2_two', OPEN);
+  const results = await Promise.all(
+    [0, 1].map(() =>
+      recordPick(plate, 't2_two', 'two', OPEN + 2000, {
+        round: 0,
+        choice: choiceFor(plate, 0, false),
+        ms: 1000,
+      })
+    )
+  );
+  expect(results.filter((r) => r.tip === 'match')).toHaveLength(1);
 });

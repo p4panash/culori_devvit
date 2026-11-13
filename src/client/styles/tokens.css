@@ -1,0 +1,62 @@
+/* Culori design tokens. The S1 pick: D · Lantern (Window with Swatch
+   borrowings; PLAN §9.7–§9.15). Dark-first: dark is the bare :root. Grounds
+   (--ground*) are measured by `npm run design:data` against OKLCH C ≤ 0.03
+   (PLAN §5.2). */
+:root,
+[data-theme="dark"] {
+  --ground: #0c0d0e;
+  --ground-stage: #0c0d0e;
+  --ground-tray: #121415;
+  --ink: #eceeef;
+  --ink-2: #8d9396;
+  --rule: #2c3032;
+  --hairline: #2a2e30;
+  --mullion: #1d2022;
+  --miss: #1a1c1e;
+  --on-colour: #16181a;
+  --font-ui: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-num: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --scrim: #0000008c;
+  --form-bg: #1f2123;
+  --form-ink: #eceeef;
+  --form-muted: #8d9396;
+  --form-error: #ff8a80;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --ground: #e5e6e7;
+    --ground-stage: #e5e6e7;
+    --ground-tray: #dbdddf;
+    --ink: #16181a;
+    --ink-2: #53585b;
+    --rule: #b3b7ba;
+    --hairline: #b6babd;
+    --mullion: #cfd2d4;
+    --miss: #c4c7c9;
+    --scrim: #00000059;
+    --form-bg: #ffffff;
+    --form-ink: #16181a;
+    --form-muted: #5d6265;
+    --form-error: #b3261e;
+    color-scheme: light;
+  }
+}
+[data-theme="light"] {
+  --ground: #e5e6e7;
+  --ground-stage: #e5e6e7;
+  --ground-tray: #dbdddf;
+  --ink: #16181a;
+  --ink-2: #53585b;
+  --rule: #b3b7ba;
+  --hairline: #b6babd;
+  --mullion: #cfd2d4;
+  --miss: #c4c7c9;
+  --scrim: #00000059;
+  --form-bg: #ffffff;
+  --form-ink: #16181a;
+  --form-muted: #5d6265;
+  --form-error: #b3261e;
+  color-scheme: light;
+}

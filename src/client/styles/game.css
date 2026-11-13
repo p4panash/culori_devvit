@@ -1,0 +1,766 @@
+/* Culori · Lantern (PLAN §5.2, §9.7–§9.15). Layout from design/frames.css,
+   look from design/lantern.css, both rewritten for the app: the frame is
+   the whole web view, so `.app` is the size container and cqw/cqh are its
+   width and height. Colours come from tokens.css; game colours arrive as
+   --c from the engine's hexes, never from CSS colour functions (§3.1). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+html {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.3;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- frame */
+.app {
+  --hd-h: 40px;
+  --tray-h: 180px;
+  --chip-min: 56px;
+  --pad: 12px;
+  position: relative;
+  container: app / size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ground);
+}
+.app[data-mode='expanded'] {
+  --hd-h: 48px;
+  --tray-h: 40cqh;
+  --chip-min: 72px;
+  --pad: 16px;
+}
+/* Expanded on desktop: reflow up to 960 px, centred (PLAN §5.2). */
+.app-wrap {
+  height: 100%;
+  background: var(--ground);
+}
+.app-wrap[data-mode='expanded'] .app {
+  max-width: 960px;
+  margin-inline: auto;
+}
+.fx {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- header:
+   plate, 12 pips, score × multiplier, clock, expand, menu */
+.hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--hd-h);
+  padding: 0 4px 0 var(--pad);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hd-plate,
+.score,
+.clock {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+.hd-plate,
+.score-n {
+  font-weight: 800;
+}
+.pips {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+.pip {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.pip[data-state='now'] {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.pip[data-state='lit'] {
+  background: var(--c);
+  box-shadow: 0 0 5px 0 var(--c);
+}
+.pip[data-state='miss'] {
+  background: var(--miss);
+}
+.pip.is-new {
+  animation: pip-pop 380ms ease-out;
+}
+.score {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+  overflow: hidden;
+}
+.score-n {
+  display: inline-block;
+}
+.score-n.is-new {
+  animation: roll-up 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.score-x,
+.clock {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.clock {
+  min-width: 3.2ch;
+  text-align: right;
+}
+.hd-gap {
+  flex: 1;
+}
+.hd-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hd-btn:active {
+  scale: 0.92;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+}
+/* Below ~360 px the header can't hold everything at 14 px (PLAN §9.6): the
+   pips drop to a strip under it (decided 13 Nov, §9.16). */
+@container app (max-width: 359px) {
+  .hd {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 0;
+  }
+  .hd > .hd-plate {
+    margin-right: auto;
+    line-height: var(--hd-h);
+  }
+  .hd > .pips {
+    order: 9;
+    flex: 0 0 100%;
+    height: 10px;
+    padding-right: calc(var(--pad) - 4px);
+    margin-top: -6px;
+    padding-bottom: 4px;
+  }
+}
+
+/* ---------------------------------------------------------------- bands */
+.body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--tray-h);
+  min-height: 0;
+}
+@container app (min-width: 600px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+.stage {
+  position: relative;
+  container: stage / size;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ground-stage);
+}
+.tray {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: var(--pad);
+  background: var(--ground-tray);
+}
+.stage-label {
+  position: absolute;
+  z-index: 3;
+  top: var(--pad);
+  left: var(--pad);
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: clamp(14px, 4cqw, 16px);
+  font-weight: 700;
+}
+.stage-harmony .stage-label {
+  padding: 0;
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------- chips:
+   one row inline; 2×2 for four when there is room */
+.chips {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--chip-min), var(--chip-max, 96px));
+  gap: 10px;
+  align-items: stretch;
+  justify-content: center;
+  align-self: center;
+  width: 100%;
+  height: 100%;
+  max-height: min(calc(var(--tray-h) - 2 * var(--pad)), 132px);
+}
+.chips[data-n='4'] {
+  --chip-max: 84px;
+}
+/* Expanded: rows share the tray's height, at most 132 px each. */
+.app[data-mode='expanded'] .chips {
+  height: 100%;
+  max-height: 274px;
+  grid-auto-rows: minmax(var(--chip-min), 1fr);
+}
+.app[data-mode='expanded'] .chips[data-n='4'] {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(var(--chip-min), 120px));
+  grid-auto-columns: auto;
+  align-content: center;
+}
+.app[data-mode='expanded'] .chips[data-n='3'] {
+  --chip-max: 112px;
+  align-content: center;
+}
+/* Wide (stage and tray side by side): 2×2, or a column of three. */
+@container app (min-width: 600px) {
+  .chips {
+    height: 100%;
+    max-height: min(100%, 274px);
+    grid-auto-rows: minmax(var(--chip-min), 1fr);
+  }
+  .chips[data-n='4'] {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(var(--chip-min), 120px));
+    grid-auto-columns: auto;
+    align-content: center;
+  }
+  .chips[data-n='3'] {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(var(--chip-min), 220px);
+    grid-auto-columns: auto;
+    align-content: center;
+  }
+  .app[data-mode='expanded'] .chips[data-n='3'] {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: minmax(var(--chip-min), var(--chip-max, 96px));
+  }
+}
+.chip {
+  position: relative;
+  min-width: var(--chip-min);
+  min-height: var(--chip-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  transition: transform 140ms ease-out;
+}
+.chip:disabled {
+  cursor: default;
+}
+.chip-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.chip:not(:disabled):active .chip-face {
+  scale: 0.96;
+  transition: scale 80ms;
+}
+.chip.is-picked {
+  transform: scale(0.94);
+}
+.chip.is-picked .chip-face,
+.chip.is-answer .chip-face {
+  box-shadow:
+    inset 0 0 0 1px var(--hairline),
+    0 0 0 2px var(--ground-tray),
+    0 0 0 3.5px var(--ink);
+}
+.tray.has-tip > .chips {
+  opacity: 0.25;
+  transition: opacity 200ms;
+}
+
+/* The flying copy of a picked chip, and the points rising into the score. */
+.fly {
+  position: absolute;
+  transform-origin: 0 0;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.gain {
+  position: absolute;
+  color: var(--ink);
+  font-family: var(--font-num);
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- match:
+   the target is the stage */
+.stage-match .goal {
+  position: absolute;
+  inset: 0;
+  background: var(--c);
+}
+.goal-name,
+.name-tag {
+  position: absolute;
+  z-index: 3;
+  left: var(--pad);
+  bottom: var(--pad);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 2 * var(--pad));
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name-tag {
+  animation: tag-in 240ms ease-out;
+}
+.name-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 6px 0 var(--c);
+}
+.reveal {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  animation: reveal-open 300ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.reveal-half {
+  position: relative;
+  background: var(--c);
+}
+/* Labels sit on game colours (all near the ring's lightness), so one dark
+   ink reads on each (PLAN §9.9). */
+.reveal-tag {
+  position: absolute;
+  top: calc(var(--pad) + 36px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--on-colour);
+  font-size: 14px;
+  font-weight: 700;
+}
+.reveal-diff {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 2 * var(--pad));
+  padding: 10px 18px;
+  border-radius: 24px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: clamp(15px, 4.4cqw, 18px);
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+.ripple {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: 80cqmin;
+  aspect-ratio: 1;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: ripple 600ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.stage-harmony .ripple {
+  border-color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- harmony */
+.ring-box {
+  width: min(100cqw - 24px, 100cqh - 24px);
+  aspect-ratio: 1;
+  max-width: 100%;
+}
+.ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ring-seg {
+  transition: opacity 480ms ease-out;
+}
+.ring-track {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.shape {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transition: stroke 200ms;
+}
+.shape.is-lopsided {
+  stroke: var(--ink-2);
+  stroke-dasharray: 4 3;
+}
+.shape.is-trued {
+  animation: fade-in 300ms ease-out;
+}
+.shape.is-right {
+  animation: stroke-pulse 520ms ease-out;
+}
+.dot-fill {
+  stroke: var(--ground-stage);
+  stroke-width: 2.5;
+}
+.halo {
+  opacity: 0.45;
+}
+.dots > g {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.dot.is-ghost {
+  opacity: 0.3;
+}
+.dot.is-placed {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: swell 420ms cubic-bezier(0.3, 1.4, 0.5, 1) forwards;
+}
+.socket {
+  transition: opacity 200ms;
+}
+.socket.is-gone {
+  opacity: 0;
+}
+.socket-ring {
+  fill: var(--ground-stage);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 3 2.4;
+}
+/* S0: the answer's colour shows through the socket (PLAN §2.3). */
+.socket-ring.is-open {
+  fill: none;
+}
+.pick-disc {
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+  animation: disc-in 360ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.disc-seam {
+  stroke: var(--ground-stage);
+  stroke-width: 2;
+}
+.disc-half-in {
+  animation: fade-in 300ms ease-out;
+}
+.disc-label {
+  fill: var(--on-colour);
+  font-family: var(--font-ui);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- tips:
+   one flat card over the tray, shown once each (PLAN §5.1, §9.8–§9.11) */
+.tip {
+  position: absolute;
+  z-index: 10;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: var(--pad);
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+  max-height: calc(100% - 2 * var(--pad) - var(--hd-h));
+  margin-inline: auto;
+  padding: 16px 16px 14px;
+  overflow: auto;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--ground);
+  color: var(--ink);
+  animation: tip-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@container app (min-width: 600px) {
+  .tip {
+    left: auto;
+    right: var(--pad);
+    width: calc(50% - 2 * var(--pad));
+  }
+}
+.tip.is-closing {
+  animation: tip-out 180ms ease-in forwards;
+}
+.tip-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.tip-line {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.tip-line + .tip-line {
+  color: var(--ink-2);
+}
+.tip-ok {
+  justify-self: end;
+  min-width: 112px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- start and
+   done: placeholders until M5's start screen and result card */
+.stage-hello {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.hello-word {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(52px, 18cqw, 92px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.hello-meta,
+.played {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+.tray-start {
+  align-content: center;
+  gap: 10px;
+}
+.play {
+  min-width: 200px;
+  min-height: 56px;
+  border: 1px solid var(--ink);
+  border-radius: 28px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 17px;
+  font-weight: 700;
+}
+.play:disabled {
+  opacity: 0.5;
+}
+.windows {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  width: min(46cqw, 150px);
+  padding: 5px;
+  border-radius: 3px;
+  background: var(--mullion);
+}
+.win {
+  aspect-ratio: 3 / 4;
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: 0 0 10px -2px var(--c);
+}
+.win[data-lit='0'] {
+  background: var(--miss);
+  box-shadow: none;
+}
+.big {
+  font-family: var(--font-display);
+  font-size: clamp(48px, 18cqw, 96px);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.sub {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  text-align: center;
+}
+.boot {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: var(--ground);
+  color: var(--ink-2);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 300;
+}
+
+/* ---------------------------------------------------------------- motion */
+@keyframes pip-pop {
+  0% { scale: 0.3; }
+  55% { scale: 1.8; }
+  100% { scale: 1; }
+}
+@keyframes roll-up {
+  from { transform: translateY(70%); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes tag-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes reveal-open {
+  from { clip-path: inset(0 50% 0 50%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes ripple {
+  from { transform: translate(-50%, -50%) scale(0.2); opacity: 0.55; }
+  to { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+}
+@keyframes swell {
+  0% { scale: 1; }
+  40% { scale: 1.6; }
+  100% { scale: 1.3; }
+}
+@keyframes disc-in {
+  from { scale: 0; opacity: 0; }
+  to { scale: 1; opacity: 1; }
+}
+@keyframes stroke-pulse {
+  from { stroke-width: 3.8; }
+  to { stroke-width: 1.6; }
+}
+@keyframes fade-in {
+  from { opacity: 0.2; }
+  to { opacity: 1; }
+}
+@keyframes tip-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tip-out {
+  to { opacity: 0; transform: translateY(10px); }
+}
+@keyframes just-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Reduced motion: movement becomes a fade or nothing (PLAN §5.2). */
+@media (prefers-reduced-motion: reduce) {
+  .pip.is-new,
+  .score-n.is-new,
+  .name-tag,
+  .reveal,
+  .pick-disc,
+  .disc-half-in,
+  .shape.is-trued,
+  .tip {
+    animation: just-fade 200ms ease-out;
+  }
+  .dot.is-placed {
+    animation: none;
+    scale: 1.3;
+  }
+  .ripple,
+  .shape.is-right {
+    animation: none;
+    display: none;
+  }
+  .tip.is-closing {
+    animation: none;
+  }
+  .chip,
+  .ring-seg {
+    transition-duration: 1ms;
+  }
+}

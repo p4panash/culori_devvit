@@ -1,0 +1,41 @@
+/* Candidate A · Instrument. Light-first. Grounds (--ground*) are measured by
+   `npm run design:data` against OKLCH C ≤ 0.03 (PLAN §5.2). */
+:root,
+[data-theme="light"] {
+  --ground: #f4f5f5;
+  --ground-stage: #f4f5f5;
+  --ground-tray: #eceeee;
+  --ink: #1a1d1f;
+  --ink-2: #565c60;
+  --rule: #9aa0a3;
+  --hairline: #c3c8ca;
+  --miss: #2b2f32;
+  --font-ui: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-num: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-display: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #121415;
+    --ground-stage: #121415;
+    --ground-tray: #181b1c;
+    --ink: #e3e6e7;
+    --ink-2: #99a0a3;
+    --rule: #5d6467;
+    --hairline: #3b4144;
+    --miss: #2c3133;
+    color-scheme: dark;
+  }
+}
+[data-theme="dark"] {
+  --ground: #121415;
+  --ground-stage: #121415;
+  --ground-tray: #181b1c;
+  --ink: #e3e6e7;
+  --ink-2: #99a0a3;
+  --rule: #5d6467;
+  --hairline: #3b4144;
+  --miss: #2c3133;
+  color-scheme: dark;
+}

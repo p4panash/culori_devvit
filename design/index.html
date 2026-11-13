@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Culori style round</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="compare.css">
+</head>
+<body>
+<header class="top">
+  <h1>Culori style round</h1>
+  <p>D. Lantern is Window with Swatch's ring band, bold header and colour names, no tilt, and (round three) a new start screen, tips on first sight and first miss, and motion. It sits first; A, B and C from round one follow. All candidates draw the same frame with the same engine colours (Plate № 1, Mon 23 Nov, and Plate № 9, Tue 1 Dec). Tap a chip in any frame to play its pick, correct and miss states. Each name opens that candidate's full page with every frame at every size.</p>
+</header>
+<form class="controls" id="controls">
+  <fieldset class="seg"><legend>Frame</legend>
+    <label><input type="radio" name="frame" value="start">Start</label>
+    <label><input type="radio" name="frame" value="match" checked>Match</label>
+    <label><input type="radio" name="frame" value="harmony">Harmony S1</label>
+    <label><input type="radio" name="frame" value="result">Result</label>
+  </fieldset>
+  <fieldset class="seg"><legend>Size</legend>
+    <label><input type="radio" name="size" value="390x512" checked>390×512</label>
+    <label><input type="radio" name="size" value="720x512">720×512</label>
+    <label><input type="radio" name="size" value="390x844">390×844</label>
+  </fieldset>
+  <fieldset class="seg"><legend>Theme</legend>
+    <label><input type="radio" name="theme" value="light" checked>Light</label>
+    <label><input type="radio" name="theme" value="dark">Dark</label>
+  </fieldset>
+  <fieldset class="seg"><legend>Layout</legend>
+    <label><input type="radio" name="layout" value="across" checked>Across</label>
+    <label><input type="radio" name="layout" value="stacked">Stacked</label>
+  </fieldset>
+  <label class="check"><input id="hold" type="checkbox" name="hold">Hold feedback until tapped</label>
+</form>
+<main class="cols" id="cols">
+  <figure class="col" data-cand="lantern"><figcaption><a href="lantern.html">D. Lantern</a></figcaption><div class="box"><iframe title="Candidate D, Lantern"></iframe></div></figure>
+  <figure class="col" data-cand="instrument"><figcaption><a href="instrument.html">A. Instrument</a></figcaption><div class="box"><iframe title="Candidate A, Instrument"></iframe></div></figure>
+  <figure class="col" data-cand="swatch"><figcaption><a href="swatch.html">B. Swatch</a></figcaption><div class="box"><iframe title="Candidate B, Swatch"></iframe></div></figure>
+  <figure class="col" data-cand="window"><figcaption><a href="window.html">C. Window</a></figcaption><div class="box"><iframe title="Candidate C, Window"></iframe></div></figure>
+</main>
+<script src="compare.js"></script>
+</body>
+</html>

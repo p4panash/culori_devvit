@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-cand="window">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Culori C · Window</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="window.tokens.css">
+<link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="frames.css">
+<link rel="stylesheet" href="window.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>C. Window</h1>
+    <p>The twelve lit rounds of a result. Dark-first: colour appears as light, the target fills the stage, the UI recedes, the result is one large numeral. Type: Fraunces + Manrope. Tap a chip to play the pick, then the correct or the miss state; tap Play on the start frame; tap the result card to replay it. Captions open one frame alone at full size.</p>
+    <p><a href="index.html">All side by side</a> · <a href="lantern.html">D. Lantern (round two)</a> · <a href="instrument.html">A. Instrument</a> · <a href="swatch.html">B. Swatch</a></p>
+  </div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" data-set-theme="system" aria-pressed="true">System</button>
+      <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-set-theme="both" aria-pressed="false">Both</button>
+    </div>
+    <label class="check"><input id="hold" type="checkbox"> Hold feedback until tapped</label>
+  </div>
+</header>
+<main id="frames"></main>
+<script src="data.js"></script>
+<script src="frames.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

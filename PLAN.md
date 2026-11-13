@@ -36,9 +36,9 @@ Plan for porting [chromatic-valley](https://github.com/p4panash/chromatic-valley
 
 ### 2.1 Daily loop
 
-1. **Start (inline).** The post shows the wordmark, "Plate № 14 · Thu 26 Nov", the week's shape, the player count, and one button: **Play**.
+1. **Start (inline).** The post shows the wordmark with the wheel's colours floating round it, "Plate № 14 · Thu 26 Nov", the player count, and one button: **Play** (decided 13 Nov, §9.8; the week's shape is no longer on the start screen).
 2. **Run (inline by default).** 12 rounds, about 2–3 minutes, played in the post itself. One verb throughout: tap a chip. A clock counts up. No lives, no fail-out, no countdown. An expand control moves the run to full screen at any point and a collapse control brings it back; Syllo and Pocket Grids both work this way.
-3. **Result card.** One screen: score, `10/12 in 1:48`, one dry line, streak, the day's top players, and two actions (share, name the colour). The rest is behind "More" (§2.8).
+3. **Result card.** One screen: score, `10/12 in 1:48`, one dry line, streak, the day's top players, two actions (share, name the colour), and a Leaderboard link. Everything else is in the header menu (§2.8, decided 13 Nov, §9.13).
 4. **Later visits.** The post shows your result, the countdown to the next plate, and from Thursday the palette vote.
 
 **Changes from the original, and why.**
@@ -86,9 +86,9 @@ Expected result is about 10 of 12 lit (measured in M2 over 60 plates: 10.05, fro
 |---|---|---|---|---|---|
 | ΔE_OK | 0.031 | 0.042 | 0.062 | 0.092 | 0.120 |
 
-The look is soft and pastel, close to the original's Monument Valley palette. One consequence to accept: on a perceptual wheel yellow sits opposite blue, not violet as on the art-school RYB wheel. The field guide should say so in one line.
+The look is soft and pastel, close to the original's Monument Valley palette. One consequence to accept: on the perceptual wheel the colour opposite yellow (h 110, `#A9AB4A` at L 0.72) is periwinkle (h 290, `#A497EA`), not the violet of the art-school RYB wheel; pure blue (h ≈ 265) sits about 25° clockwise past 6 o'clock (measured in S1, §9.6). The field guide should say so in one line.
 
-**Fix, part two: the wheel is the question.** Harmony rounds show a hue ring with the harmony drawn as a shape inscribed in it. Known corners are filled dots in their colours. One corner is an empty socket. The player picks the chip that belongs in the socket. The wheel's orientation is fixed forever (yellow at 12 o'clock, warm colours clockwise, blue at 6) so that players build a spatial memory of where hues live. The same ring appears in the wordmark, the loader and the result card.
+**Fix, part two: the wheel is the question.** Harmony rounds show a hue ring with the harmony drawn as a shape inscribed in it. Known corners are filled dots in their colours. One corner is an empty socket. The player picks the chip that belongs in the socket. The wheel's orientation is fixed forever (yellow at 12 o'clock, warm colours clockwise, periwinkle at 6; `TOP_HUE` 110 in `plates-preview.ts`) so that players build a spatial memory of where hues live. The same ring appears in the wordmark, the loader and the result card.
 
 | Harmony | Shape on the ring | In-game label | Hidden corner |
 |---|---|---|---|
@@ -100,11 +100,11 @@ The look is soft and pastel, close to the original's Monument Valley palette. On
 | Monochromatic | **Stair**: steps along one spoke from rim towards centre, same hue, stepping lightness | "Finish the stair" | Any step |
 | Double-complementary | **Crossing**: two bridges 30° apart | "Finish the crossing" | Any corner |
 
-The theory name ("Triad") appears only after the player's first correct answer for that shape, as a quiet caption, and then in the field guide. Players meet the thing before its name.
+The theory name ("Triad") appears after the player's first correct answer for that shape, as a quiet caption, and then in the field guide. It also appears in the one-time tip after the first miss on that shape (decided 13 Nov, §9.9). Players meet the thing before its name.
 
 **Feedback teaches the geometry.** On a pick, the chosen chip flies to its true position on the ring and the shape is drawn through it. A right answer makes a regular shape that settles with a soft chord. A wrong answer makes a visibly lopsided shape; then the correct chip glides in and the shape trues up. No text. The lopsided shape is the explanation.
 
-**Match rounds reveal the miss.** On a wrong match, the pick and the target fill the stage edge to edge, with the size of the miss as one number (ΔE_OK × 100, rounded). A right answer simply merges into the target.
+**Match rounds reveal the miss.** On a wrong match, the pick and the target fill the stage edge to edge, labelled Target and Yours, with one short phrase saying how they differ: a size word ("A touch", "A bit", "Clearly") and the one or two largest of lighter/darker, redder/greener, yellower/bluer, e.g. "A bit lighter and yellower" (decided 13 Nov, §9.10; was ΔE_OK × 100 as a number). A right answer simply merges into the target.
 
 **Scaffold levels.** The same round is harder or easier depending on how much of the wheel is shown. This is fading of worked examples (Renkl & Atkinson's work on example-to-problem transitions; from memory).
 
@@ -139,7 +139,7 @@ The theory name ("Triad") appears only after the player's first correct answer f
 | 4–10 Jan | Crossing | |
 | After | Remix weeks: two shapes alternate, finales at S3–S4 | |
 
-**First-time players.** Before their first plate only, a three-round unscored prologue (about 15 seconds): a two-chip match that cannot be failed, a four-chip match that shows the reveal, and one S0 Bridge. This is the only per-player difference; the plate itself is identical for everyone.
+**First-time players.** A three-round unscored prologue (about 15 seconds): a two-chip match that cannot be failed, a four-chip match that shows the reveal, and one S0 round of the week's shape. **Only on Friday, Saturday and Sunday plates, and only for a player who has never started a run** (decided 13 Nov, §9.11). Someone whose first plate is Monday–Thursday never sees it: those days are easy enough to learn by playing, and they won't be first-timers by Friday. The server decides and records it, so it shows at most once per account. This is the only per-player difference; the plate itself is identical for everyone.
 
 **What I borrowed.**
 
@@ -189,9 +189,9 @@ The day-of-week band shift (Mon +20%, Sun −15%) is dropped: slot targets are f
 
 The running score and the current multiplier sit in the header next to the clock. On a correct answer the points earned rise from the chip into the score. The clock counts up, is always visible, pauses when the page is hidden and has no limit.
 
-**Leaderboard.** A named board for each plate, in the More sheet and reachable by tapping the standing line on the result card.
+**Leaderboard.** Three tabs, **Today**, **This week** and **All time** (decided 13 Nov, §9.12), opened from the Leaderboard link on the result card (which replaced "More", §9.13) or by tapping the standing line. Today is the plate's board, ranked as below. This week sums each player's on-time scores over the plates of the current Monday–Sunday week, with plates played ("2 of 2") under the points. All time sums every on-time score since Plate № 1, with plates played. Every row shows the player's current streak ("8-day streak").
 
-- **Rows.** Rank, Reddit avatar, username, score, time. Top 10, then your own row with your rank ("41st of 1,204") if you are outside it.
+- **Rows.** Rank, Reddit avatar, username, current streak, score, and time (Today) or plates played (week, all time). Top 10, then your own row, always pinned at the foot, with your rank ("41st of 1,204"). Inline, the top 10 scroll inside the list while the tabs and your row stay put; expanded, all ten fit.
 - **Avatars.** `reddit.getSnoovatarUrl(username)` on the server, cached per user when a run finishes. It returns nothing for users without an avatar; they get a disc in the colour of their best-matched round.
 - **Fastest.** One line above the board: "Fastest: u/x, 1:12". Only runs with at least 10 windows lit qualify, so random tapping cannot take it.
 - **Live.** The board refetches every 15 s while it is open. Devvit has a realtime capability, but polling is enough here and has fewer parts to fail.
@@ -202,7 +202,7 @@ The running score and the current multiplier sit in the header next to the clock
 
 **Trophies: boss rounds only** (decided 12 Nov). The boss is the **Sunday finale**: round 12 of the week's last plate, at S4 (S3 in Square week) with the tightest spacing (§2.4). Answering it correctly earns that week's trophy, a glyph for the week's shape (╱ Bridge, △ Triangle, □ Square, and so on). That makes one chance a week, one trophy per shape, and in remix weeks a trophy for the pair. Nothing else earns a trophy: not streak length, not play count, not score. Old Sunday plates replayed as practice do not count.
 
-- **In app.** A trophy shelf in the More sheet: one slot per shape in calendar order, filled in its plate colour with the week and date when earned, a blank outline when missed or still to come. On the Sunday result card, a correct finale shows the new trophy as the sticker's last line. A missed boss shows the empty slot and nothing more, in keeping with the game's single dry line.
+- **In app.** A trophy shelf, opened from the header menu: one slot per shape in calendar order, filled in its plate colour with the week and date when earned, a blank outline when missed or still to come. On the Sunday result card, a correct finale shows the new trophy as the sticker's last line. A missed boss shows the empty slot and nothing more, in keeping with the game's single dry line.
 - **Flair.** Opt-in, asked once, the first time a player earns a trophy or a streak flair, because the Devvit rules require consent "before making any modification to redditors' accounts" ([Devvit rules](https://developers.reddit.com/docs/devvit_rules)). Text is the highest streak tier reached plus earned glyphs, e.g. `30 days · ╱ △ □`, or just `╱ △` with no tier yet. Background is the plate colour of the most recent award (boss win or tier).
 - **Streak flairs** (decided 12 Nov). Tiers at **10, 30 and 100** consecutive days. A tier is earned once and kept when the streak breaks (it reads from `bestStreak`, not the current streak), so flair never steps down. The tiers appear in flair only; they are not trophies and do not go on the shelf. The current streak itself shows in app on the result card.
 - These are in-game trophies; apps cannot award Reddit profile trophies (no such API in the 0.15.3 types).
@@ -213,7 +213,7 @@ The running score and the current multiplier sit in the header next to the clock
 
 **Name today's colour.** The featured colour is the finale's answer.
 
-- The result card has a button, "Name this colour". It opens a native form (`showForm`) with one text field and a submit button labelled "Comment as u/you", so no typing happens inside the inline post. Submitting posts a top-level comment as the user: `**Dusty Plum** — my name for Plate № 14's colour`.
+- The result card has a button, "Name this colour" (kept over "Name this palette": one colour is easier to name, a crowned name returns as a single match target, and the palette has its own vote; §9.13). It opens an in-app sheet first: the colour at full size with its hex, the three leading names with author and votes, "Crowned at 09:00 UTC", and **Suggest a name**, which opens a native form (`showForm`) with one text field and a submit button labelled "Comment as u/you", so no typing happens inside the inline post. Submitting posts a top-level comment as the user: `**Dusty Plum** — my name for Plate № 14's colour`.
 - This matches the rule that user-entered text shown in the app must be published "with reportable, actionable attribution — such as posts or comments submitted as the user" ([Devvit rules, user actions](https://developers.reddit.com/docs/devvit_rules)).
 - Validation: 2–24 characters, at most three words, letters, spaces, hyphen and apostrophe only, no links or usernames, a bundled banned-word list with leetspeak normalisation, one name per user per plate, duplicates rejected with "already suggested, go upvote it".
 - At rollover a scheduler job reads each stored comment's `score`, skips removed or deleted ones, and crowns the highest (earliest wins ties). The winner is shown on the next day's start state ("Yesterday: *Dusty Plum*, named by u/x") and joins the pool of named colours used as colour-match targets in later plates, with credit.
@@ -230,9 +230,9 @@ Plate № 14 · 2,410 · 10/12 in 1:48 · streak 6
 
 A second button opens the native share sheet (`showShareSheet`) for off-Reddit sharing.
 
-**Next week's palette.** A palette is the light the valley is seen in: ring lightness and chroma, the hue region favoured in match rounds, and the paper tone. From Thursday 09:00 UTC the result card's More sheet, and the played state of the post, show three or four candidates as swatch strips. One tap votes; one vote per user. All candidates are generated and validated for the full week before the vote opens, so any winner is ready. The vote locks Sunday 20:00 UTC.
+**Next week's palette.** A palette is the light the valley is seen in: ring lightness and chroma, the hue region favoured in match rounds, and the paper tone. **It has its own post, one a week** (decided 13 Nov, §9.14): on Thursday at 09:00 UTC the rollover also creates "Next week's palette · 30 Nov – 6 Dec", showing three or four candidates as swatch strips. One tap votes; one vote per user. The header menu's "Next week's palette" item opens that post (`navigateTo`). Each candidate gets a dry-run generation of the full week when the vote opens, so any winner is known to work. The vote locks Sunday 20:00 UTC, the post then shows the winner, and **only then are next week's plates generated**, with the winning palette and every colour name crowned so far.
 
-**Subscribe.** A separate "Join r/…" button in the More sheet, shown until used. The rules forbid merging it with any other action.
+**Subscribe.** A separate "Join r/…" item in the header menu, shown until used. The rules forbid merging it with any other action.
 
 ### 2.8 End screen
 
@@ -244,7 +244,7 @@ One result, two actions.
 2. One result line in a dry voice, picked by result band. The tone is deadpan and never cruel. About 40 lines, all our own, hand-written, kept in `shared/lines.ts`, and chosen by plate number so everyone in a band sees the same line that day. The line is also the first line of the share comment.
 3. Standing: the avatars of the day's top three, then "41st of 1,204 · 62% got the finale". Tapping it opens the leaderboard.
 4. Two buttons: **Share** and **Name this colour**.
-5. **More** opens a sheet with the leaderboard, the distribution, your trophies, the palette vote, Practice, the field guide and Join.
+5. **Leaderboard**, a quiet link under the buttons (it replaced "More", decided 13 Nov, §9.13). Trophies, the distribution, the palette vote, Practice, the field guide and Join are in the header menu.
 
 For logged-out players, the two buttons are replaced by "Log in to keep your streak", which calls `showLoginPrompt` at this natural stopping point as the [logged-out guide](https://developers.reddit.com/docs/guides/logged-out-users) recommends. Their run is kept in `localStorage` and migrated on the next load.
 
@@ -323,7 +323,7 @@ Checked against the 0.15.3 schema in M0: `"inline"` is deprecated and has no eff
 2. For each date, generate 12 rounds from the seed.
 3. Validate (below). On failure, increment `attempt` and regenerate, up to 50 times.
 4. Store the finished plate as JSON. Stored plates are immutable, so later engine changes never alter a published or queued day.
-5. Keep 14 plates queued, counting the live one, as far as built shapes reach (§9.3).
+5. Keep 14 plates queued, counting the live one, as far as built shapes reach (§9.3). **From M9: plates exist only through the end of the current week.** `weekly-lock` generates the next Monday–Sunday after the vote locks, using the winning palette and the colour-name pool as of that moment (§9.14).
 
 **Validation checks per round.**
 
@@ -356,11 +356,14 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 | `run:{n}:{userId}` | hash | `p0…p11`, each `choice,ms,arrivedAt` in one field written with `hSetNX` (ms is the clamped round time), `startedAt`, `doneAt` (`hSetNX`, gates the board and streak), `lit`, `score`, `ms` (total). Expires 60 days after the last write |
 | `lb:{n}` | sorted set | `userId → score × 10⁶ + (999,999 − min(ms, 999,999))`, so order is score, then time; top 10 via `zRange` in reverse, rank via `zRank` / `zCard` |
 | `fast:{n}` | sorted set | `userId → ms`, only runs with at least 10 lit |
+| `lbw:{mondayDate}` | sorted set | `userId → total on-time score` for that Monday–Sunday week, `zIncrBy` once per finished run (§9.12) |
+| `lbw:{mondayDate}:plays`, `lba:plays` | hash | `userId → plates counted`, `hIncrBy` alongside |
+| `lba` | sorted set | `userId → total on-time score` since Plate № 1 |
 | `lb:{n}:hidden` | hash | `userId → 1` for players who chose "Hide me" or were removed by a moderator |
 | `dist:{n}` | hash | `lit count → players` |
 | `stats:{n}` | hash | Per round: `r{i}:n`, `r{i}:c`, `r{i}:pick{k}`, `r{i}:ms` |
 | `calib` | hash | Cumulative per cell: `{shape}|S{k}|{δ}:n` and `:c`; `match|{band}:n` and `:c` |
-| `user:{id}` | hash | `name`, `avatar` (cached URL), `lbHidden`, `onboarded`, `plays` (plates completed), `bestStreak`, `trophies`, `flairOptIn`, `glyphs`, `cvd`, `sound`, `joined` |
+| `user:{id}` | hash | `name`, `avatar` (cached URL), `lbHidden`, `joined` (ms of the first run start, `hSetNX`), `onboarded` (ms the prologue was shown, `hSetNX`), `tip:match`, `tip:bridge`, `tip:triangle`, … (ms each first-miss tip was shown, `hSetNX`), `plays` (plates completed), `streak` and `streakDate` (current streak as of the last finished plate, for board rows), `bestStreak`, `trophies`, `flairOptIn`, `glyphs`, `cvd`, `sound` (§9.11) |
 | `streak:{id}:{year}` | bitfield | One `u1` per day of year, offset 0 = 1 January, keyed by the plate's date |
 | `mastery:{id}` | hash | Per shape: seen, correct, practice scaffold level |
 | `names:{n}` | sorted set | `commentId → createdAt` |
@@ -381,8 +384,8 @@ Limit is 10 recurring jobs per installation; this uses three.
 | Task | Cron (UTC, see §9) | Does |
 |---|---|---|
 | `daily-rollover` | `0 9 * * *` | Top up the plate queue. Create the live plate's post if `plate:post` has no entry (idempotent, locked). Pin it (soft-fail). Built in M3. Still to add: the stickied Results comment and queueing `names-tally` (M6) |
-| `weekly-lock` | `0 20 * * 0` | Close the vote, run the calibration step, write next week's config, generate and validate its plates, open nothing (the vote opens from `daily-rollover` on Thursdays) |
-| `watchdog` | `15 * * * *` | If today's post is missing, run the rollover. If the queue is under 7 days, top up |
+| `weekly-lock` | `0 20 * * 0` | Close the vote, run the calibration step, write next week's config, snapshot the colour-name pool, generate and validate the week's seven plates, update the vote post with the winner. The vote post itself is created by `daily-rollover` on Thursdays (§9.14) |
+| `watchdog` | `15 * * * *` | If today's post is missing, run the rollover. After Sunday 20:00, if next week's plates are missing, run `weekly-lock` again (idempotent). If a plate is still missing at its rollover, generate that one day with the last locked palette, so a failed vote never costs a plate |
 | `names-tally` | one-off via `runJob` | Reads up to 40 comments per run, saves a cursor, re-queues itself until done, then crowns the winner |
 
 ### 3.6 Journeys events
@@ -496,11 +499,11 @@ culori_devvit/
 
 ### 5.1 Onboarding
 
-There are no instruction screens. Total instructional text a new player reads before playing: the Play button, then three stage labels ("Match this colour", "Match this colour", "Finish the bridge").
+There are no instruction screens, with two exceptions decided 13 Nov (§9.8, §9.9): a **How to play** card behind a "How to play" button under Play on the start screen (three lines, each with a small picture; never opens by itself), and one **tip** after the player's first miss of each round kind (match, and each harmony shape), saying in two short lines what the round trains and why the answer is right. Each miss tip shows once per player; all cards cover the tray, stop the clock and close with "Got it". Otherwise the only text a new player reads before playing is the Play button and the stage labels ("Match this colour", "Finish the bridge").
 
 | Moment | What teaches |
 |---|---|
-| Start state | One button |
+| Start state | Play, and a How to play button under it |
 | Prologue round 1 | Two chips, one obviously right. Teaches the verb |
 | Prologue round 2 | Four chips. A miss shows the two colours edge to edge, which teaches the reveal |
 | Prologue round 3 | Ring draws itself, bridge extends to a pulsing socket. Teaches "the shape points at the answer" |
@@ -514,7 +517,7 @@ There are no instruction screens. Total instructional text a new player reads be
 
 **The look is not decided.** It is chosen in a style round (milestone S1, §6) from three candidates built as static pages. The winner's tokens then apply everywhere. Nothing in the engine, the server or the component structure depends on the choice, so S1 runs in parallel with M2.
 
-**Style round.** Each candidate draws the same four frames with real engine colours: inline start, a match round, a harmony round at S1, and the result card. Each frame is shown at 390×512 (inline on a phone), 720×512 (inline on desktop) and 390×844 (expanded), in light and dark. The pages are live, not flat images: tapping a chip plays the pick, the correct state and the miss state, because movement and the way a correct answer is marked are part of what you are choosing. Output is one HTML page per candidate in `design/`, plus one page showing all three side by side. You pick one, or one with named borrowings from another. The wordmark is a placeholder until the name is chosen (N0).
+**Style round.** Each candidate draws the same four frames with real engine colours: inline start, a match round, a harmony round at S1, and the result card. Each frame is shown at 390×512 (inline on a phone), 720×512 (inline on desktop) and 390×844 (expanded), in light and dark. The pages are live, not flat images: tapping a chip plays the pick, the correct state and the miss state, because movement and the way a correct answer is marked are part of what you are choosing. Output is one HTML page per candidate in `design/`, plus one page showing all three side by side. You pick one, or one with named borrowings from another. The wordmark is **Culori** (`GAME_NAME`, decided 12 Nov). **Built 13 Nov** in `design/` from Plates № 1 and № 9 (§9.6); the pick is yours.
 
 Each candidate starts from this game's own objects (the wheel, the shapes, the numbered plates), not from another game. The screenshots in `visual_references/` record what you liked while play-testing; they are not style sources, and no candidate should resemble them.
 
@@ -528,11 +531,11 @@ These are briefs, not specifications. The designing agent may push each one furt
 
 **Rules every candidate must meet.**
 
-- **Surround.** The ground touching chips and ring is near-neutral (OKLCH chroma at most 0.03) in both themes, because a tinted surround shifts how the game colours look. S1 measures this for each candidate. Chips keep a hairline border so light colours keep an edge.
+- **Surround.** Every surface a game colour sits on (the grounds, and any card strip or frame that is part of a chip) is near-neutral (OKLCH chroma at most 0.03) in both themes, because a tinted surround shifts how the game colours look. S1 measures this for each candidate. Chips keep a hairline border so light colours keep an edge.
 - **Theme.** Follow `prefers-color-scheme`, and set `styles.backgroundColor` and `backgroundColorDark` on the post so there is no flash while the iframe loads.
 - **Type.** At most two self-hosted, subset faces with open licences (external font requests are blocked). Sizes use `clamp()`; nothing below 14 px.
-- **Header.** At most three controls: clock, expand or collapse, menu. Mute, Hue marks and the field guide live in the menu.
-- **No pop-ups.** No modal tutorials, no instruction cards, no coach marks.
+- **Header.** At most three controls: clock, expand or collapse, menu. The menu holds Leaderboard, Trophies, Next week's palette (from Thursday), Practice, Field guide, Hue marks, Sound and Join r/Culori (its own item, never merged, §2.7) (§9.13).
+- **Pop-ups: only those in §5.1** (decided 13 Nov, §9.8–§9.9): How to play, opened from its button on the start screen, and one tip after the first miss of each round kind (per harmony shape). Never modal over the stage, a miss tip never more than once, no coach marks pointing at controls.
 - **Avoid.** Tailwind defaults (remove Tailwind from the template; write CSS against tokens), rounded-card-with-shadow layouts, gradient buttons, emoji as icons, Snoo or any Reddit iconography.
 
 **Layout, the same for every candidate.** One game UI runs in two sizes. Inline is the default; expanding is the player's choice and can be undone (§3.1).
@@ -540,7 +543,7 @@ These are briefs, not specifications. The designing agent may push each one furt
 - **Inline (tall, 512 px high, 288–880 px wide).** Three bands: header 40 px (plate number, 12 pips, score with multiplier, clock, expand, menu), stage about 270 px (target swatch or ring), tray about 180 px (chips at least 56 px, 2×2 or one row). Before play the stage shows the week's shape on a small ring, with Play, and "1,204 played". After play it shows the result card. Everything fits; nothing scrolls. From 600 px wide, stage and tray sit side by side.
 - **Expanded.** The same three bands sized in `dvh`, chips at least 72 px. On desktop the layout reflows to use the width up to 960 px. The header's expand control becomes collapse.
 
-**Motion and sound.** CSS transitions and the Web Animations API only; no animation library. Correct round: 700 ms to the next. Wrong: 1,400 ms (the original's 2,500 ms felt long). The clock stops during these transitions. `prefers-reduced-motion` swaps movement for fades. Each hue maps to a pitch, so a completed shape plays as a chord.
+**Motion and sound.** CSS transitions and the Web Animations API only; no animation library. Match rounds: correct 700 ms to the next, wrong 1,400 ms (the original's 2,500 ms felt long). Harmony rounds run longer so the picked colour can be seen: correct 1,200 ms, wrong 2,200 ms (decided 13 Nov, §9.9). The clock stops during these transitions. `prefers-reduced-motion` swaps movement for fades. Each hue maps to a pitch, so a completed shape plays as a chord.
 
 **Voice.** The game speaks once per run, in one dry line on the result card (§2.8). Everything else is labels. The lines are written by hand, not generated at run time, and you approve the list.
 
@@ -557,15 +560,15 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | N0 | Name brainstorm | **Done 12 Nov** | **Culori.** `NAMING.md` has both rounds. r/Culori (private until launch) and r/Culori_dev created; app slug `culori-game` |
 | M0 | Scaffold and trail | **Done 12 Nov** | Template commit, planning-docs commit, `port-baseline` tag, `PORTING.md` (no `legacy/` copy, §4.3). `npm run dev` shows the template post in r/Culori_dev under the final slug `culori-game`. §9 checked against installed types and a live probe; plan corrected |
 | M1 | Colour core | **Done 12 Nov** | `oklab.ts`, `gamut.ts`, `rng.ts`, `hsl.ts` (plus `hex.ts`). 37 legacy colour tests pass on Vitest (`npm test`). New tests: hex↔OKLCH round-trip within 1/255; `deltaEOK` matches reference values; same seed gives same sequence; no `Math.random` in `shared` |
-| S1 | Style round | Sat–Sun 14–15 Nov; your pick by **Mon 16 Nov** | Three candidates from §5.2 as static pages in `design/`, four frames each at three sizes, light and dark, using colours from M1. Surround chroma measured and reported per candidate. After your pick: `tokens.css` and the two font files committed |
+| S1 | Style round | **Done 13 Nov.** **D. Lantern picked** (§9.7), with a new start screen, tips and motion (§9.8–§9.10), prologue rule (§9.11) and leaderboard (§9.12) | Three candidates from §5.2 as static pages in `design/`, four frames each at three sizes, light and dark, using colours generated from the engine (`npm run design:data`; plates from M2, not M1). Surround chroma measured and reported per candidate (`design/SURROUND.md`). After your pick: `tokens.css` and the winner's font files (two for A or C, one for B) committed |
 | M2 | Engine | **Done 12 Nov** | Match plus Bridge and Triangle generators, S0–S2 (the engine also emits S3–S4 rounds; see §9.2). `validate.ts`, `observer.ts`, `plate.ts`, `scoring.ts`, `runReducer.ts`. Same date always yields a byte-identical plate. 60 generated plates all pass validation. `plates:preview` writes the contact sheet |
 | M3 | Server | **Done 12 Nov** (§9.3); Square generator **done 12 Nov** (§9.4) | Plate queue in Redis on install, filled only as far as built shapes reach (§9.2). **Then build the Square generator** (decided 12 Nov), so the queue reaches Square week (7 Dec) before launch. Done: the queue now runs through 13 Dec and stops at Fan (14 Dec). `/api/init`, `/api/run/start` (added, §9.3), `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
-| M4 | Run loop, inline and expanded | Wed–Thu 18–19 Nov | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. **Decision point:** you play it both ways and confirm inline stays the default |
-| M5 | Start, result, streak | Fri–Sat 20–21 Nov | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, and the More sheet with the leaderboard (avatars, your row, fastest line, 15 s refresh, Hide me). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf in the More sheet; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
-| M6 | Community | Sun–Mon 22–23 Nov | Share-as-comment under the stickied Results comment. Name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
+| M4 | Run loop, inline and expanded | Wed–Thu 18–19 Nov | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. First-miss tips shown once per account (`tip:*` fields, §9.11). **Decision point:** you play it both ways and confirm inline stays the default |
+| M5 | Start, result, streak | Fri–Sat 20–21 Nov | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, the Leaderboard link, and the header menu (§9.13). The leaderboard: Today, This week and All time tabs, avatars, streaks, your pinned row, fastest line, 15 s refresh, Hide me (§9.12). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf from the header menu; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
+| M6 | Community | Sun–Mon 22–23 Nov | Share-as-comment under the stickied Results comment. Name sheet (colour, leading names, Suggest a name; §9.13) and name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
 | M7 | Telemetry and stats | Tue 24 Nov | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
-| M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec, i.e. by the 1 Dec rollover to keep 14 days queued); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue; field guide; practice with per-player staircase; shape-name reveal. Each shape has generator tests for uniqueness and mirrored-answer exclusion |
-| M9 | Palette vote and weekly lock | Sat–Sun 28–29 Nov | Three validated candidates each week. One vote per user enforced. Voting works by tap in the More sheet. `weekly-lock` picks the winner, runs the calibration step and queues next week |
+| M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal. Each shape has generator tests for uniqueness and mirrored-answer exclusion |
+| M9 | Palette vote and weekly lock | Sat–Sun 28–29 Nov | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
 | M10 | Flair | Mon 30 Nov | Opt-in prompt on first trophy or first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
 | M11 | Accessibility | Tue–Wed 1–2 Dec | Hue marks mode. Colour-vision check in the validator. Keyboard play (1–4, Enter) on desktop. Every chip has an accessible name. Text contrast at least 4.5:1 in both themes. Reduced-motion path |
 | M12 | Polish | Thu–Sun 3–6 Dec | Sound synth and mute. Share image per plate. Logged-out flow with login prompt and migration. Watchdog job. Manual pass on iOS app, Android app, mobile web and desktop in both themes, inline and expanded. Lighthouse re-run |
@@ -658,7 +661,7 @@ Give the brainstorming model this brief:
 | Full screen | Inline is the default. Expand and collapse are always available. Reviewed at M4 once you can play both |
 | Name | **Culori**, Romanian for "colours". Subreddits r/Culori and r/Culori_dev; app slug `culori-game` (§6.1, `NAMING.md`) |
 | Round count | 12 for launch; tuned from completion data after the first week |
-| Tower and rewards | **Tower dropped** (12 Nov). **Rewards are in-app trophies, the leaderboard and flair** (decided 12 Nov). Trophies only for the boss round, the Sunday finale, one per shape (§2.6), on a shelf in the More sheet; flair shows boss glyphs plus streak tiers at 10, 30 and 100 days (kept once reached). Streak tiers are flair only, not trophies; no swatch book. References in §6.1 (naming brief) are historical |
+| Tower and rewards | **Tower dropped** (12 Nov). **Rewards are in-app trophies, the leaderboard and flair** (decided 12 Nov). Trophies only for the boss round, the Sunday finale, one per shape (§2.6), on a shelf opened from the header menu; flair shows boss glyphs plus streak tiers at 10, 30 and 100 days (kept once reached). Streak tiers are flair only, not trophies; no swatch book. References in §6.1 (naming brief) are historical |
 
 **Still open.**
 
@@ -797,3 +800,148 @@ Numbers are from the seven real Square-week plates (7–13 Dec, `plate.test.ts`)
 | Square week now | Expected lit 10.56, 10.17, 10.02, 9.96, 9.79, 9.84, 9.61 (Mon–Sun). Attempts 0, 0, 0, 0, 1, 0, 0. Finale δ 25°, 32°, 29°, 27°, 20°, 30°, 33°; R11 δ 31°, 36°, 36°, 33°, 29°, 36°, 33°. Worst design miss per slot 5.6 points (R10, a match round); worst harmony design miss 4.7 (R11). Worst as drawn: R9 10.5 (Tue triangle review, 73% against 80%), R12 10.1 (Fri finale at δ 20°, 55% against 65%). The Sunday boss is δ 33°, design 51%, as drawn 52% |
 | Stored plates | **Every plate changed**, including Plate № 1: the golden SHA-256 is re-frozen. `GENERATOR_VERSION` stays 1 because nothing is public yet. **r/Culori_dev still holds plates from the old generator** (queued in M3 playtests), and they stay as they are (immutable, and nothing re-validates stored plates). There's no moderator action to drop a queue yet (§3.7's "regenerate queue" isn't built). Reinstall the app in the dev sub, or add that action, before relying on dev plates matching the code. r/Culori gets only new plates |
 | Contact sheet | Harmony cards show the design (judged on ±7, coloured by it) and the round as drawn; the slot table has worst design miss and worst as drawn |
+
+### 9.6 Found in S1 (13 Nov 2026)
+
+Pages: `design/index.html` (side by side) and `design/{instrument,swatch,window}.html`, run from a static server; colours from `npm run design:data` (`scripts/design-data.ts`), which also writes `design/SURROUND.md`. Plates № 1 (Mon 23 Nov) for start and match, № 9 (Tue 1 Dec) for the S1 harmony frame (R9 bridge review, answer 4th of 4 in its hue run; R12 triangle finale, answer 2nd of 4) and the result card (1,568 · 10/12 in 1:40 from a scripted run through the shared `scoreRun`).
+
+| Item | Result |
+|---|---|
+| Name | §5.2's "placeholder until N0" was stale; the wordmark is Culori. S1 also ran after M3, not beside M2, so the S1 row's "colours from M1" now reads "from the engine" |
+| Surround | All 22 measured surfaces pass in both themes; the highest is C 0.0059 (Window's dark pane frame). **Plan's rule was too narrow**: it named only "the ground", but Swatch's paint-card strip and Window's pane frame also touch game colours, so they're measured too and the rule now says "every surface a game colour sits on". Muted text is ≥ 4.7:1 on every surface, ink ≥ 11.7:1 |
+| Post background (§5.2 Theme) | `backgroundColor` / `backgroundColorDark` = the winner's `--ground`: A `#f4f5f5` / `#121415`, B `#e9e9e6` / `#1a1a19`, C `#e5e6e7` / `#0c0d0e` |
+| "Blue at 6" (§2.3) | **Plan was wrong.** At L 0.72, C 0.12 with yellow (h 110) at 12, 6 o'clock is h 290, periwinkle `#A497EA`; blue (h 265, `#80A3F0`) is ~25° further clockwise. §2.3's "yellow sits opposite blue" corrected the same way |
+| S1 fog vs the chip run | **Plan gap, affects M4/M8.** The fog hides ±50° around the socket, but a four-chip run with the answer at an end reaches 3δ from it: 84° at δ 28° (Plate № 9 R9), and at the end-position limits of §9.4 up to 77° (square), 102° (triangle) and 153° (bridge). The far distractors then sit on lit or barely fogged ring, so a player can rule them out by eye, which the observer (angle noise only) doesn't model. Seen in the pages, not measured. Either widen the fog to cover the run (≥ (n−1)·δ + δ/2) or model elimination in the observer before trusting S1 targets |
+| Header at 288 px (M4) | **Won't fit.** Minimum header width with plate, 12 pips, score × multiplier, clock and two controls at 14 px: A 320, B 372, C 348 px. M4's 288×512 check needs a narrow rule (e.g. pips move to a 4 px strip under the header, or the multiplier hides below 360 px) |
+| Bands are per frame | 40 / 270 / 180 fits play rounds. The result card needs a shorter tray (124 px inline, 26 cqh expanded) or its standing line overflows at 390×512; the start frame's tray is mostly empty. Treat the split as per screen, not global |
+| Feedback timing | 700 ms for a correct round must include the chip's flight: pick 140 + flight 300 + rest 260. A harmony miss in 1,400: pick 140, flight 300, lopsided 380, answer's flight 300, rest 280. Both feel short on a phone; check in M4 before changing §5.2 |
+| Tray order | Not specified. Stored choices are shuffled; the pages show them in stored order, so hue order in the tray is random. M4 should decide (stored order keeps run position hidden; hue order reads as a gradient for S1) |
+| Type | All OFL 1.1, Latin subset plus № − × · δ Δ ă ș ț, WOFF2, licences beside them in `design/fonts/`. A: Instrument Sans 28 KB + JetBrains Mono 19 KB. B: Bricolage Grotesque 67 KB (one face; width 75–100, weight 400–800, opsz pinned at 24). C: Fraunces 55 KB (SOFT 50, WONK 0, opsz 72–144, weight 200–600) + Manrope 22 KB. B and C are heavy for the 1 s inline budget; preload or trim weights in M4 |
+| Motion | Web Animations API and CSS transitions only; a reduced-motion path swaps movement for fades. Glow in C is an SVG blur of the game colours themselves, not a tinted surround |
+| Contrast of the "dark window" | A shows a miss as an empty hairline window, B as black, C as an unlit pane (`--miss`); the share grid's black squares (§2.7) only match B |
+| Not in S1 | Hue marks, the 6 s hesitation pulse, sound, S0/S2–S4 rendering. All belong to their milestones (the More sheet was later dropped, §9.13) |
+
+### 9.7 Found in S1 round two (13 Nov 2026)
+
+You preferred C (Window) and asked for a mix with three things from B (Swatch): the painted ring band, the bold header text, and colour names on the match round (also wanted after a harmony pick). Swatch's tilt is out ("a bit derpy"), and so are its square pips. Built as **D. Lantern** (`design/lantern.*`). It has Window's tokens, layout and type (Fraunces + Manrope), Swatch's 15-unit ring band with round glowing dots, and a header and labels at weight 700–800. The match target's name sits on a tab at the foot of the stage. After a harmony pick, a tab shows the answer's name. Nothing is rotated. A–C are kept for reference.
+
+| Item | Result |
+|---|---|
+| Ring colours have no names | **Plan gap.** Names exist only for match goals (the 199-colour pool, §9.2). Around the L 0.72 / C 0.12 ring, the nearest pool name is ΔE 0.013–0.073 away (median 0.047; only 58% of 5° steps are under 0.05). Both of Plate № 9's harmony answers come out as "Goldenrod" (ΔE 0.045 and 0.048). D shows it as "≈ Goldenrod". A real source is needed before M4 ships names on the ring: crowned community names (§2.7) as they accumulate, a hue-family fallback, or no name when the nearest is over about 0.03 |
+| Name visible during a match round | A possible hint the plan doesn't consider. The goal's name is shown before the pick (as Swatch did). Chips differ by ΔE 0.03–0.08, so a name rarely separates them, but a hue word ("Sky Blue" against a greener distractor) could help on medium rounds. Alternative: show the name only in the feedback, like the harmony tab. Your call in M4 |
+| Surround | D uses Window's grounds unchanged. All pass, C ≤ 0.0059 (`design/SURROUND.md`) |
+| Header | Bold text costs 2 px: minimum header width 350 px (C was 348). The 288 px problem in §9.6 is unchanged |
+| Start frame | With the wide band the plate number can't sit inside the ring (the week's shape crosses it), so D puts "Plate № 1 · Mon 23 Nov" under the ring |
+| Files after a pick of D | `design/tokens.css`, plus `fonts/fraunces.woff2` (55 KB) and `fonts/manrope.woff2` (22 KB) |
+
+### 9.8 Found in S1 round three (13 Nov 2026)
+
+**Decided 13 Nov:** you picked **D. Lantern**. You also asked for tutorial pop-ups (on the first screen and after the first miss), simple modern motion, and a start screen showing only the name and some animated colours. All of it is built into D only (`design/frames.js` behind `LOOK.lantern` flags, `design/lantern.css`). A–C are unchanged.
+
+| Item | Result |
+|---|---|
+| Pop-ups vs the plan | **The plan said none** (§5.1, §5.2 "No pop-ups"). Now there are three, each shown once per player: **How to play** on the first start screen (match, wheel, twelve rounds, each line with a small picture drawn from the ring), **"Off by N"** after the first match miss, and **"The shape is always even"** after the first harmony miss. The card covers the tray, so nothing can be picked behind it, the clock stays stopped, and it closes on "Got it". §5.1 and §5.2 updated |
+| Prologue overlap | **Open question.** §2.4's three-round unscored prologue and the How to play card now teach the same thing. Keep both, or drop the prologue and rely on the card plus the round-5 S0 harmony? Dropping it saves about 15 seconds and an M8 task |
+| "Seen" storage | Tips must be per player and survive reloads and both views (inline, expanded). Store `seenTips` on the server user record (or `localStorage` for logged-out players). The design pages keep them only per frame, so a reload shows them again |
+| Start screen | The name in Fraunces with 14 ring colours (evenly spaced hues, never today's answers, so nothing is primed) on an ellipse round it. They spring out from the name, then each drifts and breathes out of step. On Play they gather into the name before round 1 arrives. The week's shape and the small ring are gone from the start, so §2.1 is updated. The weekly shape still appears in round 5 |
+| Motion added | Round entry: the match colour pours in as a circle from the centre, the harmony ring sweeps clockwise from 12 o'clock, the shape draws itself, corner dots pop, chips rise in turn. Correct: a soft ring spreads from the stage. Score rolls up, pips pop. Tip cards slide up. All Web Animations API (including the individual `translate` and `scale` properties) and CSS transitions; under reduced motion each is skipped or becomes a fade |
+| Round clock | The entry takes 420 ms. The clock (and the quick bonus, §2.6) must start when it ends, as the plan already says ("measured from when the round is fully drawn"). The pages do this; M4 must keep the server's clamp slack (§9.3) above it |
+| Inline budget | The start screen is 14 absolutely placed spans, 29 WAAPI animations and no images. Infinite animations should pause when the post scrolls out of view (`IntersectionObserver` → `animation.pause()`) to keep the feed light; not done in the pages |
+| `getTotalLength` | Throws on an SVG that isn't in the document yet. The draw-on computes the shape's perimeter from its points instead. M4's `ShapeOverlay` should do the same |
+| Files | `design/tokens.css`, `fonts/fraunces.woff2`, `fonts/manrope.woff2` (77 KB together); committed 13 Nov |
+
+### 9.9 Found in S1 round four (13 Nov 2026)
+
+Your feedback on round three: How to play should sit behind a button, not open by itself. The miss messages should say briefly what the round trains and why the answer is right. On the wheel the picked colour was only a quick flash. All three changes are in D only.
+
+| Item | Result |
+|---|---|
+| How to play | A "How to play" text button under Play and the player count. It opens the same card; nothing opens by itself, so the start screen stays just the name, the colours and Play. The card no longer needs a "seen" flag; the miss tips still do (§9.8) |
+| Miss tips | Two short lines each, theory first, then the practical rule. Match: "Off by N. That is how far apart the two colours look. Below 2, most eyes can't tell two colours apart; the hardest rounds go down to 3. / Matching trains you to see small shifts in hue, lightness and saturation." Harmony, **one per shape** (seen per shape, not per kind): Bridge ("complementary colours… side by side, each makes the other look stronger"), Triangle ("a triad… as far from each other as three hues can be, so none takes over"), Square ("a tetrad… two pairs of opposites"), each followed by "The answer is the colour the ring shows under the empty dot." Fan, Arrow, Stair and Crossing need their lines written in M8 |
+| Theory name on a miss | **Plan change.** §2.3 kept the name ("Triad") until the first correct answer; the miss tip now names it too. §2.3 updated. Your call whether the first-correct caption stays as well |
+| ΔE claim in the match tip | "Below 2" is the ΔE_OK 0.02 just-noticeable difference the plan already uses (§2.3, from memory, not verified). "Down to 3" is the hardest tier's floor (§2.5). If M7's data shows otherwise, change the copy |
+| Picked colour on the wheel | The placed dot now swells to 1.3× and stays. Inside the ring, a disc of the picked colour scales in. On a miss the disc splits: **Answer** on the left, **Yours** on the right, labelled in one dark ink (`--on-colour`, `#16181a`), which reads on every ring colour because they all sit at L 0.72. The ≈ name tag stays below |
+| Harmony timing | **Plan change.** 700 / 1,400 ms left the disc on screen for about a quarter of a second. Harmony rounds now take 1,200 ms after a correct pick and 2,200 ms after a miss. Match rounds keep 700 / 1,400. §5.2 updated. Over a plate this adds about 3 s to a run with 5 harmony rounds, and the clock is stopped during feedback, so scores don't change |
+| Text floor | The disc labels are SVG text at 11.5 user units, which renders at ≥ 14 px at every frame size (the ring is at least 250 px across). M4 must keep the ring at least that large or set the labels in px |
+
+### 9.10 Found in S1 round five (13 Nov 2026)
+
+You found "Off by 8" meaningless: a ΔE number says nothing to most players. In D the miss reveal now says **how** the colours differ, in words.
+
+| Item | Result |
+|---|---|
+| The phrase | `describeMiss` in `scripts/design-data.ts` (moves to `src/shared` in M4). It takes OKLab's three axes (pick − target): L as lighter/darker, a as redder/greener, b as yellower/bluer. It names the one or two largest (any within 55% of the largest), and says "more purple" when redder and bluer come together. The size word comes from ΔE_OK: ≤ 0.045 "A touch", ≤ 0.09 "A bit", above that "Clearly". Plate № 1 gives "A bit lighter and yellower", "A touch redder and lighter", "A touch bluer" |
+| Why these words | OKLab's axes follow the eye's opponent channels (light–dark, red–green, yellow–blue), so the phrase names the channel the player misjudged. The first-miss tip ("How colours differ") now teaches exactly that: "Any two colours differ in three ways… Your eye compares them along the same three." The old "Below 2 / down to 3" ΔE copy is gone. §9.9's claim note no longer applies |
+| Layout | The two halves are labelled Target and Yours (dark ink on colour, `--on-colour`). The phrase sits on a ground-coloured pill in the middle; the goal's name stays on its tab |
+| Not changed | ΔE stays the engine's internal measure (bands, validator, observer, calibration). A–C still show the number, for comparison |
+| Words for colour-blind players | Untested. "Redder/greener" is the axis a red–green deficient player can't judge. With Hue marks on (M11), the phrase should probably lead with lightness when the miss is mostly on a, or say "a different hue". Check in M11 |
+| Harmony misses | Unchanged: the split disc (Answer / Yours) already shows it; an angle in degrees would be as opaque as ΔE was |
+
+### 9.11 Prologue and "shown once" state (decided 13 Nov 2026)
+
+You decided to keep the prologue, but only for a first-time player on a hard day. Someone whose first plate is Monday–Thursday never sees it. Someone whose first plate is Friday, Saturday or Sunday does.
+
+| Item | Result |
+|---|---|
+| Is anything saved today? | **No.** The M3 server writes only `user:{id}.name` and `plays` (on-time finishes). `onboarded` and `joined` were in §3.4's schema but nothing writes them, and nothing stores the tips. The design pages keep "seen" in memory only. Miss tips are for every first-time-per-shape miss on any weekday; only the prologue is limited to Fri–Sun (confirmed 13 Nov) |
+| First-time player | **Never started a run on any plate**, not "never finished one". `joined` is written with `hSetNX` on the player's first `/api/run/start`, so it is set before round 1 on any day. A Monday starter gets `joined` on Monday and is no longer first-time by Friday |
+| Who gets the prologue | `/api/init` returns `prologue: true` only when `joined` and `onboarded` are both unset and the plate's weekday is Fri, Sat or Sun. The client plays it before round 1. `POST /api/run/start` then writes `joined`, and a new `prologueSeen` flag on that call writes `onboarded`, both with `hSetNX`. A reload mid-prologue shows it again (nothing is written until Play); after round 1 starts it never returns |
+| Prologue content | Its harmony round uses the **week's shape**, not always the Bridge, so a Friday-of-Triangle-week newcomer meets triangles (was "one S0 Bridge") |
+| Tips | Each first-miss tip is a `tip:{kind}` field (`match`, `bridge`, `triangle`, …), written with `hSetNX` by `/api/run/pick` when it returns a miss. The response says `tip: 'bridge'` only if that write won. Two views (inline and expanded) or two devices can't both show it. How to play is a button, so it needs no state |
+| Logged-out players | Same flags in `localStorage` (try/catch, as §3.1), merged into `user:{id}` on login with `hSetNX` so a server flag is never cleared. If storage is blocked they may see a prologue or a tip twice; acceptable |
+| Moderators and testers | The rehearsal plates (§9.3) use the same flags, so a tester who played a rehearsal plate is no longer first-time. A mod menu action "Reset my tutorial flags" (`hDel` of `joined`, `onboarded`, `tip:*` for the caller) is needed to test it; assign to M8 |
+| Judges | A judge whose first visit falls on Wed 9 Dec (Square week, Wednesday) gets no prologue: How to play and the round-5 S0 harmony are their teaching. From Fri 11 Dec they would get it |
+
+### 9.12 Leaderboard design (decided 13 Nov 2026)
+
+Built in D as a fifth frame (`#board-…` in `design/lantern.html`; also opened by tapping the standing line on the result card, and closed with ×). It uses sample data, labelled as such in `scripts/design-data.ts`.
+
+| Item | Result |
+|---|---|
+| Tabs | **Today / This week / All time** on a sliding segmented control. Today is the plate board of §2.6 (score, then time; "Fastest" line). This week and All time are new: points summed over on-time runs, ranked by points, with plates played under them |
+| Rows | Rank (Fraunces numeral; the top three in ink and their avatars lit), avatar, `u/name`, "N-day streak" under the name, points and time or plates on the right. Your row is pinned at the foot with "41st of 1,204", whatever the tab. Names ellipsize; no row wraps at 390 px |
+| Avatars | Real ones come from `getSnoovatarUrl`, cached on `user:{id}.avatar` at finish (§2.6). Whether the webview may load that image host is still the M5 playtest (§9 M0 table). The mock shows the fallback for everyone: a disc in a ring colour with the initial in `--on-colour` |
+| Streak in rows | **New read cost.** Computing ten current streaks per fetch from the bitfields every 15 s is wasteful. Store `streak` and `streakDate` on `user:{id}` when a run finishes. Show `streak` if `streakDate` is the live plate or the day before, else 0 (the same rule as §9.3's current streak) |
+| Week and all-time boards | **Plan gap: neither existed.** `lbw:{mondayDate}` and `lba` sorted sets, `zIncrBy` by the run's score inside the same `doneAt` winner block that writes `lb:{n}` (§9.3), so a run counts once. Plays per board in a side hash. Hidden players (`lb:{n}:hidden`) and moderator removals must apply to all three. Remove-from-leaderboard on a plate also subtracts that run from the week and all-time sums |
+| Fairness | All time rewards playing every day as much as playing well, which suits a daily game, and the streak shown beside it says why someone is high. If it should reward skill instead, rank by average score over at least 7 plates. Your call; the design works for either |
+| Inline fit | At 390 × 512 six rows show and the list scrolls inside itself, with the tabs and your row fixed. §5.2's "nothing scrolls" was written for the run; the board is the exception |
+| Wide frames (decided 13 Nov, §9.15) | From 600 px wide the board replaces only the result card's half; Share, Name this colour and the Leaderboard link stay on the right, the link marked as open and toggling back. Narrow frames (and expanded on a phone) still give it the whole screen |
+| Motion | Rows rise in on open and on each tab change, the tab thumb slides, and the top three avatars glow. Reduced motion skips all of it |
+
+D (Lantern) is the pick, with the start screen, tips, motion, worded miss reveal and leaderboard above; §9.13 finishes it. 
+
+### 9.13 Result card and naming (decided 13 Nov 2026)
+
+| Item | Result |
+|---|---|
+| "More" dropped | You found "More" meaningless on the result card. It's now **Leaderboard** (a quiet link under Share and Name this colour); tapping the standing line still opens it too. The rest of the More sheet moves to the header menu: Leaderboard, Trophies, Next week's palette (from Thursday), Practice, Field guide, Hue marks, Sound, Join r/Culori. The header keeps its three controls. §2.1, §2.6, §2.7, §2.8, §5.2, M5, M6 and M9 updated |
+| Colour or palette | **Name this colour** (my call, as you left it to me). The crowned name rejoins the pool as one match target, which only works for a single colour. A single colour is also easier to name and argue about in comments. Palettes already have their weekly vote (§2.7) |
+| Name sheet (new) | The plan went straight from the button to `showForm`. Now the button opens an in-app sheet first, so the player sees what they're naming and what's already leading: the finale colour large with its hex, a one-line explanation (hidden at 390 × 512), "Leading names" with author and votes, "Crowned at 09:00 UTC", and **Suggest a name** |
+| The form | Still Reddit's native `showForm`: title "Name Plate № 9's colour", one field, help line, "Comment as u/you". The design draws a plain stand-in labelled as such, because the real form can't be styled. The validation messages are written: "Use 2 to 24 letters.", "Letters, spaces, hyphens and apostrophes only.", "Three words at most.", "Already suggested. Upvote it in the comments instead." (banned words and links are checked on the server, M6) |
+| After submitting | Your name tops the list as "Your name · posted as a comment", and the button becomes "One name per plate" (disabled), matching the one-per-user rule |
+| Leading names | **New read.** The sheet needs the top three names with votes. Read `names:{n}` and each comment's `score` (§2.7, the tally job's read) on open, capped at the top 20 by `createdAt` until scores are known, and cache it for 60 s. Votes still happen on Reddit's comments; tapping a name should `navigateTo` its comment (M6) |
+| Crowned names in plates | **Plan gap, affects M6.** §2.7 says a crowned name "joins the pool of named colours used as colour-match targets", but `generateMatchRound` reads the static `NAMED_COLORS`, and §3.3 promises the same date always yields a byte-identical plate. A pool that grows from Redis breaks that. Fix: plate generation takes the pool as an input, the plate stores which pool it used (a `poolVersion` count; crowned names are only ever appended), and `validate` regenerates with that pool. Plates are queued 14 days ahead, so a name crowned today first appears as a target about two weeks later. The goal tab then reads "Old Brass · named by u/gouache_gal" |
+| Crowned names on the wheel | Every featured colour is a ring colour (the finale's answer), so crowned names slowly give the ring real names. As they accumulate they can replace the "≈ nearest pool name" stand-in after harmony picks (§9.7): use a crowned name when one lies within ΔE 0.02 of the answer, otherwise the ≈ fallback |
+| Gap: yesterday's crowned name | §2.7 shows the winner on the next start state ("Yesterday: Dusty Plum, by u/x"), but the round-three start screen is only the name, colours and Play. Suggestion: one small line under the plate line, with a dot in that colour. Not built; M5's call |
+
+**S1 is complete and committed (13 Nov).** Lantern is the final design: `design/tokens.css` (was `lantern.tokens.css`), `design/fonts/fraunces.woff2` and `design/fonts/manrope.woff2`. M4 builds the client against these tokens.
+
+### 9.14 Weekly palette post and generation after the vote (decided 13 Nov 2026)
+
+You decided that the palette vote gets **its own post, one per week**, and that **next week's plates are generated only after the vote closes**. That way the winning palette and the newest colour names land in the very next week, not two weeks out.
+
+| Item | Result |
+|---|---|
+| Plan was half-way there | §3.5's `weekly-lock` already said "generate and validate its plates", but §3.3 and M3 keep 14 days queued, so next week was always generated long before its vote. Now there's one rule: plates exist through the end of the current week, and next week's seven are generated at Sunday 20:00 UTC. That leaves 13 hours before Monday's 09:00 post. Generation takes about 85 ms per plate (§9.2) |
+| Until M9 | M3's 14-day queue (`QUEUE_DAYS`, `fillQueue` in `src/server/core/plates.ts`) stays as it is, with the default palette and the static name pool, so launch on 23 Nov doesn't depend on M9. M9 switches it over. The first vote opens Thu 26 Nov and decides 30 Nov – 6 Dec. If M9 ships after the 29 Nov lock, the week of 30 Nov keeps the default palette |
+| Fan deadline relaxed | §9.4 said Fan must ship before the 1 Dec rollover to keep 14 days queued. With weekly generation, Fan is needed only for the lock on **Sun 13 Dec 20:00**, which generates 14–20 Dec. That holds only if M9 lands first; otherwise the old 1 Dec deadline stands |
+| When a name reaches plates | A colour crowned at a 09:00 rollover joins the pool immediately and is in every week generated after it. The names for Mon–Sat plates (crowned Tue–Sun 09:00) make the following week. **Sunday's plate's name is crowned Monday 09:00, after the lock**, so it waits one more week. Folding the lock into Monday's 09:00 rollover would close that gap, but then the vote, the generation and the post all happen in one job with no time to spare if it fails. I recommend keeping Sunday 20:00 |
+| Determinism | Unchanged in principle: a plate is still byte-identical given its date, palette and `poolVersion`, all stored on the plate (§9.13). Because only crowned names are ever appended to the pool, an old plate can always be regenerated |
+| Candidates must be safe | §2.7's "generated and validated for the full week before the vote opens" becomes a **dry run** at Thursday's opening: each candidate must produce seven valid plates with the current pool, or it isn't offered. The real generation at the lock repeats it with the latest pool. The pool only adds match targets, so a failure there is very unlikely; the watchdog's one-day fallback covers it |
+| The vote post | A second post kind. Same app, a `postData` flag or a new entry in `devvit.json` (AGENTS.md: register entrypoints there). Title "Next week's palette · 30 Nov – 6 Dec", never "Daily…" (§1). The inline view shows the candidates as strips with one tap to vote. After the lock it shows the winner and "Starts Monday with Plate № 8". Thursday has two posts; every other day one |
+| Pinning | The plan pins today's plate and the explainer post (§7). Whether a third pin (the vote, Thu–Sun) is possible is a playtest question for M9; if not, the plate's header menu and the explainer link to it |
+| Design | The vote post isn't designed yet. It should reuse Lantern's tokens: candidate strips as rows of ring colours at each candidate's L and C, its paper tone as the strip's ground, and the leaderboard's segmented look for the choice. Can be drawn in M9 |
+
+### 9.15 Leaderboard on wide frames (decided 13 Nov 2026)
+
+On a wide frame (720 × 512, desktop inline) the leaderboard used to cover the whole post. Now it takes only the left half, where the result card was. The actions stay on the right: Share, Name this colour, and the Leaderboard link, which shows as selected and closes the board when tapped again. The header keeps the plate's score and stopped clock. The board's own × also closes it. Below 600 px wide nothing changes: the board takes the screen, with × in its header. The run clock now ticks only during match and harmony rounds; before this, it kept counting while the board was open.

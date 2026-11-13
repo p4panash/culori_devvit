@@ -15,7 +15,8 @@
     "prettier": "prettier --write .",
     "test": "vitest run",
     "test:types": "tsc --build",
-    "type-check": "tsc --build"
+    "type-check": "tsc --build",
+    "design:data": "node --import ./scripts/ts-resolve.mjs scripts/design-data.ts"
   },
   "engines": {
     "node": ">=24.0.0"

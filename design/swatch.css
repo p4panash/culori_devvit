@@ -1,0 +1,154 @@
+/* Candidate B · Swatch: the chip as a physical paint card. Flat solid
+   blocks, heavy type, pieces that look placed by hand. */
+
+.frame { font-weight: 500; }
+.hd { font-weight: 700; }
+.hd-plate,
+.score-n { font-weight: 800; }
+.clock { color: var(--ink); font-weight: 600; }
+.wordmark-text { font-weight: 800; font-size: 20px; font-stretch: 80%; letter-spacing: -0.01em; }
+.wordmark-ring { width: 18px; height: 18px; }
+
+/* pips: little squares */
+.pip { width: 8px; height: 8px; box-shadow: inset 0 0 0 1.5px var(--hairline); }
+.pip[data-state='now'] { box-shadow: inset 0 0 0 2px var(--ink); }
+.pip[data-state='lit'] { background: var(--c); box-shadow: none; }
+.pip[data-state='miss'] { background: var(--miss); box-shadow: inset 0 0 0 1px var(--hairline); }
+
+.stage-label {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+  font-stretch: 75%;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* goal: a paint card, set down slightly askew */
+.stage-match .goal {
+  display: flex;
+  flex-direction: column;
+  width: min(56cqw, 200px);
+  height: min(80cqh, 260px);
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hairline);
+  transform: rotate(-1.5deg);
+}
+.stage-match .goal::before {
+  content: '';
+  flex: 1;
+  background: var(--c);
+}
+.goal-name {
+  display: block;
+  padding: 7px 10px 8px;
+  font-size: 15px;
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage-match.is-correct .goal { transform: rotate(0deg); transition: transform 240ms cubic-bezier(.3,1.6,.5,1); }
+
+.reveal-n {
+  display: grid;
+  place-items: center;
+  min-width: 84px;
+  height: 84px;
+  padding: 0 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 56px;
+  font-weight: 800;
+  font-stretch: 75%;
+  box-shadow: 0 0 0 1px var(--hairline);
+  transform: translate(-50%, -50%) rotate(2deg);
+}
+
+/* chips: paint cards with a letter on the strip */
+.chips { --chip-gap: 12px; }
+.chip {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hairline);
+  transform: rotate(var(--tilt));
+  transition: transform 160ms cubic-bezier(.3,1.4,.5,1);
+}
+.chip-face { position: static; display: block; }
+.chip-tag {
+  display: block;
+  padding: 3px 8px 4px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 800;
+}
+.chip.is-picked { transform: translateY(-6px) rotate(0deg); box-shadow: 0 0 0 3px var(--ink); }
+.chip.is-answer { box-shadow: 0 0 0 3px var(--ink); transform: rotate(0deg); }
+
+/* ring: a thick painted band, square corners, heavy line */
+.shape { stroke-width: 3; stroke-linejoin: miter; }
+.shape.is-lopsided { stroke: var(--ink-2); stroke-dasharray: 6 4; }
+.dot-fill { stroke: var(--ink); stroke-width: 1.5; }
+.socket-ring { fill: var(--card); stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3.5 2.5; }
+
+/* start */
+.start-meta { font-weight: 800; font-stretch: 80%; font-size: 18px; text-transform: uppercase; }
+.start-date { color: var(--ink-2); }
+.play {
+  width: min(100%, 300px);
+  min-height: 64px;
+  border: 0;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 26px;
+  font-weight: 800;
+  font-stretch: 75%;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transform: rotate(-1deg);
+}
+.played { font-weight: 700; }
+
+/* result: the score on a big card, the twelve rounds as a fan-deck strip */
+.stage-result { justify-items: center; }
+.windows {
+  grid-template-columns: repeat(12, 1fr);
+  gap: 0;
+  width: min(100%, 360px);
+  height: 30px;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.frame[data-mode='expanded'] .windows { height: 48px; }
+.win[data-lit='0'] { background: var(--miss); }
+.sticker {
+  justify-items: start;
+  width: min(100%, 360px);
+  padding: 12px 14px 10px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hairline);
+  transform: rotate(-1.2deg);
+}
+.big { font-size: clamp(52px, 18cqw, 88px); font-weight: 800; font-stretch: 75%; letter-spacing: -0.02em; }
+.sub { font-family: var(--font-ui); font-weight: 700; }
+.sub-streak { color: var(--ink-2); }
+.line { width: min(100%, 360px); font-size: clamp(15px, 4.4cqw, 18px); font-weight: 600; }
+.standing { width: min(100%, 360px); }
+.standing-t { font-weight: 600; }
+.av { border-radius: 0; box-shadow: 0 0 0 2px var(--ground-stage); }
+.act {
+  min-height: 52px;
+  border: 2px solid var(--ink);
+  background: var(--card);
+  font-size: 16px;
+  font-weight: 800;
+}
+.act-primary { background: var(--ink); color: var(--ground); }
+.act-swatch { width: 16px; height: 16px; box-shadow: 0 0 0 1px var(--hairline); }
+.more { font-weight: 700; }
+.chips { max-height: min(calc(var(--tray-h) - 2 * var(--pad)), 150px); align-self: center; }
+.frame[data-mode='expanded'] .chips,
+.frame[data-size='720x512'] .chips { max-height: none; height: auto; grid-auto-rows: minmax(var(--chip-min), 140px); }
+.act { font-size: 15px; font-stretch: 85%; white-space: nowrap; padding: 0 8px; }

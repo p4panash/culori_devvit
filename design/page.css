@@ -1,0 +1,60 @@
+/* Chrome around the frames: deliberately plain so the frames carry the
+   candidate. Uses the candidate's own tokens. */
+* { box-sizing: border-box; }
+html { background: var(--ground); }
+body {
+  margin: 0;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  max-width: 1240px;
+  margin: 0 auto 8px;
+}
+.top h1 { margin: 0; font-size: 22px; font-weight: 600; text-wrap: balance; }
+.top p { margin: 4px 0 0; max-width: 62ch; color: var(--ink-2); }
+.top a { color: inherit; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--hairline); border-radius: 4px; overflow: hidden; }
+.seg button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--hairline); }
+.seg button[aria-pressed='true'] { background: var(--ink); color: var(--ground); }
+.seg button:focus-visible, .check input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--ink-2); }
+.check input { width: 18px; height: 18px; accent-color: var(--ink); }
+#frames { max-width: 1240px; margin: 0 auto; }
+.frame-row { padding-top: 24px; }
+.frame-row h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--ink-2); letter-spacing: 0.02em; }
+.tiles { display: flex; flex-wrap: wrap; gap: 24px 20px; align-items: start; }
+.tile { margin: 0; flex: 0 1 auto; min-width: 0; }
+.tile-390x512, .tile-390x844 { width: 390px; max-width: 100%; }
+.tile-720x512 { width: 720px; max-width: 100%; }
+.tile figcaption { margin-top: 6px; font-size: 14px; color: var(--ink-2); }
+.tile figcaption a { color: inherit; text-underline-offset: 3px; }
+.tile-box { width: 100%; overflow: hidden; outline: 1px solid var(--hairline); }
+.tile-frame { transform-origin: 0 0; }
+
+/* One frame alone (#match-390x844-dark): no chrome, the frame at size. */
+.is-single body { padding: 0; }
+.is-single .top { display: none; }
+.is-single .tile-box { outline: 0; margin: 0 auto; }

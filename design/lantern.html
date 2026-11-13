@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-cand="lantern">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Culori D · Lantern</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="frames.css">
+<link rel="stylesheet" href="lantern.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>D. Lantern</h1>
+    <p>Round two: Window (dark-first, colour as light, the target fills the stage, a lit facade and one large numeral) with three things from Swatch: the painted ring band, the bold header text and colour names (the match target's name during the round, the answer's nearest name after a harmony pick). Nothing is tilted. Round three adds the start screen (the name and the wheel's colours floating round it), a one-time How to play card, one tip after the first miss of each round kind, and motion: colour pours into the stage, the ring sweeps round, chips rise, the score rolls. Reload the page to see the tips again. Type: Fraunces + Manrope. Tap a chip to play the pick, then the correct or the miss state; tap Play on the start frame; tap the result card to replay it. Captions open one frame alone at full size.</p>
+    <p><a href="index.html">All side by side</a> · <a href="window.html">C. Window</a> · <a href="swatch.html">B. Swatch</a> · <a href="instrument.html">A. Instrument</a></p>
+  </div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" data-set-theme="system" aria-pressed="true">System</button>
+      <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-set-theme="both" aria-pressed="false">Both</button>
+    </div>
+    <label class="check"><input id="hold" type="checkbox"> Hold feedback until tapped</label>
+  </div>
+</header>
+<main id="frames"></main>
+<script src="data.js"></script>
+<script src="frames.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

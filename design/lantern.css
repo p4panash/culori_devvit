@@ -1,0 +1,519 @@
+/* Candidate D · Lantern. Window (dark-first, colour as light, the target
+   fills the stage, a lit facade and one large numeral) with three borrowings
+   from Swatch: the painted ring band, a bold header, colour names. No tilt. */
+
+.hd { color: var(--ink-2); }
+.hd-plate { color: var(--ink); }
+.wordmark-text { font-family: var(--font-display); font-weight: 300; font-size: 20px; color: var(--ink); }
+
+/* pips: small lights */
+.pip { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--hairline); }
+.pip[data-state='now'] { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.pip[data-state='lit'] { background: var(--c); box-shadow: 0 0 5px 0 var(--c); }
+.pip[data-state='miss'] { background: var(--miss); }
+
+.stage-label {
+  z-index: 3;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* goal: the target is the stage */
+.stage-match .goal { position: absolute; inset: 0; }
+.stage-match.is-correct .goal { animation: none; }
+
+.reveal-n {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 300;
+}
+
+/* chips: lit panes in a dark frame */
+.tray { background: var(--ground-tray); }
+.chip { transition: transform 140ms ease-out; }
+.chip-face { border-radius: 6px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.chip-tag { display: none; }
+.chips { max-height: min(calc(var(--tray-h) - 2 * var(--pad)), 132px); align-self: center; }
+.frame[data-mode='expanded'] .chips,
+.frame[data-size='720x512'] .chips { max-height: none; height: auto; grid-auto-rows: minmax(var(--chip-min), 132px); }
+.chip.is-picked { transform: scale(0.94); }
+.chip.is-picked .chip-face,
+.chip.is-answer .chip-face { box-shadow: inset 0 0 0 1px var(--hairline), 0 0 0 2px var(--ground-tray), 0 0 0 3.5px var(--ink); }
+
+/* ring: bulbs of light */
+.shape { stroke: var(--ink-2); stroke-width: 0.8; }
+.shape.is-lopsided { stroke-dasharray: 2 2; }
+.halo { opacity: 0.55; }
+.socket-ring { fill: var(--ground-stage); stroke: var(--ink-2); stroke-width: 0.8; }
+.stage-harmony .stage-label { background: transparent; padding: 0; }
+
+/* start: the plate number inside the ring */
+.stage-start { grid-template-rows: minmax(0, 1fr); }
+.start-ring { position: relative; width: min(100cqw - 24px, 100cqh - 24px, 240px); }
+.start-meta {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.start-plate { font-family: var(--font-display); font-weight: 300; font-size: clamp(28px, 9cqw, 40px); }
+.start-date { color: var(--ink-2); }
+.play {
+  min-width: 200px;
+  border: 1px solid var(--ink);
+  border-radius: 28px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* result: a lit facade and one large numeral */
+.stage-result { justify-items: center; text-align: center; }
+.windows {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  width: min(46cqw, 150px);
+  padding: 5px;
+  background: var(--mullion);
+  border-radius: 3px;
+}
+.frame[data-mode='expanded'] .windows { width: min(62cqw, 220px); gap: 7px; padding: 7px; }
+.win { aspect-ratio: 3 / 4; border-radius: 2px; box-shadow: 0 0 10px -2px var(--c); }
+.win[data-lit='0'] { box-shadow: none; }
+.sticker { justify-items: center; }
+.big { font-family: var(--font-display); font-size: clamp(56px, 20cqw, 104px); font-weight: 300; letter-spacing: -0.02em; }
+.sub { color: var(--ink-2); font-family: var(--font-ui); }
+.line { max-width: 30ch; color: var(--ink); font-size: clamp(15px, 4.2cqw, 17px); }
+.standing { justify-content: center; }
+.act {
+  border: 1px solid var(--hairline);
+  border-radius: 24px;
+  background: none;
+  font-weight: 600;
+}
+.act-primary { border-color: var(--ink); background: var(--ink); color: var(--ground); }
+.act-swatch { border-radius: 50%; box-shadow: 0 0 6px 0 var(--c); }
+.frame[data-frame='result'] .stage-result { gap: 8px; }
+.frame[data-size='390x512'] .windows { width: 112px; gap: 4px; padding: 4px; }
+
+/* ---------------------------------------------------------------- Swatch borrowings */
+
+/* Bold header: heavier text, same small lights for pips. */
+.hd { color: var(--ink); font-weight: 700; }
+.hd-plate, .score-n { font-weight: 800; }
+.score-x, .clock { color: var(--ink-2); font-weight: 700; }
+.wordmark-text { font-weight: 400; }
+.pip[data-state='now'] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.stage-label { color: var(--ink); font-weight: 700; }
+.stage-harmony .stage-label { font-weight: 700; }
+
+/* The match target's name, on a tab at the foot of the lit stage. */
+.goal-name {
+  display: block;
+  position: absolute;
+  left: var(--pad);
+  bottom: var(--pad);
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.stage-match .reveal { z-index: 2; }
+.stage-match .goal-name { z-index: 3; }
+
+/* Painted band ring: dots ride on it with a ground-coloured rim. */
+.shape { stroke: var(--ink); stroke-width: 1.6; }
+.shape.is-lopsided { stroke: var(--ink-2); stroke-dasharray: 4 3; }
+.dot-fill { stroke: var(--ground-stage); stroke-width: 2.5; }
+.halo { opacity: 0.45; }
+.socket-ring { fill: var(--ground-stage); stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3 2.4; }
+.start-ring { width: min(100cqw - 24px, 100cqh - 24px, 250px); }
+.start-plate { font-size: clamp(26px, 8cqw, 36px); }
+
+/* After a harmony pick: the answer's (nearest) name. */
+.name-tag {
+  position: absolute;
+  left: var(--pad);
+  bottom: var(--pad);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.name-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px 0 var(--c); }
+
+/* Result: bold sub-line, same facade and numeral. */
+.sub { color: var(--ink); font-weight: 700; }
+.sub-streak { color: var(--ink-2); }
+.act { font-weight: 700; }
+
+/* Start: the band is wide, so the plate sits under the ring, not inside it
+   where the week's shape crosses it. */
+.stage-start { grid-template-rows: minmax(0, 1fr) auto; }
+.start-ring { width: min(100cqw - 24px, 100cqh - 84px, 250px); }
+.start-meta { position: static; display: flex; gap: 10px; align-items: baseline; }
+.start-plate { font-size: clamp(24px, 7cqw, 32px); }
+
+/* ---------------------------------------------------------------- round 3 */
+
+/* Start: the name and the wheel's colours floating round it. */
+.stage-hello {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+}
+.blobs { position: absolute; inset: 0; pointer-events: none; }
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 14px -3px var(--c);
+  transform: translate(-50%, -50%);
+}
+.hello-word {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(52px, 18cqw, 92px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.hello-word span { display: inline-block; }
+.hello-meta { position: relative; margin: 0; color: var(--ink-2); font-size: 15px; font-weight: 600; }
+.frame[data-mode='expanded'] .hello-word { font-size: clamp(64px, 24cqw, 110px); }
+
+/* Tips: one flat card over the tray, shown once each. */
+.tip {
+  position: absolute;
+  z-index: 10;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: var(--pad);
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+  margin-inline: auto;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--ground);
+  color: var(--ink);
+}
+@container frame (min-width: 600px) {
+  .tip { left: auto; width: calc(50% - 2 * var(--pad)); right: var(--pad); }
+}
+.tip-title { margin: 0; font-size: 18px; font-weight: 800; }
+.tip-lines { display: grid; gap: 10px; }
+.tip-line { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; margin: 0; font-size: 15px; line-height: 1.35; }
+.tip-line-plain { grid-template-columns: 1fr; color: var(--ink-2); }
+.tip-art { width: 40px; height: 40px; color: var(--ink); }
+.art-match { display: grid; grid-template-rows: 1fr auto; gap: 3px; }
+.am-goal { border-radius: 3px; background: var(--c); }
+.am-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; height: 11px; }
+.am-chips span { border-radius: 2px; background: var(--c); }
+.art-pips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; align-content: center; }
+.art-pips span { aspect-ratio: 1; border-radius: 50%; background: var(--c); }
+.tip-ok {
+  justify-self: end;
+  min-width: 112px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 15px;
+  font-weight: 700;
+}
+.frame.has-tip .tray > * { opacity: 0.25; transition: opacity 200ms; }
+
+/* Correct: a soft ring spreads from the middle of the stage. */
+.ripple {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: 80cqmin;
+  aspect-ratio: 1;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.stage-harmony .ripple { border-color: var(--ink); }
+.chip:active .chip-face { scale: 0.96; transition: scale 80ms; }
+
+/* Round 4: How to play sits under Play; the pick shows at size. */
+.how {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 4px;
+}
+.tray-start { gap: 6px; }
+.disc-seam { stroke: var(--ground-stage); stroke-width: 2; }
+.tip-line-plain { color: var(--ink); }
+.tip-line-plain + .tip-line-plain { color: var(--ink-2); }
+/* Labels sit on game colours (all L 0.72), so one dark ink reads on each. */
+.disc-label { fill: var(--on-colour); font-family: var(--font-ui); font-size: 11.5px; font-weight: 700; }
+
+/* Round five: a miss says how the colours differ, in words. */
+.reveal-words .reveal-half { position: relative; }
+.reveal-tag {
+  position: absolute;
+  top: calc(var(--pad) + 36px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--on-colour);
+  font-size: 14px;
+  font-weight: 700;
+}
+.reveal-diff {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 2 * var(--pad));
+  padding: 10px 18px;
+  border-radius: 24px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: clamp(15px, 4.4cqw, 18px);
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------- leaderboard */
+.lb-title { font-family: var(--font-display); font-weight: 400; font-size: 20px; color: var(--ink); }
+.lb {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 0;
+  padding: 4px var(--pad) var(--pad);
+}
+.lb-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  padding: 3px;
+  border-radius: 22px;
+  background: var(--ground-tray);
+}
+.lb-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--n));
+  border-radius: 19px;
+  background: var(--ink);
+  transition: transform 280ms cubic-bezier(.2,.9,.3,1);
+}
+.lb-tab {
+  position: relative;
+  min-height: 38px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 700;
+  transition: color 200ms;
+}
+.lb-tab[aria-selected='true'] { color: var(--ground); }
+.lb-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.lb-caption, .lb-fastest { margin: 0; font-size: 14px; color: var(--ink-2); }
+.lb-fastest { font-weight: 700; color: var(--ink); }
+.lb-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-height: 0;
+}
+.lb-row, .lb-you {
+  display: grid;
+  grid-template-columns: 26px 34px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+}
+.lb-row + .lb-row { border-top: 1px solid var(--rule); }
+.lb-rank {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 300;
+  text-align: center;
+  color: var(--ink-2);
+}
+.lb-top .lb-rank { color: var(--ink); font-size: 22px; }
+.lb-av {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--on-colour);
+  font-size: 15px;
+  font-weight: 800;
+}
+.lb-top .lb-av { box-shadow: 0 0 12px -2px var(--c); }
+.lb-who { display: grid; gap: 1px; min-width: 0; }
+.lb-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lb-streak, .lb-place { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.lb-score { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.lb-points { font-size: 16px; font-weight: 800; }
+.lb-sub { font-size: 14px; color: var(--ink-2); }
+.lb-you {
+  padding: 0 12px 0 0;
+  border-radius: 14px;
+  background: var(--ground-tray);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.lb-you .lb-name { font-weight: 800; }
+@container frame (min-width: 600px) {
+  .lb { width: min(100%, 560px); margin-inline: auto; }
+}
+
+/* ---------------------------------------------------------------- name this colour */
+.nm {
+  display: grid;
+  grid-template-rows: minmax(64px, 1fr) auto auto auto auto;
+  gap: 10px;
+  min-height: 0;
+  padding: 4px var(--pad) var(--pad);
+}
+.nm-swatch {
+  position: relative;
+  min-height: 0;
+  border-radius: 14px;
+  background: var(--c);
+  box-shadow: 0 0 24px -6px var(--c);
+}
+.nm-hex {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  color: var(--on-colour);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.nm-lede { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+.nm-head { display: flex; justify-content: space-between; margin: 0; font-size: 14px; font-weight: 800; }
+.nm-closes { font-weight: 600; color: var(--ink-2); }
+.nm-list { margin: 0; padding: 0; list-style: none; }
+.nm-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; }
+.nm-row + .nm-row { border-top: 1px solid var(--rule); }
+.nm-rank { font-family: var(--font-display); font-weight: 300; font-size: 18px; text-align: center; color: var(--ink-2); }
+.nm-who { display: grid; min-width: 0; }
+.nm-name { font-size: 16px; font-weight: 800; }
+.nm-by { font-size: 14px; color: var(--ink-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nm-votes { font-size: 14px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.nm-mine .nm-rank::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.nm-go { width: 100%; }
+.nm-go:disabled { opacity: 0.45; cursor: default; }
+.frame[data-mode='inline'][data-size='390x512'] .nm-lede { display: none; }
+@container frame (min-width: 600px) {
+  .nm { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr auto; column-gap: 20px; }
+  .nm-swatch { grid-row: 1 / -1; }
+}
+
+/* Stand-in for Reddit's native form: plain system look, not Lantern's. */
+.nf-scrim {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  padding: 12px;
+  background: var(--scrim);
+}
+.nf {
+  display: grid;
+  gap: 8px;
+  max-width: 440px;
+  width: 100%;
+  margin-inline: auto;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--form-bg);
+  color: var(--form-ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.nf p { margin: 0; }
+.nf-kicker { font-size: 14px; color: var(--form-muted); }
+.nf-title { font-size: 17px; font-weight: 700; }
+.nf-label { font-size: 14px; font-weight: 600; }
+.nf-input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--form-muted);
+  border-radius: 8px;
+  background: var(--form-bg);
+  color: var(--form-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.nf-help { font-size: 14px; color: var(--form-muted); }
+.nf-error { min-height: 0; font-size: 14px; font-weight: 600; color: var(--form-error); }
+.nf-error:empty { display: none; }
+.nf-actions { display: flex; justify-content: end; gap: 8px; }
+.nf-cancel, .nf-submit { min-height: 44px; padding: 0 16px; border-radius: 22px; font: inherit; font-weight: 700; }
+.nf-cancel { border: 1px solid var(--form-muted); background: none; color: var(--form-ink); }
+.nf-submit { border: 0; background: var(--form-ink); color: var(--form-bg); }
+
+/* Wide: the leaderboard fills the result card's half only (PLAN §9.15). */
+.lb-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  place-items: stretch;
+  padding-top: 6px;
+}
+.lb-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 var(--pad);
+}
+.lb-panel .lb { width: auto; margin: 0; padding-top: 0; }
+.more[aria-pressed='true'] { color: var(--ink); font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }

@@ -1,0 +1,111 @@
+/* Candidate C · Window: the twelve lit rounds of a result. Dark-first.
+   Colour appears as light: the target fills the stage, the UI recedes, the
+   result is one large numeral. */
+
+.hd { color: var(--ink-2); }
+.hd-plate { color: var(--ink); }
+.wordmark-text { font-family: var(--font-display); font-weight: 300; font-size: 20px; color: var(--ink); }
+
+/* pips: small lights */
+.pip { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--hairline); }
+.pip[data-state='now'] { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.pip[data-state='lit'] { background: var(--c); box-shadow: 0 0 5px 0 var(--c); }
+.pip[data-state='miss'] { background: var(--miss); }
+
+.stage-label {
+  z-index: 3;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--ground);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* goal: the target is the stage */
+.stage-match .goal { position: absolute; inset: 0; }
+.stage-match.is-correct .goal { animation: none; }
+
+.reveal-n {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 300;
+}
+
+/* chips: lit panes in a dark frame */
+.tray { background: var(--ground-tray); }
+.chip { transition: transform 140ms ease-out; }
+.chip-face { border-radius: 6px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.chip-tag { display: none; }
+.chips { max-height: min(calc(var(--tray-h) - 2 * var(--pad)), 132px); align-self: center; }
+.frame[data-mode='expanded'] .chips,
+.frame[data-size='720x512'] .chips { max-height: none; height: auto; grid-auto-rows: minmax(var(--chip-min), 132px); }
+.chip.is-picked { transform: scale(0.94); }
+.chip.is-picked .chip-face,
+.chip.is-answer .chip-face { box-shadow: inset 0 0 0 1px var(--hairline), 0 0 0 2px var(--ground-tray), 0 0 0 3.5px var(--ink); }
+
+/* ring: bulbs of light */
+.shape { stroke: var(--ink-2); stroke-width: 0.8; }
+.shape.is-lopsided { stroke-dasharray: 2 2; }
+.halo { opacity: 0.55; }
+.socket-ring { fill: var(--ground-stage); stroke: var(--ink-2); stroke-width: 0.8; }
+.stage-harmony .stage-label { background: transparent; padding: 0; }
+
+/* start: the plate number inside the ring */
+.stage-start { grid-template-rows: minmax(0, 1fr); }
+.start-ring { position: relative; width: min(100cqw - 24px, 100cqh - 24px, 240px); }
+.start-meta {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.start-plate { font-family: var(--font-display); font-weight: 300; font-size: clamp(28px, 9cqw, 40px); }
+.start-date { color: var(--ink-2); }
+.play {
+  min-width: 200px;
+  border: 1px solid var(--ink);
+  border-radius: 28px;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* result: a lit facade and one large numeral */
+.stage-result { justify-items: center; text-align: center; }
+.windows {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  width: min(46cqw, 150px);
+  padding: 5px;
+  background: var(--mullion);
+  border-radius: 3px;
+}
+.frame[data-mode='expanded'] .windows { width: min(62cqw, 220px); gap: 7px; padding: 7px; }
+.win { aspect-ratio: 3 / 4; border-radius: 2px; box-shadow: 0 0 10px -2px var(--c); }
+.win[data-lit='0'] { box-shadow: none; }
+.sticker { justify-items: center; }
+.big { font-family: var(--font-display); font-size: clamp(56px, 20cqw, 104px); font-weight: 300; letter-spacing: -0.02em; }
+.sub { color: var(--ink-2); font-family: var(--font-ui); }
+.line { max-width: 30ch; color: var(--ink); font-size: clamp(15px, 4.2cqw, 17px); }
+.standing { justify-content: center; }
+.act {
+  border: 1px solid var(--hairline);
+  border-radius: 24px;
+  background: none;
+  font-weight: 600;
+}
+.act-primary { border-color: var(--ink); background: var(--ink); color: var(--ground); }
+.act-swatch { border-radius: 50%; box-shadow: 0 0 6px 0 var(--c); }
+.frame[data-frame='result'] .stage-result { gap: 8px; }
+.frame[data-size='390x512'] .windows { width: 112px; gap: 4px; padding: 4px; }

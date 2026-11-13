@@ -22,17 +22,28 @@ test('the queue fills 14 days from the live plate, once', async () => {
   expect(again.added).toEqual([]);
 });
 
-test('the queue stops at Square week until Square is built', async () => {
+test('the queue runs through Square week and stops at Fan', async () => {
+  // From 30 Nov the 14-day window ends exactly on 13 Dec, Square's last day.
   const q = await topUpQueue(at('2026-11-30T10:00:00Z'));
-  expect(q.through).toBe('2026-12-06');
-  expect(q.blocked).toEqual({
-    date: '2026-12-07',
-    reason: 'no generator for square',
+  expect(q.added).toHaveLength(14);
+  expect(q.added[7]).toBe('2026-12-07');
+  expect(q.through).toBe('2026-12-13');
+  expect(q.blocked).toBeNull();
+  expect((await getPlateForDate('2026-12-13'))?.shape).toBe('square');
+
+  // The next rollover reaches Fan week and reports it.
+  const next = await topUpQueue(at('2026-12-01T09:00:30Z'));
+  expect(next.added).toEqual([]);
+  expect(next.through).toBe('2026-12-13');
+  expect(next.blocked).toEqual({
+    date: '2026-12-14',
+    reason: 'no generator for fan',
   });
   expect(await redis.hGet(keys.cfg, 'queueBlocked')).toBe(
-    '2026-12-07: no generator for square'
+    '2026-12-14: no generator for fan'
   );
-  await expect(ensurePlate('2026-12-07')).rejects.toThrow(/square/);
+  expect(await redis.hGet(keys.cfg, 'queuedThrough')).toBe('2026-12-13');
+  await expect(ensurePlate('2026-12-14')).rejects.toThrow(/fan/);
 });
 
 test('before 09:00 UTC the live plate is still yesterday’s', async () => {

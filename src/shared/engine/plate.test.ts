@@ -4,7 +4,15 @@
  */
 import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EPOCH, FINALE_SLOT, SHAPE_CALENDAR } from '../config';
+import {
+  DAY_SCAFFOLD,
+  EPOCH,
+  FINALE_SCAFFOLD,
+  FINALE_SLOT,
+  SHAPE_CALENDAR,
+  TARGET_TOLERANCE,
+  weekScaffold,
+} from '../config';
 import {
   addDays,
   dateInfo,
@@ -51,7 +59,7 @@ describe('calendar', () => {
   });
 
   it('refuses shapes without a generator on the real calendar', () => {
-    expect(() => generatePlate('2026-12-07')).toThrow(/square/);
+    expect(() => generatePlate('2026-12-14')).toThrow(/fan/);
   });
 });
 
@@ -125,19 +133,24 @@ describe('60 plates (PLAN §6, M2)', () => {
       if (finale?.kind !== 'harmony' || r11?.kind !== 'harmony')
         throw new Error('finale is not a harmony');
       expect(finale.shape).toBe(p.shape);
-      expect(finale.scaffold).toBe([0, 1, 1, 2, 2, 3, 4][p.weekday]);
+      expect(finale.scaffold).toBe(
+        weekScaffold(p.shape, FINALE_SCAFFOLD[p.weekday] ?? 0)
+      );
       expect(finale.delta).toBeLessThanOrEqual(r11.delta);
       expect(finale.target).toBeLessThan(r11.target);
       expect(p.featured).toBe(finale.choices[finale.answer]?.hex);
     }
   });
 
-  it('the Sunday finale (the boss) is S4 at 55% target', () => {
+  it('the Sunday finale (the boss) is S4 at 55% target, S3 for the square', () => {
     const sundays = plates.filter((p) => p.weekday === 6);
     expect(sundays.length).toBeGreaterThanOrEqual(8);
+    expect(sundays.some((p) => p.shape === 'square')).toBe(true);
     for (const p of sundays) {
       const finale = p.rounds[11];
-      expect(finale?.kind === 'harmony' && finale.scaffold).toBe(4);
+      expect(finale?.kind === 'harmony' && finale.scaffold).toBe(
+        p.shape === 'square' ? 3 : 4
+      );
       expect(finale?.target).toBe(0.55);
     }
   });
@@ -149,6 +162,54 @@ describe('60 plates (PLAN §6, M2)', () => {
     const mean = lit.reduce((a, b) => a + b, 0) / lit.length;
     expect(mean).toBeGreaterThan(9.3);
     expect(mean).toBeLessThan(10.7);
+  });
+});
+
+describe('Square week, 7–13 Dec (PLAN §9.4)', () => {
+  let week: Plate[] = [];
+  beforeAll(() => {
+    week = Array.from({ length: 7 }, (_, i) =>
+      generatePlate(addDays('2026-12-07', i))
+    );
+  }, 60_000);
+
+  it('builds on the real calendar and passes validation every day', () => {
+    for (const p of week) {
+      expect(p.shape, p.date).toBe('square');
+      expect(validatePlate(p).ok, p.date).toBe(true);
+    }
+  });
+
+  it('reviews bridge or triangle in round 9', () => {
+    for (const p of week) {
+      expect(['bridge', 'triangle']).toContain(p.review);
+      const r9 = p.rounds[8];
+      expect(r9?.kind === 'harmony' && r9.shape).toBe(p.review);
+    }
+  });
+
+  it('runs square rounds one scaffold lower from S2 up; Sunday boss S3', () => {
+    expect(
+      week.map((p) => p.rounds[10]?.kind === 'harmony' && p.rounds[10].scaffold)
+    ).toEqual([0, 1, 1, 1, 1, 2, 2]);
+    expect(
+      week.map((p) => p.rounds[11]?.kind === 'harmony' && p.rounds[11].scaffold)
+    ).toEqual([0, 1, 1, 1, 1, 2, 3]);
+    // Other shapes keep the plan's ladder.
+    expect(DAY_SCAFFOLD.map((s) => weekScaffold('triangle', s))).toEqual([
+      ...DAY_SCAFFOLD,
+    ]);
+  });
+
+  it('keeps every round within tolerance of its slot target', () => {
+    for (const p of week) {
+      for (const r of p.rounds) {
+        expect(
+          Math.abs(r.predicted - r.target),
+          `${p.date} r${r.slot}`
+        ).toBeLessThanOrEqual(TARGET_TOLERANCE);
+      }
+    }
   });
 });
 

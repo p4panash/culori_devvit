@@ -71,7 +71,10 @@ const ringSvg = (r: HarmonyRound): string => {
       `<path d="M${x1.toFixed(1)},${y1.toFixed(1)} A${R},${R} 0 0,0 ${x2.toFixed(1)},${y2.toFixed(1)}" stroke="${hex}" stroke-width="9" fill="none" opacity="${opacity}"/>`
     );
   }
-  const verts = [...r.corners.map((k) => k.h), r.socket];
+  // Sorted by hue: corners-then-socket would draw a square as a bow-tie
+  // whenever a middle corner is hidden. Every shape inscribed in the ring is
+  // convex, so hue order is perimeter order.
+  const verts = [...r.corners.map((k) => k.h), r.socket].sort((x, y) => x - y);
   const poly = verts
     .map((h) => ringPoint(h, R, c))
     .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)

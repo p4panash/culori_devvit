@@ -6,6 +6,7 @@
 import { hueDistance, normalizeHue } from '../../color/oklab';
 import type { Shape } from '../../types';
 import { BRIDGE } from './bridge';
+import { SQUARE } from './square';
 import { TRIANGLE } from './triangle';
 
 export type ShapeDef = {
@@ -14,10 +15,11 @@ export type ShapeDef = {
   offsets: readonly number[];
 };
 
-/** Shapes with a generator. M8 adds the other five. */
+/** Shapes with a generator. M8 adds the other four. */
 export const SHAPES: Partial<Record<Shape, ShapeDef>> = {
   bridge: BRIDGE,
   triangle: TRIANGLE,
+  square: SQUARE,
 };
 
 export const shapeDef = (shape: Shape): ShapeDef => {
@@ -31,7 +33,7 @@ export const shapeDef = (shape: Shape): ShapeDef => {
 /**
  * Every hue that would complete the shape given the visible corners, within
  * `tol` degrees, including mirrored placements (PLAN §3.3 uniqueness). For the
- * bridge and the triangle the mirror coincides with the shape itself.
+ * bridge, the triangle and the square the mirror coincides with the shape itself.
  */
 export const completions = (
   def: ShapeDef,

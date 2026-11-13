@@ -274,7 +274,7 @@ const checkStructure = (plate: Plate, out: Issue[]): void => {
     err('chip count does not match the weekday');
   if (plate.rounds.length !== ROUND_COUNT)
     err(`${plate.rounds.length} rounds, need ${ROUND_COUNT}`);
-  const specs = slotSpecs(plate.weekday, plate.review !== null);
+  const specs = slotSpecs(plate.weekday, plate.review !== null, plate.shape);
   plate.rounds.forEach((r, i) => {
     const spec = specs[i];
     if (spec === undefined || spec.slot !== r.slot) {

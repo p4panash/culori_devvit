@@ -47,7 +47,7 @@ export const buildPlate = (
   const rng: Rng = createRng(seed);
   const review = earlier.length > 0 ? pick(rng, earlier) : null;
   const chipCount = chipCountFor(weekday);
-  const specs = slotSpecs(weekday, review !== null);
+  const specs = slotSpecs(weekday, review !== null, shape);
   const ring = { l: palette.ringL, c: palette.ringC };
 
   const bySlot = new Map<number, Round>();

@@ -8,7 +8,7 @@
  * `hSetNX`, so a pick and its time land together and a double pick (two
  * views, a retry, a replay) can never overwrite the first.
  */
-import { redis } from '@devvit/web/server';
+import { reddit, redis } from '@devvit/web/server';
 import {
   tipKindFor,
   type RunView,
@@ -22,6 +22,7 @@ import { scoreRun } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 import { addToBoard, getStanding } from './leaderboard';
+import { awardTrophy, finaleCorrect, isBossPlate, trophyFor } from './trophies';
 import { getStreak, recordStreakDay } from './streaks';
 
 /** Runs expire 60 days after their last write (PLAN §3.4). */
@@ -93,6 +94,7 @@ const toView = (
     multiplierTenths: scored.nextMultiplierTenths,
     onTime: doneAt !== null && doneAt < plateClosesAt(plate.date),
     standing,
+    trophy: null,
   };
 };
 
@@ -106,9 +108,12 @@ export const getRun = async (
   const hash = await readHash(plate, userId);
   if (Object.keys(hash).length === 0) return null;
   const view = toView(plate, hash, null);
-  return view.done && view.onTime
-    ? { ...view, standing: await getStanding(plate.number, userId) }
-    : view;
+  if (!view.done || !view.onTime) return view;
+  const [standing, trophy] = await Promise.all([
+    getStanding(plate.number, userId),
+    trophyFor(plate, userId),
+  ]);
+  return { ...view, standing, trophy };
 };
 
 const touch = (plate: Plate, userId: string): Promise<void> =>
@@ -267,6 +272,38 @@ export const recordPick = async (
   };
 };
 
+/**
+ * The leaderboard's fallback disc (PLAN §2.6): the colour of the player's
+ * best-matched round, read as the finale's if they got it, else the last
+ * round they lit, else the plate's featured colour.
+ */
+export const discHex = (plate: Plate, picks: readonly StoredPick[]): string => {
+  for (let i = picks.length - 1; i >= 0; i--) {
+    const r = plate.rounds[i];
+    if (r !== undefined && picks[i]?.choice === r.answer) {
+      return r.choices[r.answer]?.hex ?? plate.featured;
+    }
+  }
+  return plate.featured;
+};
+
+/**
+ * Caches the Reddit avatar on `user:{id}.avatar` (PLAN §2.6). Soft-fails: a
+ * board row without one gets the disc.
+ */
+const cacheAvatar = async (userId: string, username: string): Promise<void> => {
+  try {
+    const url = await reddit.getSnoovatarUrl(username);
+    if (url === undefined || url === '') {
+      await redis.hDel(keys.user(userId), ['avatar']);
+    } else {
+      await redis.hSet(keys.user(userId), { avatar: url });
+    }
+  } catch (error) {
+    console.warn(`No avatar for ${username}:`, error);
+  }
+};
+
 export type FinishResult = { run: RunView; streak: StreakView };
 
 /**
@@ -297,17 +334,29 @@ export const finishRun = async (
       ms: String(view.ms),
     });
     await touch(plate, userId);
-    await redis.hSet(keys.user(userId), { name: username });
+    await redis.hSet(keys.user(userId), {
+      name: username,
+      disc: discHex(plate, view.picks),
+    });
+    await cacheAvatar(userId, username);
     if (view.onTime) {
-      await addToBoard(plate.number, userId, view);
-      await recordStreakDay(userId, plate.date);
+      const choices = view.picks.map((p) => p.choice);
+      const finale = finaleCorrect(plate, choices);
+      await addToBoard(plate, userId, { ...view, finaleCorrect: finale });
+      const streak = await recordStreakDay(userId, plate.date);
+      await redis.hSet(keys.user(userId), {
+        streak: String(streak.current),
+        streakDate: plate.date,
+      });
       await redis.hIncrBy(keys.user(userId), 'plays', 1);
+      if (finale && isBossPlate(plate)) await awardTrophy(plate, userId);
     }
   }
 
-  const [standing, streak] = await Promise.all([
+  const [standing, streak, trophy] = await Promise.all([
     view.onTime ? getStanding(plate.number, userId) : Promise.resolve(null),
     getStreak(userId, plateDateAt(nowMs)),
+    view.onTime ? trophyFor(plate, userId) : Promise.resolve(null),
   ]);
-  return { run: { ...view, standing }, streak };
+  return { run: { ...view, standing, trophy }, streak };
 };

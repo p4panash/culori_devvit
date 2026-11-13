@@ -1,0 +1,172 @@
+/**
+ * The result card (PLAN §2.8, §9.13, §9.15): today's twelve windows lighting
+ * in order, then the score as a sticker with `10/12 in 1:48` and the streak
+ * (and, on a won Sunday, the week's trophy as its last line). One result
+ * line, the standing, Share and Name this colour, and the Leaderboard link.
+ * It is also the played state on a later visit, with the countdown.
+ */
+import { useEffect, useState, type ReactNode } from 'react';
+import type { BoardResponse, RunView } from '../../shared/api';
+import { FINALE_SLOT, ROUND_COUNT } from '../../shared/config';
+import { resultLine } from '../../shared/lines';
+import type { RunState } from '../../shared/engine/runReducer';
+import type { Plate } from '../../shared/types';
+import { api } from '../state/api';
+import { askLogin, toast } from '../state/devvit';
+import type { Info } from '../state/useGame';
+import { Avatar, ShapeGlyph } from './bits';
+import { SHAPE_NAME, clockText, countdownText, fmt, ordinal } from './copy';
+
+const answerHex = (plate: Plate, i: number): string => {
+  const r = plate.rounds[i];
+  return r?.choices[r.answer]?.hex ?? '#000000';
+};
+
+const useNow = (every: number): number => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), every);
+    return () => clearInterval(id);
+  }, [every]);
+  return now;
+};
+
+/** Today's board once, for the standing line and the streak. */
+const useToday = (): BoardResponse | null => {
+  const [board, setBoard] = useState<BoardResponse | null>(null);
+  useEffect(() => {
+    let live = true;
+    void api.board('today').then((res) => {
+      if (live && res.ok) setBoard(res.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return board;
+};
+
+const standingText = (b: BoardResponse, loggedIn: boolean): string => {
+  const fin = b.finale;
+  const pct =
+    fin === null || fin.n === 0 ? null : Math.round((100 * fin.correct) / fin.n);
+  const tail = pct === null ? '' : ` · ${pct}% got the finale`;
+  const rank = b.you?.rank ?? null;
+  if (loggedIn && rank !== null) return `${ordinal(rank)} of ${fmt(b.of)}${tail}`;
+  if (loggedIn) return `After the plate closed: not ranked${tail}`;
+  return `${fmt(b.of)} played${tail}`;
+};
+
+export const ResultCard = ({
+  info,
+  run,
+  serverRun,
+  boardOpen,
+  board,
+  onBoard,
+}: {
+  info: Info;
+  run: RunState;
+  serverRun: RunView | null;
+  /** True while the wide board occupies the card's half (PLAN §9.15). */
+  boardOpen: boolean;
+  /** The wide board, drawn in the card's place when open. */
+  board: ReactNode;
+  onBoard: () => void;
+}) => {
+  const { plate } = info;
+  const loggedIn = info.user !== null;
+  const today = useToday();
+  const now = useNow(1000);
+  const left = info.closesAt - now;
+
+  const streak = today?.you?.streak ?? info.streak?.current ?? null;
+  const finaleLit = run.results[FINALE_SLOT - 1]?.correct ?? false;
+  const boss = plate.weekday === 6 && loggedIn && serverRun?.onTime === true;
+  const trophy = serverRun?.trophy ?? null;
+  const top = today?.rows.slice(0, 3) ?? [];
+
+  const card = (
+    <section className="stage stage-result">
+      <div className="windows" aria-label={`${run.lit} of ${ROUND_COUNT} lit`}>
+        {run.results.map((res, i) => (
+          <span
+            key={i}
+            className="win"
+            data-lit={res.correct ? '1' : '0'}
+            style={{ '--c': answerHex(plate, i), '--i': i }}
+          />
+        ))}
+      </div>
+      <div className="sticker">
+        <span className="big">{fmt(run.score)}</span>
+        <span className="sub">
+          <span className="sub-lit">
+            {run.lit}/{ROUND_COUNT} in {clockText(run.ms)}
+          </span>
+          {streak === null ? null : <span className="sub-streak">Streak {streak}</span>}
+        </span>
+        {boss && trophy !== null ? (
+          <span className="sub-trophy" style={{ '--c': trophy.hex }}>
+            <ShapeGlyph shape={trophy.shape} size={20} />
+            {SHAPE_NAME[trophy.shape]} trophy
+          </span>
+        ) : boss && !finaleLit ? (
+          <span className="sub-trophy is-empty" aria-label="Boss missed">
+            <ShapeGlyph shape={plate.shape} size={20} />
+          </span>
+        ) : null}
+      </div>
+      <p className="line">{resultLine(plate.number, run.lit)}</p>
+      <button className="standing" type="button" onClick={onBoard} disabled={today === null}>
+        <span className="avatars">
+          {top.map((p) => (
+            <Avatar key={`${p.rank}:${p.name}`} p={p} className="av" />
+          ))}
+        </span>
+        <span className="standing-t">{today === null ? ' ' : standingText(today, loggedIn)}</span>
+      </button>
+    </section>
+  );
+
+  return (
+    <main className="body body-result">
+      {boardOpen ? board : card}
+      <section className="tray tray-result">
+        {loggedIn ? (
+          <div className="actions">
+            <button
+              className="act act-primary"
+              type="button"
+              onClick={() => toast('Sharing your grid to the comments comes next update')}
+            >
+              Share
+            </button>
+            <button
+              className="act"
+              type="button"
+              onClick={() => toast('Naming the colour opens next update')}
+            >
+              <span className="act-swatch" style={{ '--c': plate.featured }} />
+              Name this colour
+            </button>
+          </div>
+        ) : (
+          <div className="actions actions-one">
+            <button className="act act-primary" type="button" onClick={askLogin}>
+              Log in to keep your streak
+            </button>
+          </div>
+        )}
+        <div className="result-foot">
+          <button className="more" type="button" aria-pressed={boardOpen} onClick={onBoard}>
+            Leaderboard
+          </button>
+          <span className="countdown" aria-label="Time to the next plate">
+            {left > 0 ? `Next plate ${countdownText(left)}` : 'Next plate is up'}
+          </span>
+        </div>
+      </section>
+    </main>
+  );
+};

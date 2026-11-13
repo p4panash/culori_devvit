@@ -79,3 +79,58 @@ export const clockText = (ms: number): string => {
   const s = Math.floor(Math.max(0, ms) / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+// ---------------------------------------------------------------- M5
+
+/** The How to play card (PLAN §5.1, §9.9): three lines, each with a picture. */
+export const HOW_TO: { title: string; lines: { art: HowArt; text: string }[] } = {
+  title: 'How to play',
+  lines: [
+    { art: 'match', text: 'Tap the chip that matches the colour.' },
+    { art: 'ring', text: 'On the wheel, pick the colour that finishes the shape.' },
+    { art: 'pips', text: 'Twelve rounds a day. Quick answers score more.' },
+  ],
+};
+export type HowArt = 'match' | 'ring' | 'pips';
+
+export const SHAPE_NAME: Record<Shape, string> = {
+  bridge: 'Bridge',
+  triangle: 'Triangle',
+  square: 'Square',
+  fan: 'Fan',
+  arrow: 'Arrow',
+  stair: 'Stair',
+  crossing: 'Crossing',
+};
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st. */
+export const ordinal = (n: number): string => {
+  const t = n % 100;
+  const suffix =
+    t >= 11 && t <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${fmt(n)}${suffix}`;
+};
+
+/** "5:12:09", or "12:09" under an hour. */
+export const countdownText = (ms: number): string => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+};
+
+/** "23 Nov" from `YYYY-MM-DD`. */
+export const dayMonth = (date: string): string => {
+  const [, m, d] = date.split('-').map(Number);
+  return `${d ?? ''} ${MONTHS[(m ?? 1) - 1] ?? ''}`;
+};
+
+/** "23–29 Nov", or "30 Nov – 6 Dec" across a month. */
+export const weekRange = (monday: string, sunday: string): string =>
+  monday.slice(5, 7) === sunday.slice(5, 7)
+    ? `${Number(monday.slice(8, 10))}–${dayMonth(sunday)}`
+    : `${dayMonth(monday)} – ${dayMonth(sunday)}`;
+
+export const playedText = (n: number): string =>
+  n === 0 ? 'No one has played yet' : `${fmt(n)} played`;

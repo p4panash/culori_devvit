@@ -361,11 +361,13 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 | `lbw:{mondayDate}` | sorted set | `userId → total on-time score` for that Monday–Sunday week, `zIncrBy` once per finished run (§9.12) |
 | `lbw:{mondayDate}:plays`, `lba:plays` | hash | `userId → plates counted`, `hIncrBy` alongside |
 | `lba` | sorted set | `userId → total on-time score` since Plate № 1 |
-| `lb:{n}:hidden` | hash | `userId → 1` for players who chose "Hide me" or were removed by a moderator |
+| `lb:{n}:hidden` | hash | `userId → removed` for runs a moderator took off the boards (guards a second removal). "Hide me" is `user:{id}.lbHidden`, one flag for every board (§9.18) |
+| `fin:{n}` | hash | `n` on-time finishers, `c` of them got the finale ("62% got the finale") |
+| `trophies:{id}` | hash | week index → `shape,hex,date`, one `hSetNX` per boss win |
 | `dist:{n}` | hash | `lit count → players` |
 | `stats:{n}` | hash | Per round: `r{i}:n`, `r{i}:c`, `r{i}:pick{k}`, `r{i}:ms` |
 | `calib` | hash | Cumulative per cell: `{shape}|S{k}|{δ}:n` and `:c`; `match|{band}:n` and `:c` |
-| `user:{id}` | hash | `name`, `avatar` (cached URL), `lbHidden`, `joined` (ms of the first run start, `hSetNX`), `onboarded` (ms the prologue was shown, `hSetNX`), `tip:match`, `tip:bridge`, `tip:triangle`, … (ms each first-miss tip was shown, `hSetNX`), `plays` (plates completed), `streak` and `streakDate` (current streak as of the last finished plate, for board rows), `bestStreak`, `trophies`, `flairOptIn`, `glyphs`, `cvd`, `sound` (§9.11) |
+| `user:{id}` | hash | `name`, `avatar` (cached URL), `disc` (fallback avatar colour), `lbHidden`, `subscribed` (Join used), `joined` (ms of the first run start, `hSetNX`), `onboarded` (ms the prologue was shown, `hSetNX`), `tip:match`, `tip:bridge`, `tip:triangle`, … (ms each first-miss tip was shown, `hSetNX`), `plays` (plates completed), `streak` and `streakDate` (current streak as of the last finished plate, for board rows), `bestStreak`, `trophies`, `flairOptIn`, `glyphs`, `cvd`, `sound` (§9.11) |
 | `streak:{id}:{year}` | bitfield | One `u1` per day of year, offset 0 = 1 January, keyed by the plate's date |
 | `mastery:{id}` | hash | Per shape: seen, correct, practice scaffold level |
 | `names:{n}` | sorted set | `commentId → createdAt` |
@@ -459,7 +461,8 @@ culori_devvit/
         ├── audio/synth.ts                # M12
         └── ui/          # App, RunHeader, MatchStage, HarmonyStage, HueRing (ring, dots, ShapeOverlay,
                          # pick disc), Tray, TipCard, useRound, motion, copy, segments (M4);
-                         # ResultCard, Leaderboard, Trophies, FieldGuide, Practice, Prologue later
+                         # StartScreen, ResultCard, Leaderboard, Trophies, Menu, bits, ring (M5);
+                         # FieldGuide, Practice, Prologue later
                          # (shared/wheel.ts holds the ring geometry, shared/color/describe.ts the words)
 ```
 
@@ -484,7 +487,7 @@ culori_devvit/
 | `Feedback.tsx`, `StreakCelebration.tsx` | Rewritten | Folded into stage animations and the result card |
 | `LivesIndicator.tsx`, `BackgroundShapes.tsx`, `ComplementaryScreen.tsx` | Dropped | No lives; decorative backgrounds compete with the game colours |
 | `ZenModeSelector.tsx` | Adapted | Shape picker in `Practice` |
-| `StartScreen`, `GameScreen`, `ResultScreen`, `StatsScreen`, `ScoreHistoryScreen` | Rewritten | start state, run view, `ResultCard`, `MoreSheet` with `Trophies` |
+| `StartScreen`, `GameScreen`, `ResultScreen`, `StatsScreen`, `ScoreHistoryScreen` | Rewritten | `StartScreen`, run view, `ResultCard`, `Leaderboard`, `Trophies` (the More sheet was dropped, §9.13) |
 | `__tests__/colorUtils.test.ts` (37 tests) | As-is, then extended | Done in M1: `shared/color/hsl.test.ts` on Vitest, against `hsl.ts` with an injected rng |
 | `__tests__/gameLogic.test.ts` (33 tests) | Adapted | Config, scoring and difficulty tests ported; `renderHook` tests rewritten against the reducer |
 | `app/`, Expo, EAS, Metro, Babel config | Dropped | |
@@ -568,7 +571,7 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M2 | Engine | **Done 12 Nov** | Match plus Bridge and Triangle generators, S0–S2 (the engine also emits S3–S4 rounds; see §9.2). `validate.ts`, `observer.ts`, `plate.ts`, `scoring.ts`, `runReducer.ts`. Same date always yields a byte-identical plate. 60 generated plates all pass validation. `plates:preview` writes the contact sheet |
 | M3 | Server | **Done 12 Nov** (§9.3); Square generator **done 12 Nov** (§9.4) | Plate queue in Redis on install, filled only as far as built shapes reach (§9.2). **Then build the Square generator** (decided 12 Nov), so the queue reaches Square week (7 Dec) before launch. Done: the queue now runs through 13 Dec and stops at Fan (14 Dec). `/api/init`, `/api/run/start` (added, §9.3), `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
 | M4 | Run loop, inline and expanded | **Built 13 Nov** (§9.16); your play-test and the inline/expanded call are pending | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. First-miss tips shown once per account (`tip:*` fields, §9.11). **Decision point:** you play it both ways and confirm inline stays the default |
-| M5 | Start, result, streak | Fri–Sat 20–21 Nov | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, the Leaderboard link, and the header menu (§9.13). The leaderboard: Today, This week and All time tabs, avatars, streaks, your pinned row, fastest line, 15 s refresh, Hide me (§9.12). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf from the header menu; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
+| M5 | Start, result, streak | **Built 13 Nov** (§9.18); your play-test, the result lines and three calls are pending | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, the Leaderboard link, and the header menu (§9.13). The leaderboard: Today, This week and All time tabs, avatars, streaks, your pinned row, fastest line, 15 s refresh, Hide me (§9.12). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf from the header menu; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
 | M6 | Community | Sun–Mon 22–23 Nov | Share-as-comment under the stickied Results comment. Name sheet (colour, leading names, Suggest a name; §9.13) and name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
 | M7 | Telemetry and stats | Tue 24 Nov | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
 | M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
@@ -1003,3 +1006,53 @@ After playing M4 you liked how gradually the wheel is hidden (the S1 fog widenin
 | Server | None needed for future days: the demo copy is generated on the client like Practice (§2.2). Plates must still be generated on the server for anything scored (§9.2 determinism); demo rounds aren't scored, so client generation is fine |
 | Demo and video (§7) | Record the week view stepping Monday → Sunday: three chips → four, the lit ring → fog widening → dots only → open shape → swatch row |
 
+### 9.18 Found in M5 (13 Nov 2026)
+
+The start screen, result card, leaderboard, trophy shelf and header menu are built, with the server behind them: `lbw:{monday}` and `lba` boards written in the same `doneAt` winner block as `lb:{n}`, `streak`/`streakDate` and the avatar cached on `user:{id}` at finish, `GET /api/leaderboard`, `POST /api/leaderboard/hide`, `GET /api/trophies`, `POST /api/subscribe`, and the moderator post action "Remove from leaderboard" (menu item plus a `removeFromBoard` form in `devvit.json`). Server tests cover the three boards, late runs, streak fields, ranks and ties, the fastest line, hiding, removal (once, subtracting from the week and all time), trophies (once; not for a missed boss, a weekday or a late Sunday) and the fallback disc. Layout was checked in a local harness (built client, a mock `/api` running the real engine, headless Chromium) at 288×512, 390×512 and 880×512 inline and 320×568 and 390×844 expanded, light and dark: no page scroll, nothing clipped, every text ≥ 14 px, on the start screen, How to play, the result card logged in and out, the menu, the board (narrow, wide half, and opened from the start screen) and the shelf. A run started from the new start screen plays, and the clock stops while the menu or a panel is open. On Reddit itself it is your play-test.
+
+**Waiting for your call (built with a default that is easy to change).**
+
+| Item | Default built |
+|---|---|
+| All time ranked by total or by average (§9.12) | **Total points.** Average over ≥ 7 plates would be a second sorted set written at finish |
+| "Yesterday: <name>" on the start screen (§9.13) | **Not reserved.** Names arrive in M6; the line fits under the plate line (the start stage has room at 288×512), so M6 can add it without moving anything |
+| Logged-out result card (§2.8) | As §2.8: Share and Name are replaced by **Log in to keep your streak** (`showLoginPrompt`). The standing line shows "1,204 played · 62% got the finale" without a rank. The run itself is not kept (M12) |
+| Result lines (§2.8) | 39 drafts in `src/shared/lines.ts`, six bands (12, 11, 10, 8–9, 5–7, 0–4), chosen by plate number |
+| Sound in the menu | A stored on/off (`localStorage`). No sound plays until M12's synth; the toast says so. Drop the item until M12 if that counts as a dead item |
+
+**Plan corrections and gaps.**
+
+| Item | Result |
+|---|---|
+| "Hide me" storage (§3.4, §9.12) | **Plan had it per plate** (`lb:{n}:hidden`). A player hides from every board, so it's one flag, `user:{id}.lbHidden`. Hidden players stay in the sorted sets, so everyone's rank stays true and theirs is kept privately; reads skip them. Rows can therefore skip a rank number (1, 3, 4). `lb:{n}:hidden` now only marks moderator removals |
+| Where "Hide me" sits (§2.6) | **Moved.** §2.6 put "You're on today's board · Hide me" on the result card the first time. At 390×512 the card has no free line, so Hide me / Show me is a button in the leaderboard's header, always available |
+| Moderator removal (§9.12) | Removes the run from `lb:{n}` and `fast:{n}` and subtracts its score and one play from `lbw:{monday}` and `lba`; a player whose only counted plate it was leaves those boards. Streak, `dist:{n}`, `fin:{n}` and `plays` are kept (they're stats, not the board). The form asks for a username and the plate number (prefilled), because whether form submissions carry `context.postId` is unconfirmed: play-test |
+| "62% got the finale" (§2.8) | **No key held it.** Added `fin:{n}` (`n`, `c`), written in the winner block |
+| "Disc in the colour of their best-matched round" (§2.6) | Undefined. Now the finale's colour if they got it, else the last round they lit, else the plate's featured colour (`discHex`), stored as `user:{id}.disc` |
+| Streak on the result card | The round-12 pick reply carries the run, not the streak, so the card takes the streak from its `today` board fetch (`you.streak`), falling back to `/api/init`'s |
+| Played state (§2.1 step 4) | The result card itself, with "Next plate 5:12:09" beside the Leaderboard link (the tray has no other free line). The palette vote there is M9 |
+| Menu and panels during a run | The leaderboard and shelf can be opened mid-run from the menu; the clock stops while the menu or a panel is open (extends §9.15) and resumes on close, and visibility changes don't restart it meanwhile |
+| Week board "2 of 2" (§2.6) | The second number is plates posted so far that week (`weekPlates`). All time shows "N plates" |
+| Trophy shelf | Seven slots, one per calendar shape: earned (filled in the finale colour, "Won 29 Nov"), missed, open ("Boss on Sunday") or to come. Glyphs are drawn as SVG, not the ╱ △ □ characters, which the subset fonts don't contain. Remix-week trophies (§2.6) need slots after 10 Jan (M8) |
+| Trophy on the result card (§2.6) | A won Sunday shows the trophy glyph and "Bridge trophy" as the sticker's last line; a missed boss shows the empty dashed glyph only. `RunView` gained `trophy` |
+| Join r/… (§2.7) | **Name clash:** §9.11's `joined` already means "first run started", so Join's flag is `user:{id}.subscribed`. The item shows the actual subreddit (r/Culori_dev in the dev sub) and is hidden once used and when logged out |
+| Start screen colours (§9.8) | "Never today's answers" is implemented by turning the 14 evenly spaced ring hues to sit as far as possible from the plate's harmony answers. Match answers aren't ring colours, so they can't coincide |
+| Avatars | `getSnoovatarUrl` is called once per finished run (soft-fail). An `<img>` that fails to load falls back to the disc, so the image-host question (§9 M0 table) shows on the phone as discs everywhere if it's blocked |
+| Board reads | Each read scans the top 40 for hidden players and reads one user hash per row. The result card fetches once; the open board refetches every 15 s, skipped while the page is hidden |
+| M4's harness | **Wasn't committed** (§9.16 describes it). M5 rebuilt one outside the repo. Worth adding to `scripts/` before M12's device pass |
+| Client tests | The first test under `src/client`. `tools/tsconfig.test.json` now references `tsconfig.client.json`; the client tsconfig and the client block in `eslint.config.js` exclude `*.test.ts`, which the test block lints |
+| Not re-measured | Lighthouse and first paint with the start screen's 14 animated spans. The infinite animations pause off screen, as §9.8 asked |
+| Not in M5 | r/Culori going public and Plate № 1 queued: text and steps are in `SUBREDDIT.md`, waiting for you. Share and Name this colour are placeholders that show a toast (M6) |
+
+
+### 9.19 Repost and reset for testing (requested 13 Nov 2026)
+
+After M5 you found no way to play a plate twice in r/Culori_dev: once finished, the post shows the result card for good. Two moderator actions were added, with tests (`reset.test.ts`).
+
+| Item | Result |
+|---|---|
+| Repost today's plate (subreddit menu) | `repostPlate` makes a new post for the live plate even when it has one, makes it the plate's post (`plate:post`) and pins it. The old post keeps working: `plate:byPost` still maps it, and runs, streaks and boards belong to the plate number, not the post. The daily rollover then sees the new post and doesn't post again. Works for rehearsal plates too. "Post today's plate now" is unchanged (posts only if there's no post) |
+| Reset my run on this plate (post menu) | `resetRun` deletes the moderator's own run and undoes what its finish counted: the plate, week and all-time boards, the fastest line, `dist`, `fin`, `plays`, the streak day (and `streak`/`streakDate` fall back to the day before) and a trophy won on that plate. Not undone: `bestStreak` (no history to recompute it from) and first-miss tips (M8's "Reset my tutorial flags", §9.11, covers those). An unfinished run is simply deleted |
+| Where reset is allowed | Rehearsal plates anywhere, and real plates only outside r/Culori (`PUBLIC_SUBREDDIT`), so nobody can replay a live public plate for a better score. Moderators only |
+| After a reset | The view rebuilds when it next gets focus if it shows a finished run and the server has none, so tapping back into the post returns to the start screen; reopening the post also works. Mid-run resets need the post reopened (a focus rebuild there could also fire after a failed `/run/start`) |
+| Repost vs §9.3 | §9.3's rollover lock (`lock:post:{n}`) is shared, so a repost and a rollover can't post at the same instant |

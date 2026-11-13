@@ -1,0 +1,66 @@
+/**
+ * The header menu (PLAN §9.13): Leaderboard, Trophies, Sound and Join r/….
+ * Join is its own item, never merged with another action, and goes once
+ * used (§2.7). Next week's palette, Practice, Field guide, Hue marks and
+ * the week view arrive with their milestones, not as dead items.
+ */
+import { useEffect, useRef } from 'react';
+
+export type MenuItem = 'leaderboard' | 'trophies' | 'sound' | 'join';
+
+export const Menu = ({
+  sound,
+  join,
+  onPick,
+  onClose,
+}: {
+  sound: boolean;
+  /** "Join r/name", or null once joined or when logged out. */
+  join: string | null;
+  onPick: (item: MenuItem) => void;
+  onClose: () => void;
+}) => {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.querySelector('button')?.focus({ preventScroll: true });
+    const away = (e: PointerEvent) => {
+      const t = e.target;
+      if (!(t instanceof Node) || box.current?.contains(t)) return;
+      if (t instanceof Element && t.closest('[data-menu-button]')) return;
+      onClose();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [onClose]);
+  return (
+    <div ref={box} className="menu" role="menu" aria-label="Menu">
+      <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('leaderboard')}>
+        Leaderboard
+      </button>
+      <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('trophies')}>
+        Trophies
+      </button>
+      <button
+        className="menu-item"
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={sound}
+        onClick={() => onPick('sound')}
+      >
+        Sound <span className="menu-state">{sound ? 'On' : 'Off'}</span>
+      </button>
+      {join === null ? null : (
+        <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('join')}>
+          {join}
+        </button>
+      )}
+    </div>
+  );
+};

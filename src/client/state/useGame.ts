@@ -13,6 +13,7 @@ import type {
   InitResponse,
   PickRequest,
   PickResponse,
+  RunView,
   StoredPick,
   TipKind,
 } from '../../shared/api';
@@ -43,7 +44,29 @@ export type Boot =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'no-plate' }
-  | { kind: 'ok'; plate: Plate; user: InitOk['user'] };
+  | ({ kind: 'ok' } & Info);
+
+/** What the start screen, result card and menu need from `/api/init`. */
+export type Info = {
+  plate: Plate;
+  user: InitOk['user'];
+  /** When this plate closes, on this device's clock. */
+  closesAt: number;
+  played: number;
+  subscribed: boolean;
+  subredditName: string;
+  streak: InitOk['streak'];
+};
+
+const infoOf = (d: InitOk): Info => ({
+  plate: d.plate,
+  user: d.user,
+  closesAt: d.closesAt - (d.serverNow - Date.now()),
+  played: d.played,
+  subscribed: d.subscribed,
+  subredditName: d.subredditName,
+  streak: d.streak,
+});
 
 export type PickOutcome = {
   result: RunResult;
@@ -81,6 +104,8 @@ export const useGame = (
   /** Bumped on every rebuild from the server, so the round view remounts. */
   const [epoch, setEpoch] = useState(0);
   const [mode, setMode] = useState<ViewMode>(() => webViewMode(entry));
+  /** The server's latest view of the run (trophy, standing). */
+  const [serverRun, setServerRun] = useState<RunView | null>(null);
 
   const runRef = useRef(run);
   const plateRef = useRef<Plate | null>(null);
@@ -91,6 +116,8 @@ export const useGame = (
   const queueRef = useRef<Queued[]>([]);
   const pumpingRef = useRef(false);
   const tipsRef = useRef<Set<string>>(new Set());
+  /** True while a panel or the menu covers the run; the clock stays stopped. */
+  const holdRef = useRef(false);
 
   useEffect(() => {
     runRef.current = run;
@@ -154,6 +181,7 @@ export const useGame = (
         return;
       }
       const { plate } = d;
+      setServerRun(d.run);
       const same = plateRef.current?.number === plate.number;
       plateRef.current = plate;
       onlineRef.current = d.user !== null;
@@ -167,15 +195,20 @@ export const useGame = (
           const sent = await api.pick(p);
           if (!sent.ok) break;
           picks = sent.data.run.picks;
+          setServerRun(sent.data.run);
           started = true;
         }
         savePending({ plate: plate.number, picks: [] });
       }
 
       const local = runRef.current;
-      if (!force && same && picks.length <= local.results.length) {
+      // A moderator reset (PLAN §9.19) leaves the server with no run while
+      // this view still shows one: start over instead of keeping it.
+      const wiped =
+        d.user !== null && d.run === null && local.status === 'done';
+      if (!force && same && !wiped && picks.length <= local.results.length) {
         // Nothing new on the server; keep the round on screen as it is.
-        setBoot({ kind: 'ok', plate, user: d.user });
+        setBoot({ kind: 'ok', ...infoOf(d) });
         return;
       }
       if (local.status === 'feedback' && !force) return;
@@ -194,7 +227,7 @@ export const useGame = (
       setShown(picks.length);
       setFresh(null);
       setEpoch((e) => e + 1);
-      setBoot({ kind: 'ok', plate, user: d.user });
+      setBoot({ kind: 'ok', ...infoOf(d) });
     },
     [apply]
   );
@@ -211,6 +244,7 @@ export const useGame = (
         queueRef.current.shift();
         persistQueue();
         head.resolve(res.data);
+        setServerRun(res.data.run);
         backoff = 500;
         continue;
       }
@@ -308,6 +342,21 @@ export const useGame = (
     saveTip(kind);
   }, []);
 
+  /** Stops the run's clock while a panel or the menu is open over it. */
+  const hold = useCallback(
+    (on: boolean) => {
+      holdRef.current = on;
+      const at = performance.now();
+      apply(runReducer(runRef.current, { type: on ? 'pause' : 'resume', at }));
+    },
+    [apply]
+  );
+
+  /** After "Join r/…" works, the menu drops the item (PLAN §2.7). */
+  const markSubscribed = useCallback(() => {
+    setBoot((b) => (b.kind === 'ok' ? { ...b, subscribed: true } : b));
+  }, []);
+
   const expand = useCallback(
     (event: MouseEvent) => {
       bankClock();
@@ -346,7 +395,9 @@ export const useGame = (
         return;
       }
       if (awayRef.current) return;
-      apply(runReducer(runRef.current, { type: 'resume', at: now }));
+      if (!holdRef.current) {
+        apply(runReducer(runRef.current, { type: 'resume', at: now }));
+      }
       void load(false);
     };
     // Coming back from the other view: `focus` replaces the deprecated mode
@@ -356,11 +407,12 @@ export const useGame = (
       setMode(webViewMode(entry));
       if (awayRef.current) {
         awayRef.current = false;
-        void load(true).then(() =>
+        void load(true).then(() => {
+          if (holdRef.current) return;
           apply(
             runReducer(runRef.current, { type: 'resume', at: performance.now() })
-          )
-        );
+          );
+        });
         return;
       }
       void load(false);
@@ -391,7 +443,10 @@ export const useGame = (
     fresh,
     epoch,
     mode,
+    serverRun,
     actions: {
+      hold,
+      markSubscribed,
       play,
       drawn,
       pick,

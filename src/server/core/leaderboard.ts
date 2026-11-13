@@ -1,9 +1,26 @@
 /**
- * Per-plate leaderboard (PLAN §2.6, §3.4). One sorted-set score orders runs
- * by score, then by time: score × 10⁶ + (999,999 − min(ms, 999,999)).
+ * Leaderboards (PLAN §2.6, §3.4, §9.12). Three boards, all written once per
+ * run from the `doneAt` winner block in `finishRun`, so a run counts once:
+ *
+ * - `lb:{n}`, the plate's board: score × 10⁶ + (999,999 − min(ms, 999,999)),
+ *   so order is score, then time. `fast:{n}` and `dist:{n}` beside it.
+ * - `lbw:{monday}`, the week's: summed on-time score, plates in a side hash.
+ * - `lba`, all time: the same since Plate № 1.
+ *
+ * Hidden players ("Hide me", `user.lbHidden`) stay on every board, so ranks
+ * stay true and they keep theirs privately; reads skip them. A moderator
+ * removal takes the run off all three boards (`removeRun`).
  */
 import { redis } from '@devvit/web/server';
-import type { Standing } from '../../shared/api';
+import type {
+  BoardPlayer,
+  BoardResponse,
+  BoardRow,
+  BoardTab,
+  Standing,
+} from '../../shared/api';
+import { addDays, mondayOf } from '../../shared/engine/calendar';
+import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 
 const MS_CAP = 999_999;
@@ -11,14 +28,35 @@ const MS_CAP = 999_999;
 /** Fastest-line runs need at least this many lit (PLAN §2.6). */
 export const FASTEST_MIN_LIT = 10;
 
+/** Rows shown per board (PLAN §2.6). */
+export const BOARD_ROWS = 10;
+
+/** Read this many from the top so hidden players can be skipped. */
+const BOARD_SCAN = 40;
+
 export const boardScore = (score: number, ms: number): number =>
   score * 1_000_000 + (MS_CAP - Math.min(Math.max(0, Math.round(ms)), MS_CAP));
 
+const unpack = (packed: number): { score: number; ms: number } => ({
+  score: Math.floor(packed / 1_000_000),
+  ms: MS_CAP - (packed % 1_000_000),
+});
+
+export type FinishedRun = {
+  score: number;
+  ms: number;
+  lit: number;
+  finaleCorrect: boolean;
+};
+
+/** Called once per on-time run, from the `doneAt` winner block. */
 export const addToBoard = async (
-  n: number,
+  plate: Plate,
   userId: string,
-  run: { score: number; ms: number; lit: number }
+  run: FinishedRun
 ): Promise<void> => {
+  const n = plate.number;
+  const monday = mondayOf(plate.date);
   await redis.zAdd(keys.board(n), {
     member: userId,
     score: boardScore(run.score, run.ms),
@@ -27,21 +65,32 @@ export const addToBoard = async (
     await redis.zAdd(keys.fastest(n), { member: userId, score: run.ms });
   }
   await redis.hIncrBy(keys.dist(n), String(run.lit), 1);
+  await redis.hIncrBy(keys.finale(n), 'n', 1);
+  if (run.finaleCorrect) await redis.hIncrBy(keys.finale(n), 'c', 1);
+  await redis.zIncrBy(keys.weekBoard(monday), userId, run.score);
+  await redis.hIncrBy(keys.weekPlays(monday), userId, 1);
+  await redis.zIncrBy(keys.allBoard, userId, run.score);
+  await redis.hIncrBy(keys.allPlays, userId, 1);
 };
 
 /** 1-based rank from the top, or null if the user isn't on the board. */
-export const getStanding = async (
-  n: number,
-  userId: string
-): Promise<Standing | null> => {
+const rankIn = async (key: string, userId: string): Promise<Standing | null> => {
   const [rank, of] = await Promise.all([
-    redis.zRank(keys.board(n), userId),
-    redis.zCard(keys.board(n)),
+    redis.zRank(key, userId),
+    redis.zCard(key),
   ]);
   return rank === undefined ? null : { rank: of - rank, of };
 };
 
-/** The top `count` user ids, best first. */
+export const getStanding = (
+  n: number,
+  userId: string
+): Promise<Standing | null> => rankIn(keys.board(n), userId);
+
+export const playedCount = (n: number): Promise<number> =>
+  redis.zCard(keys.board(n));
+
+/** The top `count` of a plate's board, best first, hidden included. */
 export const topOfBoard = async (
   n: number,
   count: number
@@ -50,9 +99,209 @@ export const topOfBoard = async (
     by: 'rank',
     reverse: true,
   });
-  return rows.map((r) => ({
-    userId: r.member,
-    score: Math.floor(r.score / 1_000_000),
-    ms: MS_CAP - (r.score % 1_000_000),
-  }));
+  return rows.map((r) => ({ userId: r.member, ...unpack(r.score) }));
+};
+
+// ---------------------------------------------------------------- players
+
+type UserHash = Record<string, string>;
+
+const readUser = (userId: string): Promise<UserHash> =>
+  redis.hGetAll(keys.user(userId));
+
+/**
+ * The streak stored at the last on-time finish counts while its date is the
+ * live plate or the day before (the rule of `currentStreak`, PLAN §9.12).
+ */
+export const shownStreak = (u: UserHash, liveDate: string): number => {
+  const date = u.streakDate;
+  if (date === undefined || date < addDays(liveDate, -1)) return 0;
+  return Number(u.streak ?? 0);
+};
+
+const DEFAULT_DISC = '#9AA0A6';
+
+const toPlayer = (
+  userId: string,
+  u: UserHash,
+  liveDate: string
+): BoardPlayer => ({
+  name: u.name ?? userId,
+  avatar: u.avatar === undefined || u.avatar === '' ? null : u.avatar,
+  disc: u.disc ?? DEFAULT_DISC,
+  streak: shownStreak(u, liveDate),
+});
+
+const isHidden = (u: UserHash): boolean => u.lbHidden === '1';
+
+export const setHidden = async (
+  userId: string,
+  hidden: boolean
+): Promise<boolean> => {
+  if (hidden) await redis.hSet(keys.user(userId), { lbHidden: '1' });
+  else await redis.hDel(keys.user(userId), ['lbHidden']);
+  return hidden;
+};
+
+// ---------------------------------------------------------------- reads
+
+const boardKey = (tab: BoardTab, plate: Plate): string =>
+  tab === 'today'
+    ? keys.board(plate.number)
+    : tab === 'week'
+      ? keys.weekBoard(mondayOf(plate.date))
+      : keys.allBoard;
+
+const playsKey = (tab: BoardTab, plate: Plate): string | null =>
+  tab === 'week'
+    ? keys.weekPlays(mondayOf(plate.date))
+    : tab === 'all'
+      ? keys.allPlays
+      : null;
+
+const points = (tab: BoardTab, raw: number): { points: number; ms: number } =>
+  tab === 'today'
+    ? (({ score, ms }) => ({ points: score, ms }))(unpack(raw))
+    : { points: Math.round(raw), ms: 0 };
+
+/** Plates of `plate`'s week posted by `liveDate` (1–7). */
+const platesInWeek = (plate: Plate, liveDate: string): number => {
+  const monday = mondayOf(plate.date);
+  if (mondayOf(liveDate) !== monday) return liveDate > monday ? 7 : 0;
+  return Math.min(7, Math.round((Date.parse(liveDate) - Date.parse(monday)) / 86_400_000) + 1);
+};
+
+export const readBoard = async (
+  plate: Plate,
+  tab: BoardTab,
+  userId: string | null,
+  liveDate: string
+): Promise<BoardResponse> => {
+  const key = boardKey(tab, plate);
+  const pKey = playsKey(tab, plate);
+  const [top, of] = await Promise.all([
+    redis.zRange(key, 0, BOARD_SCAN - 1, { by: 'rank', reverse: true }),
+    redis.zCard(key),
+  ]);
+  const users = await Promise.all(top.map((r) => readUser(r.member)));
+  const plays = pKey === null ? [] : await Promise.all(
+    top.map((r) => redis.hGet(pKey, r.member))
+  );
+
+  const rows: BoardRow[] = [];
+  top.forEach((r, i) => {
+    const u = users[i] ?? {};
+    if (rows.length >= BOARD_ROWS || isHidden(u)) return;
+    rows.push({
+      ...toPlayer(r.member, u, liveDate),
+      rank: i + 1,
+      ...points(tab, r.score),
+      plays: Number(plays[i] ?? 1),
+    });
+  });
+
+  let fastest: BoardResponse['fastest'] = null;
+  let finale: BoardResponse['finale'] = null;
+  if (tab === 'today') {
+    const fast = await redis.zRange(keys.fastest(plate.number), 0, BOARD_SCAN - 1, {
+      by: 'rank',
+    });
+    for (const f of fast) {
+      const u = await readUser(f.member);
+      if (isHidden(u)) continue;
+      fastest = { name: u.name ?? f.member, ms: f.score };
+      break;
+    }
+    const fin = await redis.hGetAll(keys.finale(plate.number));
+    finale = { n: Number(fin.n ?? 0), correct: Number(fin.c ?? 0) };
+  }
+
+  let you: BoardResponse['you'] = null;
+  if (userId !== null) {
+    const [u, standing, raw, myPlays] = await Promise.all([
+      readUser(userId),
+      rankIn(key, userId),
+      redis.zScore(key, userId),
+      pKey === null ? Promise.resolve(undefined) : redis.hGet(pKey, userId),
+    ]);
+    you = {
+      ...toPlayer(userId, u, liveDate),
+      rank: standing?.rank ?? null,
+      ...(raw === undefined ? { points: 0, ms: 0 } : points(tab, raw)),
+      plays: Number(myPlays ?? (raw === undefined ? 0 : 1)),
+      hidden: isHidden(u),
+      best: Number(u.bestStreak ?? 0),
+    };
+  }
+
+  return {
+    type: 'board',
+    tab,
+    plate: plate.number,
+    monday: mondayOf(plate.date),
+    weekPlates: platesInWeek(plate, liveDate),
+    of,
+    rows,
+    fastest,
+    finale,
+    you,
+  };
+};
+
+// ---------------------------------------------------------------- moderation
+
+export type RemoveResult = 'removed' | 'already' | 'not-on-board';
+
+/**
+ * "Remove from leaderboard" (PLAN §2.6, §3.7, §9.12): takes one player's run
+ * on this plate off the plate board and the fastest line, and subtracts it
+ * from the week and all-time sums. Marked in `lb:{n}:hidden`, so a second
+ * removal is a no-op. The run itself, the streak and `dist` are kept.
+ */
+export const removeRun = async (
+  plate: Plate,
+  userId: string
+): Promise<RemoveResult> => {
+  const n = plate.number;
+  const raw = await redis.zScore(keys.board(n), userId);
+  if (raw === undefined) {
+    return (await redis.hGet(keys.hidden(n), userId)) === undefined
+      ? 'not-on-board'
+      : 'already';
+  }
+  const won = await redis.hSetNX(keys.hidden(n), userId, 'removed');
+  if (won === 0) return 'already';
+  await takeOffBoards(plate, userId, raw);
+  return 'removed';
+};
+
+/**
+ * Takes a run off the plate board and the fastest line and subtracts it from
+ * the week and all-time sums. Returns false if it wasn't on the plate board.
+ */
+export const takeOffBoards = async (
+  plate: Plate,
+  userId: string,
+  packed?: number
+): Promise<boolean> => {
+  const n = plate.number;
+  const raw = packed ?? (await redis.zScore(keys.board(n), userId));
+  if (raw === undefined) return false;
+  const { score } = unpack(raw);
+  const monday = mondayOf(plate.date);
+  await redis.zRem(keys.board(n), [userId]);
+  await redis.zRem(keys.fastest(n), [userId]);
+  const subtract = async (board: string, plays: string) => {
+    const left = await redis.zIncrBy(board, userId, -score);
+    const count = await redis.hIncrBy(plays, userId, -1);
+    if (count <= 0) {
+      await redis.zRem(board, [userId]);
+      await redis.hDel(plays, [userId]);
+    } else if (left < 0) {
+      await redis.zAdd(board, { member: userId, score: 0 });
+    }
+  };
+  await subtract(keys.weekBoard(monday), keys.weekPlays(monday));
+  await subtract(keys.allBoard, keys.allPlays);
+  return true;
 };

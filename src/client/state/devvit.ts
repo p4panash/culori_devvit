@@ -6,6 +6,7 @@ import {
   exitExpandedMode,
   getWebViewMode,
   requestExpandedMode,
+  showLoginPrompt,
   showToast,
 } from '@devvit/web/client';
 
@@ -49,5 +50,14 @@ export const toast = (text: string): void => {
     showToast(text);
   } catch {
     console.info(text);
+  }
+};
+
+/** Reddit's own login prompt, at the result card (PLAN §2.8). */
+export const askLogin = (): void => {
+  try {
+    showLoginPrompt();
+  } catch (error) {
+    console.info('Login prompt unavailable:', error);
   }
 };

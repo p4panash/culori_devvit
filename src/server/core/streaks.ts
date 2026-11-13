@@ -30,6 +30,12 @@ export const markDay = async (userId: string, date: string): Promise<void> => {
   await redis.bitfield(keys.streak(userId, year), 'set', 'u1', index, 1);
 };
 
+/** Clears a day's bit (a reset run on a test plate). */
+export const unmarkDay = async (userId: string, date: string): Promise<void> => {
+  const { year, index } = dayOfYear(date);
+  await redis.bitfield(keys.streak(userId, year), 'set', 'u1', index, 0);
+};
+
 /** Reads bits through one buffer per year. */
 const dayReader = (userId: string) => {
   const years = new Map<number, Buffer | undefined>();

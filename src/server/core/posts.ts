@@ -125,3 +125,34 @@ export const rollover = async (
     await redis.del(lock);
   }
 };
+
+export type RepostResult =
+  | { status: 'created'; plate: number; postId: string; previous: string | null }
+  | { status: 'busy'; plate: number }
+  | { status: 'unbuildable'; date: string };
+
+/**
+ * "Repost today's plate" (PLAN §9.19): a new post for the live plate, even if
+ * it already has one (deleted, broken, or for a fresh start in the dev sub).
+ * The new post becomes the plate's post and is pinned; the old one keeps
+ * working, because `plate:byPost` still maps it. Runs, streaks and boards
+ * belong to the plate number, not the post, so nothing is lost.
+ */
+export const repostPlate = async (nowMs: number): Promise<RepostResult> => {
+  await topUpQueue(nowMs);
+  const date = plateDateAt(nowMs);
+  if (unbuildableReason(date) !== null) return { status: 'unbuildable', date };
+  const plate = await ensurePlate(date);
+  const lock = keys.postLock(plate.number);
+  if ((await redis.incrBy(lock, 1)) !== 1) {
+    return { status: 'busy', plate: plate.number };
+  }
+  try {
+    await redis.expire(lock, LOCK_SECONDS);
+    const previous = await getPostId(plate.number);
+    const postId = await createPlatePost(plate);
+    return { status: 'created', plate: plate.number, postId, previous };
+  } finally {
+    await redis.del(lock);
+  }
+};

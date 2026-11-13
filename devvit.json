@@ -39,8 +39,32 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-plate"
+      },
+      {
+        "label": "Repost today's plate",
+        "description": "Culori: a new post for the live plate, even if it has one; the old post keeps working",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/repost-plate"
+      },
+      {
+        "label": "Remove from leaderboard",
+        "description": "Culori: take one player's run off this plate's, the week's and the all-time board",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/remove-from-board"
+      },
+      {
+        "label": "Reset my run on this plate",
+        "description": "Culori, for testing: delete your own run here so you can play it again (not on real plates in r/Culori)",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/reset-my-run"
       }
     ]
+  },
+  "forms": {
+    "removeFromBoard": "/internal/forms/remove-from-board"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",

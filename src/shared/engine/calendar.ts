@@ -99,3 +99,7 @@ export const unbuildableReason = (
   const missing = [shape, ...earlier].filter((s) => !BUILT_SHAPES.includes(s));
   return missing.length === 0 ? null : `no generator for ${missing.join(', ')}`;
 };
+
+/** The Monday of a plate date's Monday–Sunday week (PLAN §9.12). */
+export const mondayOf = (date: string): string =>
+  addDays(date, -dateInfo(date).weekday);

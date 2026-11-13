@@ -1,6 +1,11 @@
 import { Hono, type Context as HonoContext } from 'hono';
-import { context } from '@devvit/web/server';
+import { context, reddit, redis } from '@devvit/web/server';
 import type {
+  BoardResponse,
+  BoardTab,
+  HideResponse,
+  SubscribeResponse,
+  TrophiesResponse,
   ErrorResponse,
   FinishResponse,
   InitResponse,
@@ -20,6 +25,9 @@ import {
   startRun,
 } from '../core/runs';
 import { getStreak } from '../core/streaks';
+import { keys } from '../core/keys';
+import { playedCount, readBoard, setHidden } from '../core/leaderboard';
+import { shelf } from '../core/trophies';
 
 export const api = new Hono();
 
@@ -79,14 +87,18 @@ api.get('/init', (c) =>
     }
     const user = player();
     const now = Date.now();
-    const [run, streak, tipsSeen] =
+    const [run, streak, tipsSeen, subscribed] =
       user === null
-        ? [null, null, []]
+        ? [null, null, [], false]
         : await Promise.all([
             getRun(plate, user.userId),
             getStreak(user.userId, plateDateAt(now)),
             getTipsSeen(user.userId),
+            redis
+              .hGet(keys.user(user.userId), 'subscribed')
+              .then((v) => v !== undefined),
           ]);
+    const played = await playedCount(plate.number);
     return c.json<InitResponse>({
       type: 'init',
       status: 'ok',
@@ -98,6 +110,9 @@ api.get('/init', (c) =>
       run,
       streak,
       tipsSeen,
+      played,
+      subscribed,
+      subredditName: context.subredditName ?? '',
     });
   })
 );
@@ -154,5 +169,62 @@ api.post('/run/finish', (c) =>
       Date.now()
     );
     return c.json<FinishResponse>({ type: 'finish', ...result });
+  })
+);
+
+const TABS: readonly BoardTab[] = ['today', 'week', 'all'];
+const isTab = (t: string | undefined): t is BoardTab =>
+  TABS.some((x) => x === t);
+
+/** Today / This week / All time for this post's plate (PLAN §9.12). */
+api.get('/leaderboard', (c) =>
+  guarded(c, async () => {
+    const found = await platePost();
+    if (found?.plate == null) return fail(c, 404, 'This post has no plate');
+    const tab = c.req.query('tab');
+    if (!isTab(tab)) return fail(c, 400, 'tab must be today, week or all');
+    const board = await readBoard(
+      found.plate,
+      tab,
+      player()?.userId ?? null,
+      plateDateAt(Date.now())
+    );
+    return c.json<BoardResponse>(board);
+  })
+);
+
+/** "Hide me": off every board for others; your own row still shows. */
+api.post('/leaderboard/hide', (c) =>
+  guarded(c, async () => {
+    const user = player();
+    if (user === null) return fail(c, 401, 'Log in first');
+    const body: unknown = await c.req.json().catch(() => null);
+    const want =
+      typeof body === 'object' && body !== null && Reflect.get(body, 'hidden');
+    const hidden = await setHidden(user.userId, want === true);
+    return c.json<HideResponse>({ type: 'hide', hidden });
+  })
+);
+
+/** The trophy shelf (PLAN §2.6). Logged out sees the empty slots. */
+api.get('/trophies', (c) =>
+  guarded(c, async () =>
+    c.json<TrophiesResponse>({
+      type: 'trophies',
+      slots: await shelf(player()?.userId ?? null, Date.now()),
+    })
+  )
+);
+
+/** "Join r/…" from the menu: its own action, never merged (PLAN §2.7). */
+api.post('/subscribe', (c) =>
+  guarded(c, async () => {
+    const user = player();
+    if (user === null) return fail(c, 401, 'Log in first');
+    await reddit.subscribeToCurrentSubreddit();
+    await redis.hSet(keys.user(user.userId), {
+      subscribed: String(Date.now()),
+    });
+    return c.json<SubscribeResponse>({ type: 'subscribe', subscribed: true });
   })
 );

@@ -4,6 +4,11 @@
  * to retry.
  */
 import type {
+  BoardResponse,
+  BoardTab,
+  HideResponse,
+  SubscribeResponse,
+  TrophiesResponse,
   InitResponse,
   PickRequest,
   PickResponse,
@@ -53,4 +58,10 @@ export const api = {
   init: () => call<InitResponse>('/api/init'),
   start: () => call<StartResponse>('/api/run/start', {}),
   pick: (req: PickRequest) => call<PickResponse>('/api/run/pick', req),
+  board: (tab: BoardTab) =>
+    call<BoardResponse>(`/api/leaderboard?tab=${tab}`),
+  hide: (hidden: boolean) =>
+    call<HideResponse>('/api/leaderboard/hide', { hidden }),
+  trophies: () => call<TrophiesResponse>('/api/trophies'),
+  subscribe: () => call<SubscribeResponse>('/api/subscribe', {}),
 };

@@ -36,7 +36,85 @@ export type RunView = {
   onTime: boolean;
   /** Set once the run is done and on time. */
   standing: Standing | null;
+  /** The week's boss trophy, when this run's Sunday finale earned it. */
+  trophy: Trophy | null;
 };
+
+/** A boss trophy: the Sunday finale of a week, answered right (PLAN §2.6). */
+export type Trophy = {
+  /** 0-based week since the epoch. */
+  week: number;
+  shape: Shape;
+  /** The finale's colour (the plate's featured hex). */
+  hex: string;
+  /** The Sunday plate's date. */
+  date: string;
+};
+
+/** One slot on the shelf per calendar week, in order (PLAN §2.6). */
+export type TrophySlot = {
+  week: number;
+  shape: Shape;
+  /** Monday and Sunday of the week, `YYYY-MM-DD`. */
+  monday: string;
+  sunday: string;
+  state: 'earned' | 'missed' | 'open' | 'upcoming';
+  trophy: Trophy | null;
+};
+
+export type TrophiesResponse = { type: 'trophies'; slots: TrophySlot[] };
+
+export type BoardTab = 'today' | 'week' | 'all';
+
+export type BoardPlayer = {
+  name: string;
+  /** Cached `getSnoovatarUrl`, or null: the client draws a disc instead. */
+  avatar: string | null;
+  /** Hex for the fallback disc. */
+  disc: string;
+  /** Current streak, 0 once a whole day is missed (PLAN §9.12). */
+  streak: number;
+};
+
+export type BoardRow = BoardPlayer & {
+  /** 1-based; hidden players keep their place, so ranks can skip. */
+  rank: number;
+  points: number;
+  /** Today: total ms. Week and all time: plates counted. */
+  ms: number;
+  plays: number;
+};
+
+export type BoardResponse = {
+  type: 'board';
+  tab: BoardTab;
+  plate: number;
+  /** Monday of the plate's week, and plates posted in it so far. */
+  monday: string;
+  weekPlates: number;
+  /** Players on this board (hidden ones included). */
+  of: number;
+  rows: BoardRow[];
+  /** Today only: fastest run with at least 10 lit. */
+  fastest: { name: string; ms: number } | null;
+  /** Today only: on-time finishers and how many got the finale. */
+  finale: { n: number; correct: number } | null;
+  /** Null when logged out. `rank` is null when not on this board. */
+  you:
+    | (BoardPlayer & {
+        rank: number | null;
+        points: number;
+        ms: number;
+        plays: number;
+        hidden: boolean;
+        best: number;
+      })
+    | null;
+};
+
+export type HideRequest = { hidden: boolean };
+export type HideResponse = { type: 'hide'; hidden: boolean };
+export type SubscribeResponse = { type: 'subscribe'; subscribed: boolean };
 
 export type InitResponse =
   | {
@@ -53,6 +131,11 @@ export type InitResponse =
       streak: StreakView | null;
       /** Tips this account has already been shown (PLAN §9.11). */
       tipsSeen: TipKind[];
+      /** On-time finishers so far, for the start screen. */
+      played: number;
+      /** Whether "Join r/…" was used; the menu hides it after (PLAN §2.7). */
+      subscribed: boolean;
+      subredditName: string;
     }
   | { type: 'init'; status: 'no-plate'; postId: string };
 

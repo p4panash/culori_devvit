@@ -9,13 +9,15 @@ import { clockText, fmt } from './copy';
 export type PipState = 'todo' | 'now' | 'lit' | 'miss';
 export type Pip = { state: PipState; hex: string };
 
-const Icon = ({ name }: { name: 'expand' | 'collapse' | 'menu' }) => {
+const Icon = ({ name }: { name: 'expand' | 'collapse' | 'menu' | 'close' }) => {
   const paths =
     name === 'expand'
       ? ['M12 3h5v5', 'M17 3l-5.5 5.5', 'M8 17H3v-5', 'M3 17l5.5-5.5']
       : name === 'collapse'
         ? ['M16 9h-5V4', 'M11 9l5.5-5.5', 'M4 11h5v5', 'M9 11l-5.5 5.5']
-        : ['M3 6h14', 'M3 10h14', 'M3 14h14'];
+        : name === 'close'
+          ? ['M5 5l10 10', 'M15 5L5 15']
+          : ['M3 6h14', 'M3 10h14', 'M3 14h14'];
   return (
     <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
       {paths.map((d) => (
@@ -31,6 +33,8 @@ const Icon = ({ name }: { name: 'expand' | 'collapse' | 'menu' }) => {
     </svg>
   );
 };
+
+export const CloseIcon = () => <Icon name="close" />;
 
 export type Controls = {
   mode: 'inline' | 'expanded';
@@ -50,7 +54,14 @@ export const HeaderControls = ({ mode, onExpand, onCollapse, onMenu }: Controls)
         <Icon name="collapse" />
       </button>
     )}
-    <button className="hd-btn" type="button" aria-label="Menu" onClick={onMenu}>
+    <button
+      className="hd-btn"
+      type="button"
+      aria-label="Menu"
+      aria-haspopup="menu"
+      data-menu-button
+      onClick={onMenu}
+    >
       <Icon name="menu" />
     </button>
   </>

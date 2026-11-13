@@ -23,8 +23,25 @@ export const keys = {
   fastest: (n: number) => `fast:${n}`,
   /** Hash: lit count → players. */
   dist: (n: number) => `dist:${n}`,
-  /** Hash: `name`, `plays`, `bestStreak`, `tip:{kind}` (ms first shown), … */
+  /**
+   * Hash: `name`, `plays`, `bestStreak`, `streak`, `streakDate`, `avatar`,
+   * `disc`, `lbHidden`, `subscribed`, `tip:{kind}` (ms first shown), …
+   */
   user: (userId: string) => `user:${userId}`,
+  /** Sorted set: userId → summed on-time score for the Monday–Sunday week. */
+  weekBoard: (monday: string) => `lbw:${monday}`,
+  /** Hash: userId → plates counted on that week's board. */
+  weekPlays: (monday: string) => `lbw:${monday}:plays`,
+  /** Sorted set: userId → summed on-time score since Plate № 1. */
+  allBoard: 'lba',
+  /** Hash: userId → plates counted on the all-time board. */
+  allPlays: 'lba:plays',
+  /** Hash: userId → `removed` (moderator) for a plate; never re-added. */
+  hidden: (n: number) => `lb:${n}:hidden`,
+  /** Hash: `n` on-time finishers, `c` of them got the finale. */
+  finale: (n: number) => `fin:${n}`,
+  /** Hash: week index → `shape,hex,date` for each boss trophy earned. */
+  trophies: (userId: string) => `trophies:${userId}`,
   /** Bitfield: one u1 per day of the year, bit 0 = 1 January. */
   streak: (userId: string, year: number) => `streak:${userId}:${year}`,
 };

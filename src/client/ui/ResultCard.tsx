@@ -64,6 +64,7 @@ export const ResultCard = ({
   boardOpen,
   board,
   onBoard,
+  onExpand,
 }: {
   info: Info;
   run: RunState;
@@ -73,6 +74,8 @@ export const ResultCard = ({
   /** The wide board, drawn in the card's place when open. */
   board: ReactNode;
   onBoard: () => void;
+  /** Inline only: a tap on the card (not its buttons) goes full screen. */
+  onExpand: ((event: MouseEvent) => void) | null;
 }) => {
   const { plate } = info;
   const loggedIn = info.user !== null;
@@ -87,7 +90,17 @@ export const ResultCard = ({
   const top = today?.rows.slice(0, 3) ?? [];
 
   const card = (
-    <section className="stage stage-result">
+    <section
+      className="stage stage-result"
+      onClick={
+        onExpand === null
+          ? undefined
+          : (e) => {
+              if (e.target instanceof Element && e.target.closest('button')) return;
+              onExpand(e.nativeEvent);
+            }
+      }
+    >
       <div className="windows" aria-label={`${run.lit} of ${ROUND_COUNT} lit`}>
         {run.results.map((res, i) => (
           <span
@@ -126,6 +139,9 @@ export const ResultCard = ({
         </span>
         <span className="standing-t">{today === null ? ' ' : standingText(today, loggedIn)}</span>
       </button>
+      <p className="countdown" aria-label="Time to the next plate">
+        {left > 0 ? `Next plate in ${countdownText(left)}` : 'The next plate is up'}
+      </p>
     </section>
   );
 
@@ -158,14 +174,9 @@ export const ResultCard = ({
             </button>
           </div>
         )}
-        <div className="result-foot">
-          <button className="more" type="button" aria-pressed={boardOpen} onClick={onBoard}>
-            Leaderboard
-          </button>
-          <span className="countdown" aria-label="Time to the next plate">
-            {left > 0 ? `Next plate ${countdownText(left)}` : 'Next plate is up'}
-          </span>
-        </div>
+        <button className="more" type="button" aria-pressed={boardOpen} onClick={onBoard}>
+          Leaderboard
+        </button>
       </section>
     </main>
   );

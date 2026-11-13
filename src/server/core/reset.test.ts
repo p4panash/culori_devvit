@@ -55,8 +55,11 @@ test('a reset undoes the run, and the plate can be played again', async () => {
   expect(first.trophy?.week).toBe(0);
   expect(await currentStreak('t2_me', SUN)).toBe(2);
 
+  await redis.hSet(keys.user('t2_me'), { 'tip:match': '1', 'tip:bridge': '2' });
   expect(await resetRun(sun, 't2_me')).toBe('reset');
   expect(await resetRun(sun, 't2_me')).toBe('no-run');
+  expect(await redis.hGet(keys.user('t2_me'), 'tip:match')).toBeUndefined();
+  expect(await redis.hGet(keys.user('t2_me'), 'tip:bridge')).toBeUndefined();
   expect(await getRun(sun, 't2_me')).toBeNull();
 
   const today = await readBoard(sun, 'today', 't2_me', SUN);

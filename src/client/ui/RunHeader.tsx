@@ -46,11 +46,11 @@ export type Controls = {
 export const HeaderControls = ({ mode, onExpand, onCollapse, onMenu }: Controls) => (
   <>
     {mode === 'inline' ? (
-      <button className="hd-btn" type="button" aria-label="Expand" onClick={onExpand}>
+      <button className="hd-btn" type="button" aria-label="Full screen" onClick={onExpand}>
         <Icon name="expand" />
       </button>
     ) : (
-      <button className="hd-btn" type="button" aria-label="Collapse" onClick={onCollapse}>
+      <button className="hd-btn" type="button" aria-label="Leave full screen" onClick={onCollapse}>
         <Icon name="collapse" />
       </button>
     )}

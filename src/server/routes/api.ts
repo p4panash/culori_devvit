@@ -14,8 +14,7 @@ import type {
 } from '../../shared/api';
 import { plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
-import { getPlate } from '../core/plates';
-import { plateNumberForPost } from '../core/posts';
+import { hintOf, plateForPost } from '../core/posts';
 import {
   RunError,
   finishRun,
@@ -43,8 +42,7 @@ const platePost = async (): Promise<{
 } | null> => {
   const { postId } = context;
   if (postId === undefined) return null;
-  const n = await plateNumberForPost(postId);
-  return { postId, plate: n === null ? null : await getPlate(n) };
+  return { postId, plate: await plateForPost(postId, hintOf(context.postData)) };
 };
 
 const player = (): { userId: string; username: string } | null => {
@@ -87,6 +85,7 @@ api.get('/init', (c) =>
     }
     const user = player();
     const now = Date.now();
+    const playedP = playedCount(plate.number);
     const [run, streak, tipsSeen, subscribed] =
       user === null
         ? [null, null, [], false]
@@ -98,7 +97,7 @@ api.get('/init', (c) =>
               .hGet(keys.user(user.userId), 'subscribed')
               .then((v) => v !== undefined),
           ]);
-    const played = await playedCount(plate.number);
+    const played = await playedP;
     return c.json<InitResponse>({
       type: 'init',
       status: 'ok',

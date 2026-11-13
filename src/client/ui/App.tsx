@@ -158,7 +158,14 @@ export const App = ({
   );
 
   if (boot.kind === 'loading') {
-    return <div className="boot" aria-label="Loading">{GAME_NAME}</div>;
+    return (
+      <div className="boot" aria-label="Loading">
+        {Array.from({ length: 14 }, (_, i) => (
+          <i key={i} className="boot-dot" />
+        ))}
+        <span className="boot-name">{GAME_NAME}</span>
+      </div>
+    );
   }
   if (boot.kind !== 'ok') {
     const text =
@@ -201,7 +208,12 @@ export const App = ({
           <span className="hd-gap" />
           <HeaderControls {...controls} />
         </header>
-        <StartScreen info={boot} onPlay={actions.play} />
+        <StartScreen
+          info={boot}
+          onPlay={actions.play}
+          onPlayExpanded={game.mode === 'inline' ? actions.playExpanded : null}
+          onExpand={game.mode === 'inline' ? actions.expand : null}
+        />
       </>
     );
   }
@@ -233,6 +245,7 @@ export const App = ({
             <Leaderboard plate={plate} loggedIn={loggedIn} wide onClose={closePanel} />
           }
           onBoard={() => setPanel(halfBoard ? null : 'board')}
+          onExpand={game.mode === 'inline' ? actions.expand : null}
         />
       </>
     );

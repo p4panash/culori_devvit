@@ -17,7 +17,7 @@ import {
 } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
-import { ensurePlate, topUpQueue, type QueueReport } from './plates';
+import { ensurePlate, getPlate, topUpQueue, type QueueReport } from './plates';
 
 const LOCK_SECONDS = 60;
 
@@ -67,6 +67,31 @@ export const plateNumberForPost = async (
 ): Promise<number | null> => {
   const n = await redis.hGet(keys.plateByPost, postId);
   return n === undefined ? null : Number(n);
+};
+
+/** The plate number a post was created with (`postData.plate`), if any. */
+export const hintOf = (postData: unknown): number | null => {
+  if (typeof postData !== 'object' || postData === null) return null;
+  const n: unknown = Reflect.get(postData, 'plate');
+  return typeof n === 'number' && Number.isInteger(n) ? n : null;
+};
+
+/**
+ * A post's plate in one round trip on the request path (PLAN §9.27): the
+ * plate named by the post's `postData` is read alongside the post → plate
+ * lookup, which stays the authority. If they disagree, the lookup wins at
+ * the cost of a second read.
+ */
+export const plateForPost = async (
+  postId: string,
+  hint: number | null
+): Promise<Plate | null> => {
+  const [n, hinted] = await Promise.all([
+    plateNumberForPost(postId),
+    hint === null ? Promise.resolve(null) : getPlate(hint),
+  ]);
+  if (n === null) return null;
+  return n === hint ? hinted : getPlate(n);
 };
 
 const createPlatePost = async (plate: Plate): Promise<string> => {

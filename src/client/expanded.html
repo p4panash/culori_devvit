@@ -8,6 +8,8 @@
     />
     <meta name="color-scheme" content="dark light" />
     <title>Culori</title>
+    <!-- Before the game script, so it runs first (PLAN §9.27). -->
+    <script src="/early.js" defer></script>
     <link
       rel="preload"
       href="./fonts/manrope.woff2"
@@ -19,7 +21,12 @@
   <body>
     <!-- Static first paint (PLAN §3.1): the stylesheet is in the head, so
          this shows before the game script runs; React replaces it. -->
-    <div id="root"><div class="boot" aria-hidden="true">Culori</div></div>
+    <div id="root">
+      <div class="boot" aria-hidden="true">
+        <i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i><i class="boot-dot"></i>
+        <span class="boot-name">Culori</span>
+      </div>
+    </div>
     <script type="module" src="expanded.tsx"></script>
   </body>
 </html>

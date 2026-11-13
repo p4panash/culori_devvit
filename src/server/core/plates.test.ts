@@ -4,7 +4,14 @@ import { redis } from '@devvit/web/server';
 import { generatePlate } from '../../shared/engine/plate';
 import { keys } from './keys';
 import { ensurePlate, getPlateForDate, topUpQueue } from './plates';
-import { getPostId, plateNumberForPost, postTitle, rollover } from './posts';
+import {
+  getPostId,
+  hintOf,
+  plateForPost,
+  plateNumberForPost,
+  postTitle,
+  rollover,
+} from './posts';
 
 const test = createDevvitTest();
 const at = (iso: string): number => Date.parse(iso);
@@ -117,4 +124,21 @@ test('the scheduler never posts a rehearsal; the menu action can', async ({
 
 test('post titles', () => {
   expect(postTitle(generatePlate('2026-12-06'))).toBe('Plate № 14 · Sun 6 Dec');
+});
+
+test('a post’s plate comes from the lookup, with postData only a hint', async () => {
+  const a = await ensurePlate('2026-11-23');
+  const b = await ensurePlate('2026-11-24');
+  await redis.hSet(keys.plateByPost, { t3_a: String(a.number) });
+
+  expect(hintOf({ plate: a.number, date: a.date })).toBe(a.number);
+  expect(hintOf(undefined)).toBeNull();
+  expect(hintOf({ plate: 'x' })).toBeNull();
+
+  expect((await plateForPost('t3_a', a.number))?.number).toBe(a.number);
+  // A missing or wrong hint still finds the right plate.
+  expect((await plateForPost('t3_a', null))?.number).toBe(a.number);
+  expect((await plateForPost('t3_a', b.number))?.number).toBe(a.number);
+  // Not a plate post, whatever the hint says.
+  expect(await plateForPost('t3_none', b.number)).toBeNull();
 });

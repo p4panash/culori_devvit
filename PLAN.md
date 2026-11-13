@@ -1056,3 +1056,70 @@ After M5 you found no way to play a plate twice in r/Culori_dev: once finished, 
 | Where reset is allowed | Rehearsal plates anywhere, and real plates only outside r/Culori (`PUBLIC_SUBREDDIT`), so nobody can replay a live public plate for a better score. Moderators only |
 | After a reset | The view rebuilds when it next gets focus if it shows a finished run and the server has none, so tapping back into the post returns to the start screen; reopening the post also works. Mid-run resets need the post reopened (a focus rebuild there could also fire after a failed `/run/start`) |
 | Repost vs §9.3 | §9.3's rollover lock (`lock:post:{n}`) is shared, so a repost and a rollover can't post at the same instant |
+
+### 9.20 Play-test feedback on M5 (13 Nov 2026)
+
+| Item | Result |
+|---|---|
+| Full screen from the start | **Changes §9.16's "inline stays the default" for the run.** The post still opens inline on the start screen (a webview can't expand without a tap), but Play in the inline view calls `requestExpandedMode` with that tap and the run plays in the expanded view. The inline view asks the server to start the run and leaves a short-lived `culori:autoplay` flag; the expanded view starts round 1 if the server says the run started or the flag is fresh, so it skips its own start screen. If the host refuses to expand, the run plays inline as before. Collapsing mid-run still works (§9.16) |
+| Start screen vs the design | At 390×512 and 390×844 the built start screen renders like `design/lantern.html` (checked side by side in the harness). What differs on the phone is still to be found |
+| Leaderboard link | Now the design's quiet link (`--ink-2`, no underline); underlined in ink only while the wide board is open |
+| Next plate | Moved again (§9.21): under the standing line, inside the card |
+| Windows | Smaller with narrower mullions than the design: 100 px wide with 3 px gaps inline (was 112 / 4), at most 168 px with 4 px gaps expanded (was 220 / 7), 128 px on wide frames |
+| Tips "missing" | The tip code works (a first miss shows "How colours differ" in the harness). They're once per account (§9.11), and the play-test account used them up in M4. **Reset my run** now also clears `tip:*` (and `joined`, `onboarded`), folding in §9.11's "Reset my tutorial flags". Logged-in players now take seen tips from the server only, so a reset isn't undone by the device's local copy |
+
+### 9.21 Play-test feedback, round two (13 Nov 2026)
+
+| Item | Result |
+|---|---|
+| Splash replayed on focus | **Bug.** Every `focus` (alt-tab, the first click in the frame, How to play) refetches `/api/init`, and the new plate object made the start screen rebuild its colours and replay the entry. The view now keeps the plate object it has when the number is unchanged (plates are immutable), and the entry plays once per start screen. Checked in the harness: no entry animation runs after a focus or a How to play click |
+| Next plate | Under the standing line ("41st of 1,204 · …"), in the card. Result tray back to 124 px |
+| Full screen "from the hover" | **Not possible:** `requestExpandedMode` needs a trusted tap or click, and hover isn't one. Instead, a tap anywhere on the inline start screen's stage goes full screen (the start screen, no autoplay), and Play goes full screen and starts round 1 (§9.20) |
+| Desktop | The inline start screen is now one column at every width, so on a wide post the name and colours use the whole frame instead of the left half (the design's 720 × 512 frame split it). Desktop goes full screen the same way as phones; whether Reddit's desktop expanded view is a true full window or a large modal is a play-test item. Expanded still caps the game at 960 px wide (§5.2) |
+
+
+### 9.22 Full screen as the default (asked 13 Nov 2026)
+
+| Item | Result |
+|---|---|
+| Open full screen by default on mobile | **Not possible in Devvit 0.15.3.** `requestExpandedMode` "must be a trusted event" (a tap), and an entrypoint's config has only `entry`, `height` and `styles`; there is no default or auto-expand mode. (The docs site couldn't be fetched from here; this is from the installed types and the `devvit.json` schema.) So the first tap is the one that goes full screen: anywhere on the start screen or the result card, or Play, which also starts round 1 (§9.20–§9.21) |
+| The header toggle | **Superseded by §9.23** (both directions again). Was: **One way only.** Inline shows no expand button; expanded shows collapse. The header keeps at most two controls inline (menu) and three expanded. A run that is collapsed mid-way, or that the host refused to expand, keeps playing inline with no way back to full screen except reopening the post |
+
+### 9.23 Expand and collapse on the phone (play-test, 13 Nov 2026)
+
+| Item | Result |
+|---|---|
+| What the phone does | **Answers §9.16's open play-test item.** On mobile, collapsing doesn't return to the post's original inline document: the expanded document (`expanded.html`) stays and shrinks into the post. It still thought it was expanded (it read the mode only on `focus`, which doesn't fire there), so it kept the expanded layout (2×2 chips) and the collapse icon; a second tap hit "already inline" and only then switched. On desktop the expanded view is a separate modal and the inline document stays, as M4 assumed |
+| Fix | The mode is read from `devvit.webViewMode` (via `getWebViewMode`) on the host's immersive-mode message, on `resize`, on `focus` and on `visibilitychange`, and a collapse switches the layout at once. Reads of "expanded" are ignored for 1.5 s after the view collapses itself, in case the resize beats the host's update. When the same document goes full screen again, it resumes the run there (it can't wait for a `focus` that never comes), and starts round 1 if Play sent it |
+| The toggle (reverses §9.22) | Both ways again: the normal view has the expand button ("Full screen"), full screen has collapse ("Leave full screen"). A tap on the start screen, the result card or Play also goes full screen. What you wanted in §9.22 was one tap from full screen to the normal view, not the loss of the way back |
+| Re-expanding the same document | `requestExpandedMode` with the entry already loaded "may cause a reload" (its type docs). Either way works: a reload restores from the server and the banked clock |
+| Checked | In the harness with a stand-in for the host's mode value: full screen (2×2 on a four-chip plate) → one collapse tap → inline, one row, expand button → full screen again, 2×2. On the phone it is your play-test |
+
+
+### 9.24 Full-screen chips and the loading splash (play-test, 13 Nov 2026)
+
+| Item | Result |
+|---|---|
+| Chips in full screen | **Reverses §9.16's expanded 2×2.** Full screen on a phone now uses the inline layout: one row of three or four chips. The tray is `min(34cqh, 200px)` (was 40cqh), chips at most 168 px tall, minimum chip width 60 px (was 72), so four fit at 320 px; the stage gets the height. Wide frames (≥ 600 px, desktop) keep stage and tray side by side with 2×2 |
+| Loading splash | The static first paint (§3.1) was a grey "Culori" in an empty frame, which the expanded view shows while its script loads. It's now the start screen without colours or buttons: header space, the name at the start screen's size, ink and position (measured within 0–6 px of it at four sizes), and the tray band. When the game arrives the colours spring out of the name. Still no inline `<style>` (§9.16); viewport units, since there's no container yet |
+
+### 9.25 Loading splash, round two (13 Nov 2026)
+
+You didn't want §9.24's start-screen copy: the earlier centred name was fine, it just needed colour. The static first paint is now the name centred in the whole frame (ink, Fraunces) with the fourteen ring colours around it, as plain spans placed by the stylesheet: no script, no inline style, and a CSS breathing (scale and opacity, out of step) that stops under reduced motion. Hues are the default ring's (L 0.72, C 0.12) evenly from yellow at 12 o'clock; the start screen then turns its own set away from the day's answers (§9.8). The boot shows only while the script loads, so it can't know the plate.
+
+### 9.26 Splash felt too long (play-test, 13 Nov 2026)
+
+| Item | Result |
+|---|---|
+| Where the time went | The boot shows until the script has loaded and `/api/init` has answered (the start screen needs the plate). The start screen then played its own entry on top: colours springing out, letters rising, Play fading in at 800 ms, so Play was usable about 1.2 s after the splash ended |
+| Fix | The first start screen of a page follows the splash, which already shows the name and colours, so it skips the entry: colours in place, Play ready at once, only the slow drift continues. A later start screen (after a reset) still plays it. `/api/init` now reads the player count in parallel with the rest instead of after it. In the harness the start screen is interactive with no entry animation running |
+| Left | The rest is the webview start, the script (84 KB gzipped, §9.16) and the `/api/init` round trip on Devvit, which only the phone can measure. If it still drags, the next step is painting the start screen from `postData` (plate number and date are already in it, §3.2) before `/api/init` returns |
+
+### 9.27 Splash, faster still (13 Nov 2026)
+
+| Item | Result |
+|---|---|
+| Where the time went | `/api/init` only started once the game script (92 KB gzipped now) had downloaded and run, so the splash lasted script + server round trip back to back. On the server, `/api/init` (and every `/api/run/*` call) looked up post → plate number, then read the plate: two Redis round trips in a row before anything else |
+| Fix | `public/early.js`, a plain deferred script in `<head>` ahead of the game script, starts `/api/init` as soon as the page has parsed; `api.init` takes that response once (`globalThis.culoriInit`), later calls fetch as usual. It has to be a classic script: Vite folds a second module script into the game bundle, where it runs no earlier. It relies on Devvit's injected web view script (classic, in `<head>`) having patched `fetch` with the auth token, and starts nothing when `devvit` isn't there. Server: `plateForPost` reads the plate named by `postData.plate` alongside the post → plate lookup, which stays the authority (a wrong hint costs a second read, tested) |
+| Measured | Harness with 400 ms added to the script and to `/api/init`: start screen at about 630 ms instead of 1,260 ms, still one `/api/init` call |
+| Not done | Painting the start screen before `/api/init` returns: it needs the whole plate (the floating colours avoid the harmony answers, §9.8), which `postData` can't hold, and a played player would see the start screen flash before the result card. A per-post cache in local storage would help repeat visits only |

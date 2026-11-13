@@ -2,8 +2,9 @@
  * "Reset my run on this plate": a moderator's testing tool, so a plate can be
  * played again (PLAN §9.19). It deletes the run and undoes everything the
  * finish counted: the three boards, the fastest line, `dist`, `fin`, `plays`,
- * the streak day and a trophy won on this plate. `bestStreak` is left alone
- * (there's no history to recompute it from), and so are first-miss tips.
+ * the streak day and a trophy won on this plate, and it clears the
+ * first-miss tip flags so they show again. `bestStreak` is left alone
+ * (there's no history to recompute it from).
  *
  * Allowed on rehearsal plates anywhere, and on real plates only outside the
  * public subreddit, so nobody can replay a live plate there for a better
@@ -15,6 +16,7 @@ import { addDays, plateClosesAt } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 import { takeOffBoards } from './leaderboard';
+import { TIP_KINDS, tipField } from './runs';
 import { currentStreak, unmarkDay } from './streaks';
 import { trophyFor } from './trophies';
 
@@ -72,5 +74,8 @@ export const resetRun = async (
     }
   }
   await redis.del(key);
+  // Testing needs the first-miss tips again too (PLAN §9.11's planned
+  // "Reset my tutorial flags", folded in here).
+  await redis.hDel(keys.user(userId), [...TIP_KINDS.map(tipField), 'joined', 'onboarded']);
   return 'reset';
 };

@@ -58,8 +58,9 @@ button:focus-visible {
 }
 .app[data-mode='expanded'] {
   --hd-h: 48px;
-  --tray-h: 40cqh;
-  --chip-min: 72px;
+  /* One row of chips, as inline (PLAN §9.24); the stage takes the rest. */
+  --tray-h: min(34cqh, 200px);
+  --chip-min: 60px;
   --pad: 16px;
 }
 /* Expanded on desktop: reflow up to 960 px, centred (PLAN §5.2). */
@@ -263,18 +264,14 @@ button:focus-visible {
 /* Expanded: rows share the tray's height, at most 132 px each. */
 .app[data-mode='expanded'] .chips {
   height: 100%;
-  max-height: 274px;
+  max-height: 168px;
   grid-auto-rows: minmax(var(--chip-min), 1fr);
 }
 .app[data-mode='expanded'] .chips[data-n='4'] {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(2, minmax(var(--chip-min), 120px));
-  grid-auto-columns: auto;
-  align-content: center;
+  --chip-max: 96px;
 }
 .app[data-mode='expanded'] .chips[data-n='3'] {
   --chip-max: 112px;
-  align-content: center;
 }
 /* Wide (stage and tray side by side): 2×2, or a column of three. */
 @container app (min-width: 600px) {
@@ -594,7 +591,20 @@ button:focus-visible {
 }
 
 /* ---------------------------------------------------------------- start:
-   the name with the wheel's colours floating round it (PLAN §9.8) */
+   the name with the wheel's colours floating round it (PLAN §9.8). One
+   column at every width: on a wide post the colours spread across all of
+   it instead of half (§9.21). */
+.body-start {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.body-start .tray-start {
+  padding-block: 14px 18px;
+}
+.app[data-mode='inline'] .stage-hello,
+.app[data-mode='inline'] .stage-result {
+  cursor: zoom-in;
+}
 .stage-hello {
   display: grid;
   place-content: center;
@@ -731,22 +741,20 @@ button:focus-visible {
 .windows {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  width: 112px;
-  padding: 4px;
+  gap: 3px;
+  width: 100px;
+  padding: 3px;
   border-radius: 3px;
   background: var(--mullion);
 }
 .app[data-mode='expanded'] .windows {
-  width: min(62cqw, 220px);
-  gap: 7px;
-  padding: 7px;
+  width: min(42cqw, 168px);
+  gap: 4px;
+  padding: 4px;
 }
 @container app (min-width: 600px) {
   .windows {
-    width: min(30cqw, 150px);
-    gap: 5px;
-    padding: 5px;
+    width: min(24cqw, 128px);
   }
 }
 .win {
@@ -827,7 +835,7 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 32px;
+  min-height: 28px;
   padding: 0;
   border: 0;
   background: none;
@@ -903,43 +911,31 @@ button:focus-visible {
   background: var(--c);
   box-shadow: 0 0 6px 0 var(--c);
 }
-.result-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  max-width: 420px;
-}
+/* A quiet link under the buttons (design/frames.css .more). */
 .more {
-  min-height: 40px;
-  padding: 0 4px;
+  min-height: 34px;
+  padding: 0 16px;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--ink-2);
   font-size: 15px;
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-color: var(--hairline);
-  text-underline-offset: 4px;
+  font-weight: 500;
 }
 .more[aria-pressed='true'] {
+  color: var(--ink);
   font-weight: 800;
-  text-decoration-color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .countdown {
+  margin: -4px 0 0;
   color: var(--ink-2);
   font-size: 14px;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 @container app (min-width: 600px) {
   .tray-result .actions {
     grid-template-columns: 1fr;
-    max-width: 260px;
-  }
-  .tray-result .result-foot {
-    flex-direction: column;
     max-width: 260px;
   }
 }
@@ -950,15 +946,58 @@ button:focus-visible {
   font-size: 14px;
   text-align: center;
 }
+/* Static first paint (PLAN §3.1, §9.25): the name with the wheel's colours
+   round it, shown while the game script loads. No script and no inline
+   style: fourteen spans placed here, breathing with a CSS animation
+   (transform and opacity only), still under reduced motion. Hues are the
+   ring's at L 0.72, C 0.12, evenly spaced from yellow at 12 o'clock. */
 .boot {
+  position: relative;
   display: grid;
   place-items: center;
   height: 100%;
+  overflow: hidden;
   background: var(--ground);
-  color: var(--ink-2);
+}
+.boot-name {
+  position: relative;
+  color: var(--ink);
   font-family: var(--font-display);
-  font-size: 40px;
+  font-size: clamp(48px, 16vw, 92px);
   font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.boot-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 14px -3px var(--c);
+  translate: -50% -50%;
+  animation: boot-breathe 2.4s ease-in-out infinite alternate;
+}
+.boot-dot:nth-child(1) { --c: #A9AB4A; left: 86.0%; top: 50.0%; width: 22px; height: 22px; animation-delay: 0ms; }
+.boot-dot:nth-child(2) { --c: #C89E41; left: 85.4%; top: 71.5%; width: 12px; height: 12px; animation-delay: -431ms; }
+.boot-dot:nth-child(3) { --c: #DC9153; left: 72.4%; top: 76.6%; width: 18px; height: 18px; animation-delay: -862ms; }
+.boot-dot:nth-child(4) { --c: #E58773; left: 54.4%; top: 89.8%; width: 30px; height: 30px; animation-delay: -1293ms; }
+.boot-dot:nth-child(5) { --c: #E48397; left: 42.0%; top: 83.1%; width: 14px; height: 14px; animation-delay: -1724ms; }
+.boot-dot:nth-child(6) { --c: #D786BA; left: 20.1%; top: 78.1%; width: 20px; height: 20px; animation-delay: -255ms; }
+.boot-dot:nth-child(7) { --c: #C28DD8; left: 17.6%; top: 64.8%; width: 10px; height: 10px; animation-delay: -686ms; }
+.boot-dot:nth-child(8) { --c: #A497EA; left: 8.3%; top: 45.2%; width: 26px; height: 26px; animation-delay: -1117ms; }
+.boot-dot:nth-child(9) { --c: #7EA3F0; left: 17.6%; top: 35.2%; width: 16px; height: 16px; animation-delay: -1548ms; }
+.boot-dot:nth-child(10) { --c: #53AFE7; left: 27.9%; top: 16.0%; width: 24px; height: 24px; animation-delay: -79ms; }
+.boot-dot:nth-child(11) { --c: #22B8D1; left: 42.0%; top: 16.9%; width: 12px; height: 12px; animation-delay: -510ms; }
+.boot-dot:nth-child(12) { --c: #22BCB1; left: 64.2%; top: 12.3%; width: 20px; height: 20px; animation-delay: -941ms; }
+.boot-dot:nth-child(13) { --c: #54BC8D; left: 72.4%; top: 23.4%; width: 15px; height: 15px; animation-delay: -1372ms; }
+.boot-dot:nth-child(14) { --c: #82B668; left: 89.8%; top: 37.1%; width: 28px; height: 28px; animation-delay: -1803ms; }
+@keyframes boot-breathe {
+  from { scale: 0.85; opacity: 0.75; }
+  to { scale: 1.1; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-dot {
+    animation: none;
+  }
 }
 
 /* ---------------------------------------------------------------- panels:

@@ -29,13 +29,16 @@ import type { Plate } from '../../shared/types';
 import { api, type ApiResult } from './api';
 import { collapseView, expandView, webViewMode, type ViewMode } from './devvit';
 import {
+  clearAutoplay,
   clearClock,
   loadClock,
   loadPending,
   loadTips,
   saveClock,
   savePending,
+  saveAutoplay,
   saveTip,
+  takeAutoplay,
 } from './storage';
 
 type InitOk = Extract<InitResponse, { status: 'ok' }>;
@@ -118,6 +121,8 @@ export const useGame = (
   const tipsRef = useRef<Set<string>>(new Set());
   /** True while a panel or the menu covers the run; the clock stays stopped. */
   const holdRef = useRef(false);
+  /** When this view last collapsed itself; stale "expanded" reads are ignored. */
+  const collapsedAtRef = useRef(0);
 
   useEffect(() => {
     runRef.current = run;
@@ -180,9 +185,12 @@ export const useGame = (
         setBoot({ kind: 'no-plate' });
         return;
       }
-      const { plate } = d;
+      // Plates are immutable: keep the object this view already has, so a
+      // refetch on focus doesn't look like a new plate to the screens (the
+      // start screen would replay its entry, §9.21).
+      const same = plateRef.current?.number === d.plate.number;
+      const plate = same && plateRef.current !== null ? plateRef.current : d.plate;
       setServerRun(d.run);
-      const same = plateRef.current?.number === plate.number;
       plateRef.current = plate;
       onlineRef.current = d.user !== null;
 
@@ -208,17 +216,29 @@ export const useGame = (
         d.user !== null && d.run === null && local.status === 'done';
       if (!force && same && !wiped && picks.length <= local.results.length) {
         // Nothing new on the server; keep the round on screen as it is.
-        setBoot({ kind: 'ok', ...infoOf(d) });
+        setBoot({ kind: 'ok', ...infoOf(d), plate });
         return;
       }
       if (local.status === 'feedback' && !force) return;
 
-      tipsRef.current = new Set([...d.tipsSeen, ...loadTips()]);
+      // Logged in, the server's record decides (a moderator reset clears it,
+      // PLAN §9.19); logged out, this device's.
+      tipsRef.current = new Set(
+        d.user === null ? [...d.tipsSeen, ...loadTips()] : d.tipsSeen
+      );
       let state = runReducer(createRun(plate), {
         type: 'restore',
         picks,
         roundMs: loadClock(plate.number, picks.length),
       });
+      // Play in the inline view opened this one: go straight to round 1
+      // (PLAN §9.20). The inline view already asked the server to start.
+      if (!started && state.status === 'ready' && takeAutoplay(plate.number)) {
+        if (d.user !== null) {
+          await Promise.race([api.start(), wait(START_TIMEOUT_MS)]);
+        }
+        started = true;
+      }
       if (started && state.status === 'ready') {
         state = runReducer(state, { type: 'start' });
       }
@@ -227,7 +247,7 @@ export const useGame = (
       setShown(picks.length);
       setFresh(null);
       setEpoch((e) => e + 1);
-      setBoot({ kind: 'ok', ...infoOf(d) });
+      setBoot({ kind: 'ok', ...infoOf(d), plate });
     },
     [apply]
   );
@@ -297,6 +317,28 @@ export const useGame = (
     }
     apply(runReducer(runRef.current, { type: 'start' }));
   }, [apply]);
+
+  /**
+   * Play from the inline view (PLAN §9.20): open the expanded view and let
+   * it run the plate. Needs the tap's trusted event. Returns false if the
+   * host refused, so the caller plays inline instead.
+   */
+  const playExpanded = useCallback(
+    (event: MouseEvent): boolean => {
+      const plate = plateRef.current;
+      if (runRef.current.status !== 'ready' || plate === null) return false;
+      saveAutoplay(plate.number);
+      awayRef.current = true;
+      if (!expandView(event)) {
+        awayRef.current = false;
+        clearAutoplay();
+        return false;
+      }
+      if (onlineRef.current) void api.start();
+      return true;
+    },
+    []
+  );
 
   const drawn = useCallback(() => {
     apply(runReducer(runRef.current, { type: 'drawn', at: performance.now() }));
@@ -375,7 +417,12 @@ export const useGame = (
   const collapse = useCallback(
     (event: MouseEvent) => {
       bankClock();
-      if (!collapseView(event)) setMode('inline');
+      // On mobile this same document stays and shrinks to the post, so the
+      // layout must switch now, in one tap (PLAN §9.23). Throwing means it
+      // already is inline.
+      collapseView(event);
+      collapsedAtRef.current = Date.now();
+      setMode('inline');
     },
     [bankClock]
   );
@@ -388,6 +435,7 @@ export const useGame = (
 
   useEffect(() => {
     const onVisibility = () => {
+      setMode(webViewMode(entry));
       const now = performance.now();
       if (document.hidden) {
         bankClock();
@@ -419,14 +467,55 @@ export const useGame = (
     };
     const onHide = () => bankClock();
     document.addEventListener('visibilitychange', onVisibility);
+    // The host updates `devvit.webViewMode` and posts an immersive-mode
+    // message when the mode changes; on mobile the same document goes from
+    // expanded to inline and back without a `focus` (PLAN §9.23). A resize
+    // comes with every change, so it is the backstop.
+    const onModeChange = () => {
+      const m = webViewMode(entry);
+      // The resize from our own collapse can arrive before the host updates
+      // its mode; don't let that undo the collapse.
+      if (m === 'expanded' && Date.now() - collapsedAtRef.current < 1500) return;
+      setMode(m);
+      if (awayRef.current && m === 'expanded') {
+        // This document is the one that went full screen: carry on here,
+        // starting round 1 if Play sent it (PLAN §9.20).
+        awayRef.current = false;
+        const plate = plateRef.current;
+        if (
+          runRef.current.status === 'ready' &&
+          plate !== null &&
+          takeAutoplay(plate.number)
+        ) {
+          void play();
+        } else if (!holdRef.current) {
+          apply(
+            runReducer(runRef.current, { type: 'resume', at: performance.now() })
+          );
+        }
+      }
+    };
+    const onMessage = (ev: MessageEvent) => {
+      const data: unknown = ev.data;
+      if (typeof data !== 'object' || data === null) return;
+      if (Reflect.get(data, 'type') !== 'devvit-message') return;
+      const inner: unknown = Reflect.get(data, 'data');
+      if (typeof inner !== 'object' || inner === null) return;
+      if (Reflect.get(inner, 'immersiveModeEvent') === undefined) return;
+      onModeChange();
+    };
     window.addEventListener('focus', onFocus);
     window.addEventListener('pagehide', onHide);
+    window.addEventListener('message', onMessage);
+    window.addEventListener('resize', onModeChange);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('message', onMessage);
+      window.removeEventListener('resize', onModeChange);
     };
-  }, [apply, bankClock, entry, load]);
+  }, [apply, bankClock, entry, load, play]);
 
   // Bank the round clock now and then, so a view closed without warning
   // still resumes close to where it was.
@@ -447,6 +536,7 @@ export const useGame = (
     actions: {
       hold,
       markSubscribed,
+      playExpanded,
       play,
       drawn,
       pick,

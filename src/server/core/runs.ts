@@ -149,9 +149,9 @@ export type PickResult = {
   tip: TipKind | null;
 };
 
-const tipField = (kind: TipKind): string => `tip:${kind}`;
+export const tipField = (kind: TipKind): string => `tip:${kind}`;
 
-const TIP_KINDS: readonly TipKind[] = [
+export const TIP_KINDS: readonly TipKind[] = [
   'match',
   'bridge',
   'triangle',

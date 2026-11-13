@@ -27,9 +27,9 @@ const messageOf = (body: unknown, fallback: string): string => {
   return fallback;
 };
 
-const call = async <T>(path: string, body?: object): Promise<ApiResult<T>> => {
-  try {
-    const res = await fetch(
+const call = <T>(path: string, body?: object): Promise<ApiResult<T>> =>
+  read<T>(
+    fetch(
       path,
       body === undefined
         ? undefined
@@ -38,7 +38,12 @@ const call = async <T>(path: string, body?: object): Promise<ApiResult<T>> => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
           }
-    );
+    )
+  );
+
+const read = async <T>(response: Promise<Response>): Promise<ApiResult<T>> => {
+  try {
+    const res = await response;
     if (!res.ok) {
       const err: unknown = await res.json().catch(() => null);
       return { ok: false, status: res.status, message: messageOf(err, res.statusText) };
@@ -55,7 +60,14 @@ const call = async <T>(path: string, body?: object): Promise<ApiResult<T>> => {
 };
 
 export const api = {
-  init: () => call<InitResponse>('/api/init'),
+  init: () => {
+    // The first call takes the request `public/early.js` started (PLAN §9.27).
+    const early = globalThis.culoriInit;
+    globalThis.culoriInit = undefined;
+    return early === undefined
+      ? call<InitResponse>('/api/init')
+      : read<InitResponse>(early);
+  },
   start: () => call<StartResponse>('/api/run/start', {}),
   pick: (req: PickRequest) => call<PickResponse>('/api/run/pick', req),
   board: (tab: BoardTab) =>

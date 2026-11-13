@@ -34,12 +34,28 @@ const layout = (hexes: readonly string[]): Blob[] =>
 
 const CENTRE = { left: '50%', top: '46%' };
 
+/**
+ * The first start screen of a page follows the loading splash, which
+ * already shows the name and the colours, so it skips its entry and Play is
+ * ready at once (PLAN §9.26). Later ones (after a reset) play it.
+ */
+let afterSplash = true;
+
 export const StartScreen = ({
   info,
   onPlay,
+  onPlayExpanded,
+  onExpand,
 }: {
   info: Info;
   onPlay: () => Promise<void>;
+  /**
+   * Inline only: open the full-screen view to play (PLAN §9.20). False when
+   * the host refused, and the run plays inline.
+   */
+  onPlayExpanded: ((event: MouseEvent) => boolean) | null;
+  /** Inline only: a tap anywhere else on the screen goes full screen. */
+  onExpand: ((event: MouseEvent) => void) | null;
 }) => {
   const { plate } = info;
   const ring = plateRing(plate);
@@ -47,6 +63,8 @@ export const StartScreen = ({
     () => layout(floatingHues(plate, BLOB_SIZES.length).map((h) => ringHex(ring, h))),
     [plate, ring]
   );
+  /** The entry plays once per screen, never again on a re-render. */
+  const entered = useRef(false);
   const [busy, setBusy] = useState(false);
   const [how, setHow] = useState(false);
   const stage = useRef<HTMLElement>(null);
@@ -59,11 +77,14 @@ export const StartScreen = ({
   // Entry, then a slow drift each, all out of step (design/frames.js).
   useEffect(() => {
     if (reducedMotion()) return;
+    const first = !entered.current && !afterSplash;
+    entered.current = true;
+    afterSplash = false;
     const out: Animation[] = [];
     blobEls.current.forEach((el, i) => {
       const b = blobs[i];
       if (el === null || b === undefined) return;
-      el.animate(
+      if (first) el.animate(
         [
           { ...CENTRE, scale: 0 },
           { left: `${b.x}%`, top: `${b.y}%`, scale: 1 },
@@ -93,6 +114,12 @@ export const StartScreen = ({
         );
       }
     });
+    if (!first) {
+      loops.current = out;
+      return () => {
+        for (const a of out) a.cancel();
+      };
+    }
     [...(word.current?.children ?? [])].forEach((l, i) =>
       l.animate(
         [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
@@ -125,8 +152,10 @@ export const StartScreen = ({
     return () => io.disconnect();
   }, []);
 
-  const start = async () => {
+  const start = async (event: MouseEvent) => {
     if (busy) return;
+    // The tap must reach the host while it's still a trusted event.
+    if (onPlayExpanded !== null && onPlayExpanded(event)) return;
     setBusy(true);
     if (!reducedMotion()) {
       for (const a of loops.current) a.cancel();
@@ -153,8 +182,12 @@ export const StartScreen = ({
   };
 
   return (
-    <main className="body">
-      <section ref={stage} className="stage stage-hello">
+    <main className="body body-start">
+      <section
+        ref={stage}
+        className="stage stage-hello"
+        onClick={onExpand === null ? undefined : (e) => onExpand(e.nativeEvent)}
+      >
         <div className="blobs" aria-hidden="true">
           {blobs.map((b, i) => (
             <span
@@ -190,7 +223,7 @@ export const StartScreen = ({
           className="play"
           type="button"
           disabled={busy}
-          onClick={() => void start()}
+          onClick={(e) => void start(e.nativeEvent)}
         >
           Play
         </button>

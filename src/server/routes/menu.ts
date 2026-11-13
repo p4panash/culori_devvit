@@ -100,7 +100,7 @@ menu.post('/reset-my-run', async (c) => {
     return c.json<UiResponse>({
       showToast:
         result === 'reset'
-          ? 'Your run is reset. Close the post and open it again to play.'
+          ? 'Your run and tips are reset. Tap the post (or reopen it) to play again.'
           : 'You have no run on this plate',
     });
   } catch (error) {

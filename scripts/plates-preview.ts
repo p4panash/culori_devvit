@@ -2,7 +2,8 @@
  * `npm run plates:preview [-- --from YYYY-MM-DD --days N --out FILE]`
  *
  * Writes an HTML contact sheet of upcoming plates (PLAN §3.3): every round's
- * colours, ΔE or δ, predicted versus target success, and validator warnings.
+ * colours, ΔE or δ, designed and predicted versus target success, and
+ * validator warnings.
  * Defaults: 28 plates from today or the epoch, whichever is later, written to
  * dist/plates-preview.html.
  *
@@ -11,7 +12,12 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { EPOCH, SHAPE_CALENDAR, TARGET_TOLERANCE } from '../src/shared/config';
+import {
+  EPOCH,
+  ROUND_TOLERANCE,
+  SHAPE_CALENDAR,
+  TARGET_TOLERANCE,
+} from '../src/shared/config';
 import {
   deltaEOKHex,
   hueGapDeltaE,
@@ -134,7 +140,9 @@ const roundCard = (r: Round, issues: Issue[]): string => {
     r.kind === 'match'
       ? `${r.slot} · match ${r.tier}`
       : `${r.slot} · ${r.shape} S${r.scaffold}${r.slot === 12 ? ' · finale' : ''}`;
-  const off = Math.abs(r.predicted - r.target);
+  // Harmony rounds are judged on their design (PLAN §9.5); match on the round.
+  const judged = r.kind === 'harmony' ? r.designed : r.predicted;
+  const off = Math.abs(judged - r.target);
   const cls =
     off > TARGET_TOLERANCE
       ? 'bad'
@@ -145,7 +153,7 @@ const roundCard = (r: Round, issues: Issue[]): string => {
   return `<article class="round ${r.kind}${r.slot === 12 ? ' finale' : ''}">
   <header>${esc(head)}</header>
   ${r.kind === 'match' ? matchBody(r) : harmonyBody(r)}
-  <div class="pred ${cls}">predicted <b>${pct(r.predicted)}</b> · target ${pct(r.target)}</div>
+  <div class="pred ${cls}">${r.kind === 'harmony' ? `design <b>${pct(r.designed)}</b> · as drawn ${pct(r.predicted)}` : `predicted <b>${pct(r.predicted)}</b>`} · target ${pct(r.target)}</div>
   ${mine.map((i) => `<div class="issue ${i.level}">${i.level === 'error' ? '✗' : '!'} ${esc(i.message)}</div>`).join('')}
 </article>`;
 };
@@ -190,8 +198,13 @@ const slotRows = Array.from({ length: 12 }, (_, s) => {
   );
   const mean = (f: (r: Round) => number): number =>
     rs.reduce((a, r) => a + f(r), 0) / Math.max(1, rs.length);
-  const worst = Math.max(...rs.map((r) => Math.abs(r.predicted - r.target)));
-  return `<tr><td>${s + 1}</td><td>${pct(mean((r) => r.target))}</td><td>${pct(mean((r) => r.predicted))}</td><td>${(worst * 100).toFixed(1)}</td></tr>`;
+  const judged = (r: Round): number =>
+    r.kind === 'harmony' ? r.designed : r.predicted;
+  const worst = Math.max(...rs.map((r) => Math.abs(judged(r) - r.target)));
+  const worstDrawn = Math.max(
+    ...rs.map((r) => Math.abs(r.predicted - r.target))
+  );
+  return `<tr><td>${s + 1}</td><td>${pct(mean((r) => r.target))}</td><td>${pct(mean(judged))}</td><td>${(worst * 100).toFixed(1)}</td><td>${(worstDrawn * 100).toFixed(1)}</td></tr>`;
 }).join('');
 
 const dayRows = DAY_NAMES.map((name, wd) => {
@@ -258,9 +271,9 @@ td, th { border-bottom: 1px solid var(--line); padding: 3px 10px 3px 0; text-ali
 </head>
 <body>
 <h1>Plate contact sheet</h1>
-<p class="lede">${entries.length} plates from ${from}, generator v${entries[0]?.plate.generatorVersion ?? '?'}. Every plate shown passed validation (${errors} errors, ${warnings} warnings, ${attempts} regenerations in total). Match chips show ΔE_OK × 100 from the goal; harmony chips show their hue offset from the socket. The answer is outlined. Predicted success is the simulated observer (2,000 trials); green within 70% of the ±${TARGET_TOLERANCE * 100}-point tolerance, amber near its edge. Ring opacity hints at the scaffold (S0 lit, S1 faded, S2+ hidden); the real fog and dot-only views are M4.</p>
+<p class="lede">${entries.length} plates from ${from}, generator v${entries[0]?.plate.generatorVersion ?? '?'}. Every plate shown passed validation (${errors} errors, ${warnings} warnings, ${attempts} regenerations in total). Match chips show ΔE_OK × 100 from the goal; harmony chips show their hue offset from the socket. The answer is outlined. Predicted success is the simulated observer (2,000 trials). Harmony rounds show the design (averaged over every valid answer position, which is what δ is solved on and what must be within ±${TARGET_TOLERANCE * 100}) and the round as drawn (within ±${ROUND_TOLERANCE * 100}); expected lit uses the round as drawn. Green within 70% of the ±${TARGET_TOLERANCE * 100}-point tolerance, amber near its edge. Ring opacity hints at the scaffold (S0 lit, S1 faded, S2+ hidden); the real fog and dot-only views are M4.</p>
 <div class="tables">
-<table><thead><tr><th>Slot</th><th>Target</th><th>Mean predicted</th><th>Worst miss (pts)</th></tr></thead><tbody>${slotRows}</tbody></table>
+<table><thead><tr><th>Slot</th><th>Target</th><th>Mean design</th><th>Worst miss (pts)</th><th>Worst as drawn</th></tr></thead><tbody>${slotRows}</tbody></table>
 <table><thead><tr><th>Day</th><th>R11</th><th>R11 δ</th><th>Finale</th><th>Finale δ</th><th>Expected lit</th></tr></thead><tbody>${dayRows}</tbody></table>
 </div>
 ${entries.map(plateSection).join('\n')}

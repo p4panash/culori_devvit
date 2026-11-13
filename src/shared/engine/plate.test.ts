@@ -9,6 +9,7 @@ import {
   EPOCH,
   FINALE_SCAFFOLD,
   FINALE_SLOT,
+  ROUND_TOLERANCE,
   SHAPE_CALENDAR,
   TARGET_TOLERANCE,
   weekScaffold,
@@ -83,7 +84,7 @@ describe('determinism', () => {
   it('golden: Plate № 1 is frozen (if this fails, bump GENERATOR_VERSION)', () => {
     const plate = generatePlate(EPOCH);
     expect(sha(JSON.stringify(plate))).toBe(
-      '5d939d69d0a3f8c391d111e8948986a795ed9f06febfdf77a7e07a6dccd85324'
+      '147f45d9fe40a0c8cdd6e90ea362cba84b6e2e8a953a05cecd0b999a56e4749e'
     );
   });
 });
@@ -201,13 +202,22 @@ describe('Square week, 7–13 Dec (PLAN §9.4)', () => {
     ]);
   });
 
-  it('keeps every round within tolerance of its slot target', () => {
+  it('keeps each design within ±7 of target and each drawn round within ±15', () => {
     for (const p of week) {
       for (const r of p.rounds) {
-        expect(
-          Math.abs(r.predicted - r.target),
-          `${p.date} r${r.slot}`
-        ).toBeLessThanOrEqual(TARGET_TOLERANCE);
+        const at = `${p.date} r${r.slot}`;
+        if (r.kind === 'match') {
+          expect(Math.abs(r.predicted - r.target), at).toBeLessThanOrEqual(
+            TARGET_TOLERANCE
+          );
+        } else {
+          expect(Math.abs(r.designed - r.target), at).toBeLessThanOrEqual(
+            TARGET_TOLERANCE
+          );
+          expect(Math.abs(r.predicted - r.target), at).toBeLessThanOrEqual(
+            ROUND_TOLERANCE
+          );
+        }
       }
     }
   });

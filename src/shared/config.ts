@@ -198,8 +198,19 @@ export const OBSERVER = {
   tuneTrials: 600,
 };
 
-/** Predicted success must be within this of the slot target (PLAN §2.5). */
+/**
+ * Predicted success must be within this of the slot target (PLAN §2.5). For
+ * harmony rounds it applies to the designed success, averaged over answer
+ * positions (PLAN §9.5).
+ */
 export const TARGET_TOLERANCE = 0.07;
+
+/**
+ * Backstop for a harmony round as drawn: its own predicted success must be
+ * within this of the target, which rejects only the extreme position draws
+ * (PLAN §9.5).
+ */
+export const ROUND_TOLERANCE = 0.15;
 
 /** Answers must cover at least `minZones` of `zones` HSL hue zones (PLAN §3.3). */
 export const VARIETY = { zones: 6, minZones: 5 };

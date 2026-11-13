@@ -10,6 +10,7 @@ import {
   MATCH_BANDS,
   ROUND_COUNT,
   SEPARATION,
+  ROUND_TOLERANCE,
   TARGET_TOLERANCE,
   VARIETY,
   chipCountFor,
@@ -26,6 +27,7 @@ import {
 import type { HarmonyRound, MatchRound, Plate, Round, Swatch } from '../types';
 import { plateSeed } from './calendar';
 import { predictRound } from './observer';
+import { designedRate } from './rounds/harmony';
 import { medoidIndex } from './rounds/match';
 import { completions, shapeDef, validPositions } from './rounds/shapes';
 
@@ -252,14 +254,32 @@ const checkPredicted = (r: Round, seed: string, out: Issue[]): void => {
       message: `stored prediction ${r.predicted} ≠ recomputed ${p}`,
     });
   }
-  if (Math.abs(p - r.target) > TARGET_TOLERANCE + EPS) {
+  const off = (label: string, x: number, tol: number): void => {
+    if (Math.abs(x - r.target) <= tol + EPS) return;
     out.push({
       level: 'error',
       check: 'predicted',
       slot: r.slot,
-      message: `predicted ${(p * 100).toFixed(1)}% vs target ${(r.target * 100).toFixed(1)}% (±${TARGET_TOLERANCE * 100})`,
+      message: `${label} ${(x * 100).toFixed(1)}% vs target ${(r.target * 100).toFixed(1)}% (±${Math.round(tol * 100)})`,
+    });
+  };
+  if (r.kind === 'match') {
+    off('predicted', p, TARGET_TOLERANCE);
+    return;
+  }
+  // Harmony (PLAN §9.5): the design, averaged over answer positions, must hit
+  // the target; the round as drawn only has to stay inside the backstop.
+  const d = designedRate(r, seed);
+  if (d !== r.designed) {
+    out.push({
+      level: 'error',
+      check: 'structure',
+      slot: r.slot,
+      message: `stored design ${r.designed} ≠ recomputed ${d}`,
     });
   }
+  off('designed', d, TARGET_TOLERANCE);
+  off('predicted', p, ROUND_TOLERANCE);
 };
 
 const checkStructure = (plate: Plate, out: Issue[]): void => {

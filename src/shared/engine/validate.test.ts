@@ -140,6 +140,46 @@ describe('validator', () => {
     expect(errorsOf(p)).toContain('structure');
   });
 
+  it('structure: rejects a stored design that does not reproduce', () => {
+    const p = replaceRound(clone(base), 5, (r) =>
+      r.kind === 'harmony' ? { ...r, designed: r.designed + 0.01 } : r
+    );
+    expect(errorsOf(p)).toContain('structure');
+  });
+
+  it('predicted: harmony targets the design; the drawn round has ±15 (PLAN §9.5)', () => {
+    // Find a round whose drawn answer position is much easier or harder than
+    // its design, then put the target on the design: still valid. Move the
+    // target to where the design is in tolerance but the round is not.
+    const plates = ['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13'].map(
+      (d) => generatePlate(d)
+    );
+    const found = plates.flatMap((p) =>
+      p.rounds
+        .filter(
+          (r): r is HarmonyRound =>
+            r.kind === 'harmony' && Math.abs(r.predicted - r.designed) > 0.09
+        )
+        .map((r) => ({ p, r }))
+    )[0];
+    if (found === undefined)
+      throw new Error('no round with a wide position gap');
+    const { p, r } = found;
+    const onDesign = replaceRound(clone(p), r.slot, (x) => ({
+      ...x,
+      target: r.designed,
+    }));
+    expect(errorsOf(onDesign)).not.toContain('predicted');
+    // Shift the target 7 points away from the drawn round: design still within
+    // ±7, drawn round now beyond ±15.
+    const away = r.designed + 0.07 * Math.sign(r.designed - r.predicted);
+    const off = replaceRound(clone(p), r.slot, (x) => ({ ...x, target: away }));
+    const issues = validatePlate(off).issues.filter(
+      (i) => i.check === 'predicted'
+    );
+    expect(issues.map((i) => i.message.split(' ')[0])).toEqual(['predicted']);
+  });
+
   it('structure: rejects a featured colour that is not the finale answer', () => {
     expect(errorsOf({ ...clone(base), featured: '#123456' })).toContain(
       'structure'

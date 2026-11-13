@@ -58,6 +58,12 @@ export type HarmonyRound = RoundBase & {
   socket: number;
   /** Hue gap δ in degrees between neighbouring chips. */
   delta: number;
+  /**
+   * Simulated success averaged over every valid answer position at this δ
+   * (PLAN §9.5). δ is solved on this, so spacing says nothing about where the
+   * answer sits; `predicted` is the round as drawn.
+   */
+  designed: number;
 };
 
 export type Round = MatchRound | HarmonyRound;

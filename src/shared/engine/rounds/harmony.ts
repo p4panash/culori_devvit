@@ -7,7 +7,7 @@ import { HUE_GAP, OBSERVER } from '../../config';
 import { normalizeHue, oklchToOklab } from '../../color/oklab';
 import { createRng, randInt, shuffle, type Rng } from '../../rng';
 import type { HarmonyRound, Ring, Scaffold, Shape, Swatch } from '../../types';
-import { predictRound, simulateHarmony } from '../observer';
+import { predictRound, roundRate, simulateHarmony } from '../observer';
 import { solveDiscrete } from '../solve';
 import { makeSwatch, round4 } from '../swatch';
 import { runOffsets, shapeDef, validPositions } from './shapes';
@@ -26,6 +26,50 @@ export type HarmonyParams = {
 
 const ringSwatch = (ring: Ring, h: number): Swatch | null =>
   makeSwatch({ l: ring.l, c: ring.c, h });
+
+/**
+ * Simulated success of a harmony layout averaged over every valid answer
+ * position at δ, each position with the same noise (common random numbers).
+ * Solving δ on this rather than on the drawn position stops spacing from
+ * revealing the answer's place in the run (PLAN §9.5).
+ */
+export const designedSuccess = (
+  r: {
+    shape: Shape;
+    ring: Ring;
+    corners: readonly number[];
+    socket: number;
+    delta: number;
+    scaffold: Scaffold;
+    chipCount: number;
+  },
+  trials: number,
+  seed: string
+): number => {
+  const def = shapeDef(r.shape);
+  const ok = validPositions(def, r.corners, r.socket, r.chipCount, r.delta);
+  if (ok.length === 0) return 0;
+  let sum = 0;
+  for (const pos of ok) {
+    const labs = runOffsets(r.chipCount, pos, r.delta).map((o) =>
+      oklchToOklab({ l: r.ring.l, c: r.ring.c, h: r.socket + o })
+    );
+    sum += simulateHarmony(
+      r.ring,
+      r.socket,
+      labs,
+      pos,
+      r.scaffold,
+      trials,
+      createRng(seed)
+    );
+  }
+  return sum / ok.length;
+};
+
+/** Seed for a round's stored designed success. The validator uses it too. */
+export const designSeed = (plateSeed: string, slot: number): string =>
+  `${plateSeed}:design:${slot}`;
 
 /**
  * One harmony round, or null if no layout fits (the plate then regenerates).
@@ -64,22 +108,16 @@ export const generateHarmonyRound = (
   }
 
   const tuneSeed = `${p.plateSeed}:tune:${p.slot}`;
-  const success = (delta: number): number => {
-    const l = layout(delta);
-    if (l === null) return 0;
-    const labs = l.hues.map((h) =>
-      oklchToOklab({ l: p.ring.l, c: p.ring.c, h })
-    );
-    return simulateHarmony(
-      p.ring,
-      socket,
-      labs,
-      l.answer,
-      p.scaffold,
-      OBSERVER.tuneTrials,
-      createRng(tuneSeed)
-    );
+  const geometry = {
+    shape: p.shape,
+    ring: p.ring,
+    corners: known,
+    socket,
+    scaffold: p.scaffold,
+    chipCount: p.chipCount,
   };
+  const success = (delta: number): number =>
+    designedSuccess({ ...geometry, delta }, OBSERVER.tuneTrials, tuneSeed);
   const delta = deltas[solveDiscrete(deltas, p.target, success)];
   if (delta === undefined) return null;
   const chosen = layout(delta);
@@ -122,6 +160,32 @@ export const generateHarmonyRound = (
     answer: order.indexOf(chosen.answer),
     target: p.target,
     predicted: 0,
+    designed: 0,
   };
-  return { ...round, predicted: predictRound(round, p.plateSeed) };
+  return {
+    ...round,
+    predicted: predictRound(round, p.plateSeed),
+    designed: designedRate(round, p.plateSeed),
+  };
 };
+
+/**
+ * The stored designed success of a finished round, at full trials, from its
+ * stored geometry (rounded corners and socket). The validator recomputes it.
+ */
+export const designedRate = (r: HarmonyRound, plateSeed: string): number =>
+  roundRate(
+    designedSuccess(
+      {
+        shape: r.shape,
+        ring: r.ring,
+        corners: r.corners.map((c) => c.h),
+        socket: r.socket,
+        delta: r.delta,
+        scaffold: r.scaffold,
+        chipCount: r.choices.length,
+      },
+      OBSERVER.trials,
+      designSeed(plateSeed, r.slot)
+    )
+  );

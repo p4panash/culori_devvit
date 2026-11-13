@@ -144,11 +144,22 @@ describe('square rounds', () => {
     }
   });
 
+  it('do not let spacing reveal the answer’s place in the run (PLAN §9.5)', () => {
+    // Where geometry allows every position, δ is solved without knowing the
+    // drawn one, so tight runs put the answer at an end about half the time
+    // (2 of 4 positions), not almost always as when δ was solved per position.
+    const tight = rounds.filter((r) => r.choices.length === 4 && r.delta <= 25);
+    const ends = tight.filter((r) => {
+      const p = runPosition(r);
+      return p === 0 || p === 3;
+    }).length;
+    expect(tight.length).toBeGreaterThanOrEqual(20);
+    expect(ends / tight.length).toBeGreaterThan(0.3);
+    expect(ends / tight.length).toBeLessThan(0.7);
+  });
+
   it('put the answer at every run position, ends included', () => {
     // Geometry allows any position up to δ 25.7° (four chips) or 36° (three).
-    // The δ solver then couples spacing and position: a middle answer at
-    // small δ is too hard for low targets, so tight runs tend to have the
-    // answer at an end and wide runs in the middle (PLAN §9.4).
     for (const n of [3, 4]) {
       const mine = rounds.filter((r) => r.choices.length === n);
       const seen = new Set(mine.map(runPosition));

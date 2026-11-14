@@ -22,6 +22,9 @@
   --form-ink: #eceeef;
   --form-muted: #8d9396;
   --form-error: #ff8a80;
+  --medal-1: #e6b84a;
+  --medal-2: #c4cacd;
+  --medal-3: #cf8d5a;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
@@ -40,6 +43,9 @@
     --form-ink: #16181a;
     --form-muted: #5d6265;
     --form-error: #b3261e;
+  --medal-1: #a37600;
+  --medal-2: #7e868b;
+  --medal-3: #9a5a2b;
     color-scheme: light;
   }
 }
@@ -58,5 +64,8 @@
   --form-ink: #16181a;
   --form-muted: #5d6265;
   --form-error: #b3261e;
+  --medal-1: #a37600;
+  --medal-2: #7e868b;
+  --medal-3: #9a5a2b;
   color-scheme: light;
 }

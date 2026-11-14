@@ -2,7 +2,8 @@
  * The result card (PLAN §2.8, §9.13, §9.15): today's twelve windows lighting
  * in order, then the score as a sticker with `10/12 in 1:48` and the streak
  * (and, on a won Sunday, the week's trophy as its last line). One result
- * line, the standing, Share and Name this colour, and the Leaderboard link.
+ * line, the standing, Share (a card: comment or share sheet) and Name this
+ * colour (the name sheet), and the Leaderboard link.
  * It is also the played state on a later visit, with the countdown.
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -12,9 +13,10 @@ import { resultLine } from '../../shared/lines';
 import type { RunState } from '../../shared/engine/runReducer';
 import type { Plate } from '../../shared/types';
 import { api } from '../state/api';
-import { askLogin, toast } from '../state/devvit';
+import { askLogin } from '../state/devvit';
 import type { Info } from '../state/useGame';
 import { Avatar, ShapeGlyph } from './bits';
+import { ShareCard } from './ShareCard';
 import { SHAPE_NAME, clockText, countdownText, fmt, ordinal } from './copy';
 
 const answerHex = (plate: Plate, i: number): string => {
@@ -65,6 +67,8 @@ export const ResultCard = ({
   board,
   onBoard,
   onExpand,
+  onName,
+  onShared,
 }: {
   info: Info;
   run: RunState;
@@ -76,7 +80,11 @@ export const ResultCard = ({
   onBoard: () => void;
   /** Inline only: a tap on the card (not its buttons) goes full screen. */
   onExpand: ((event: MouseEvent) => void) | null;
+  /** Opens the name sheet (PLAN §9.13). */
+  onName: () => void;
+  onShared: (permalink: string) => void;
 }) => {
+  const [sharing, setSharing] = useState(false);
   const { plate } = info;
   const loggedIn = info.user !== null;
   const today = useToday();
@@ -154,14 +162,14 @@ export const ResultCard = ({
             <button
               className="act act-primary"
               type="button"
-              onClick={() => toast('Sharing your grid to the comments comes next update')}
+              onClick={() => setSharing(true)}
             >
               Share
             </button>
             <button
               className="act"
               type="button"
-              onClick={() => toast('Naming the colour opens next update')}
+              onClick={onName}
             >
               <span className="act-swatch" style={{ '--c': plate.featured }} />
               Name this colour
@@ -178,6 +186,14 @@ export const ResultCard = ({
           Leaderboard
         </button>
       </section>
+      {sharing ? (
+        <ShareCard
+          info={info}
+          run={run}
+          onShared={onShared}
+          onClose={() => setSharing(false)}
+        />
+      ) : null}
     </main>
   );
 };

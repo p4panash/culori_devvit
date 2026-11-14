@@ -44,4 +44,24 @@ export const keys = {
   trophies: (userId: string) => `trophies:${userId}`,
   /** Bitfield: one u1 per day of the year, bit 0 = 1 January. */
   streak: (userId: string, year: number) => `streak:${userId}:${year}`,
+
+  // ---------------------------------------------------------------- M6
+  /** Hash: postId → the app's stickied "Results" comment on that post. */
+  resultsByPost: 'results:byPost',
+  /** String with expiry: held while one request posts a Results comment. */
+  resultsLock: (postId: string) => `lock:results:${postId}`,
+  /** Hash: userId → the share comment, one per player per plate. */
+  shared: (n: number) => `shared:${n}`,
+  /** Sorted set: commentId → createdAt ms, every suggested name. */
+  names: (n: number) => `names:${n}`,
+  /** Hash: userId → commentId (`hSetNX`: one name per player). */
+  nameUsers: (n: number) => `names:${n}:users`,
+  /** Hash: normalised name → commentId (duplicate check). */
+  nameNorm: (n: number) => `names:${n}:norm`,
+  /** String with 60 s expiry: the leading names with their votes. */
+  namesTop: (n: number) => `names:${n}:top`,
+  /** Hash: `userId`, `username`, `text`, `plate`, `createdAt`, `disqualified`. */
+  name: (commentId: string) => `name:${commentId}`,
+  /** Hash: plate number → crowned name JSON (`CrownedName`). */
+  named: 'named',
 };

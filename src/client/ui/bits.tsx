@@ -61,23 +61,49 @@ export const ShapeGlyph = ({ shape, size = 40 }: { shape: Shape; size?: number }
 
 // ---------------------------------------------------------------- avatars
 
+/** 1, 2 and 3 get a gold, silver and bronze ring (PLAN §9.28). */
+export type Medal = 1 | 2 | 3;
+
+const CrownIcon = () => (
+  <svg className="av-crown" viewBox="0 0 24 16" aria-hidden="true">
+    <path d="M2 14 1 3l6 5 5-7 5 7 6-5-1 11z" />
+  </svg>
+);
+
 /**
  * The Reddit avatar if the web view can load it, else a disc in a ring
  * colour with the initial (PLAN §2.6, §9.12). Whether Reddit's image host
- * loads inside the web view is a play-test item (§9).
+ * loads inside the web view is a play-test item (§9). A medal adds a ring;
+ * the crown sits on top of the avatar (the leading colour name).
  */
-export const Avatar = ({ p, className = 'lb-av' }: { p: BoardPlayer; className?: string }) => {
+export const Avatar = ({
+  p,
+  className = 'lb-av',
+  medal = null,
+  crown = false,
+}: {
+  p: Pick<BoardPlayer, 'name' | 'avatar' | 'disc'>;
+  className?: string;
+  medal?: Medal | null;
+  crown?: boolean;
+}) => {
   const [broken, setBroken] = useState(false);
-  if (p.avatar !== null && !broken) {
-    return (
-      <span className={`${className} has-img`} style={{ '--c': p.disc }} aria-hidden="true">
-        <img src={p.avatar} alt="" loading="lazy" onError={() => setBroken(true)} />
-      </span>
-    );
-  }
+  const img = p.avatar !== null && !broken;
+  const cls = `${className}${img ? ' has-img' : ''}${medal === null ? '' : ` medal medal-${medal}`}`;
+  const face = (
+    <span className={cls} style={{ '--c': p.disc }} aria-hidden="true">
+      {img ? (
+        <img src={p.avatar ?? ''} alt="" loading="lazy" onError={() => setBroken(true)} />
+      ) : (
+        p.name.charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+  if (!crown) return face;
   return (
-    <span className={className} style={{ '--c': p.disc }} aria-hidden="true">
-      {p.name.charAt(0).toUpperCase()}
+    <span className="av-crowned" aria-hidden="true">
+      {face}
+      <CrownIcon />
     </span>
   );
 };

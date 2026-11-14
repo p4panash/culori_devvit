@@ -59,6 +59,10 @@ export type Info = {
   subscribed: boolean;
   subredditName: string;
   streak: InitOk['streak'];
+  /** Yesterday's crowned colour name, for the start screen (PLAN §2.7). */
+  yesterday: InitOk['yesterday'];
+  /** Permalink of this player's share comment, once shared. */
+  shared: string | null;
 };
 
 const infoOf = (d: InitOk): Info => ({
@@ -69,6 +73,8 @@ const infoOf = (d: InitOk): Info => ({
   subscribed: d.subscribed,
   subredditName: d.subredditName,
   streak: d.streak,
+  yesterday: d.yesterday,
+  shared: d.shared,
 });
 
 export type PickOutcome = {
@@ -398,6 +404,9 @@ export const useGame = (
   const markSubscribed = useCallback(() => {
     setBoot((b) => (b.kind === 'ok' ? { ...b, subscribed: true } : b));
   }, []);
+  const markShared = useCallback((permalink: string) => {
+    setBoot((b) => (b.kind === 'ok' ? { ...b, shared: permalink } : b));
+  }, []);
 
   const expand = useCallback(
     (event: MouseEvent) => {
@@ -536,6 +545,7 @@ export const useGame = (
     actions: {
       hold,
       markSubscribed,
+      markShared,
       playExpanded,
       play,
       drawn,

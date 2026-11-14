@@ -27,6 +27,7 @@ import { Menu, type MenuItem } from './Menu';
 import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
 import { Trophies } from './Trophies';
+import { NameSheet } from './NameSheet';
 import { HarmonyStage } from './HarmonyStage';
 import { MatchStage } from './MatchStage';
 import { HeaderControls, RunHeader, type Pip } from './RunHeader';
@@ -46,7 +47,7 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
     return { state: now ? 'now' : 'todo', hex };
   });
 
-type Panel = 'board' | 'trophies' | null;
+type Panel = 'board' | 'trophies' | 'names' | null;
 
 /** Stage and tray side by side from 600 px (PLAN §5.2, §9.15). */
 const WIDE = '(min-width: 600px)';
@@ -195,6 +196,11 @@ export const App = ({
   // The board on a wide result card takes only the card's half (§9.15).
   const halfBoard = panel === 'board' && wide && run.status === 'done';
   if (panel === 'trophies') return frame(<Trophies onClose={closePanel} />);
+  if (panel === 'names') {
+    return frame(
+      <NameSheet plate={plate} username={boot.user?.username ?? null} onClose={closePanel} />
+    );
+  }
   if (panel === 'board' && !halfBoard) {
     return frame(
       <Leaderboard plate={plate} loggedIn={loggedIn} wide={false} onClose={closePanel} />
@@ -246,6 +252,8 @@ export const App = ({
           }
           onBoard={() => setPanel(halfBoard ? null : 'board')}
           onExpand={game.mode === 'inline' ? actions.expand : null}
+          onName={() => setPanel('names')}
+          onShared={actions.markShared}
         />
       </>
     );

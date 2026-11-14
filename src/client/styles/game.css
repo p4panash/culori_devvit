@@ -1145,8 +1145,59 @@ button:focus-visible {
   font-size: 15px;
   font-weight: 800;
 }
-.lb-top .lb-av {
-  box-shadow: 0 0 12px -2px var(--c);
+/* Gold, silver and bronze rings for 1, 2 and 3 (PLAN §9.28). */
+.medal-1 {
+  --medal: var(--medal-1);
+}
+.medal-2 {
+  --medal: var(--medal-2);
+}
+.medal-3 {
+  --medal: var(--medal-3);
+}
+.medal {
+  box-shadow:
+    0 0 0 2px var(--ground),
+    0 0 0 4px var(--medal);
+}
+.lb-top .lb-av.medal {
+  box-shadow:
+    0 0 0 2px var(--ground),
+    0 0 0 4px var(--medal),
+    0 0 14px -2px var(--medal);
+}
+.av-crowned {
+  position: relative;
+  display: grid;
+}
+.av-crown {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 18px;
+  height: 12px;
+  fill: var(--medal-1);
+  stroke: var(--ground);
+  stroke-width: 1.5px;
+  paint-order: stroke;
+  transform: translateX(-50%) rotate(-8deg);
+}
+.nm-av {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--on-colour);
+  font-size: 14px;
+  font-weight: 800;
+}
+.nm-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .lb-who {
   display: grid;
@@ -1392,6 +1443,208 @@ button:focus-visible {
 @keyframes just-fade {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* ---------------------------------------------------------------- M6:
+   name this colour (design/lantern.css .nm), share card, yesterday's name */
+.nm {
+  display: grid;
+  grid-template-rows: minmax(56px, 1fr) auto auto auto auto;
+  gap: 10px;
+  min-height: 0;
+  padding: 4px var(--pad) var(--pad);
+}
+.nm-swatch {
+  position: relative;
+  min-height: 0;
+  border-radius: 14px;
+  background: var(--c);
+  box-shadow: 0 0 24px -6px var(--c);
+}
+.nm-hex {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  color: var(--on-colour);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.nm-lede {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.nm-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+.nm-closes {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.nm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nm-row + .nm-row {
+  border-top: 1px solid var(--rule);
+}
+.nm-open {
+  display: grid;
+  grid-template-columns: 22px 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.nm-empty {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.nm-rank {
+  color: var(--ink-2);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 300;
+  text-align: center;
+}
+.nm-who {
+  display: grid;
+  min-width: 0;
+}
+.nm-name {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nm-by {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nm-votes {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.nm-mine .nm-rank::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.nm-go {
+  width: 100%;
+}
+.nm-go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* Short frames (390 × 512 inline) drop the explanation, as the design does. */
+@container app (max-height: 560px) {
+  .nm-lede {
+    display: none;
+  }
+}
+@container app (min-width: 600px) {
+  .nm {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 20px;
+    width: min(100%, 760px);
+    margin-inline: auto;
+  }
+  .nm-swatch {
+    grid-row: 1 / -1;
+  }
+  .nm-lede {
+    display: block;
+  }
+}
+
+.share-score {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.share-score b {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+}
+.share-note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.share-acts {
+  display: grid;
+  gap: 8px;
+}
+.share .more {
+  justify-self: center;
+}
+
+.hello-named {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100cqw;
+  margin: 0;
+  padding-inline: var(--pad);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.hello-named > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hello-named em {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 800;
+}
+.hello-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 6px 0 var(--c);
 }
 
 /* Reduced motion: movement becomes a fade or nothing (PLAN §5.2). */

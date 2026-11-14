@@ -1,6 +1,9 @@
 import { Hono, type Context as HonoContext } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import type {
+  NameResponse,
+  NamesResponse,
+  ShareResponse,
   BoardResponse,
   BoardTab,
   HideResponse,
@@ -27,6 +30,9 @@ import { getStreak } from '../core/streaks';
 import { keys } from '../core/keys';
 import { playedCount, readBoard, setHidden } from '../core/leaderboard';
 import { shelf } from '../core/trophies';
+import { redditComments } from '../core/comments';
+import { getCrowned, readNames, suggestName } from '../core/names';
+import { getShared, shareRun } from '../core/results';
 
 export const api = new Hono();
 
@@ -86,9 +92,10 @@ api.get('/init', (c) =>
     const user = player();
     const now = Date.now();
     const playedP = playedCount(plate.number);
-    const [run, streak, tipsSeen, subscribed] =
+    const yesterdayP = getCrowned(plate.number - 1);
+    const [run, streak, tipsSeen, subscribed, shared] =
       user === null
-        ? [null, null, [], false]
+        ? [null, null, [], false, null]
         : await Promise.all([
             getRun(plate, user.userId),
             getStreak(user.userId, plateDateAt(now)),
@@ -96,8 +103,9 @@ api.get('/init', (c) =>
             redis
               .hGet(keys.user(user.userId), 'subscribed')
               .then((v) => v !== undefined),
+            getShared(plate.number, user.userId).then((r) => r?.permalink ?? null),
           ]);
-    const played = await playedP;
+    const [played, yesterday] = await Promise.all([playedP, yesterdayP]);
     return c.json<InitResponse>({
       type: 'init',
       status: 'ok',
@@ -112,6 +120,8 @@ api.get('/init', (c) =>
       played,
       subscribed,
       subredditName: context.subredditName ?? '',
+      yesterday,
+      shared,
     });
   })
 );
@@ -121,7 +131,8 @@ const withRun = (
   c: HonoContext,
   fn: (
     plate: Plate,
-    user: { userId: string; username: string }
+    user: { userId: string; username: string },
+    postId: string
   ) => Promise<Response>
 ): Promise<Response> =>
   guarded(c, async () => {
@@ -129,7 +140,7 @@ const withRun = (
     if (found?.plate == null) return fail(c, 404, 'This post has no plate');
     const user = player();
     if (user === null) return fail(c, 401, 'Log in to record a run');
-    return fn(found.plate, user);
+    return fn(found.plate, user, found.postId);
   });
 
 api.post('/run/start', (c) =>
@@ -225,5 +236,58 @@ api.post('/subscribe', (c) =>
       subscribed: String(Date.now()),
     });
     return c.json<SubscribeResponse>({ type: 'subscribe', subscribed: true });
+  })
+);
+
+// ---------------------------------------------------------------- M6
+
+/** The name sheet: the colour, the leading names, the crown (PLAN §9.13). */
+api.get('/names', (c) =>
+  guarded(c, async () => {
+    const found = await platePost();
+    if (found?.plate == null) return fail(c, 404, 'This post has no plate');
+    return c.json<NamesResponse>(
+      await readNames(redditComments, found.plate, player()?.userId ?? null, Date.now())
+    );
+  })
+);
+
+/** Suggest a name: posted as a top-level comment by the player. */
+api.post('/names', (c) =>
+  withRun(c, async (plate, user, postId) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const raw = typeof body === 'object' && body !== null ? Reflect.get(body, 'name') : null;
+    const result = await suggestName(
+      redditComments,
+      plate,
+      postId,
+      user,
+      typeof raw === 'string' ? raw : '',
+      Date.now()
+    );
+    return c.json<NameResponse>({ type: 'name', ...result });
+  })
+);
+
+/** Share: the score and an optional message, replying under Results as the player. */
+api.post('/share', (c) =>
+  withRun(c, async (plate, user, postId) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const raw = typeof body === 'object' && body !== null ? Reflect.get(body, 'message') : null;
+    const result = await shareRun(
+      redditComments,
+      plate,
+      postId,
+      user,
+      typeof raw === 'string' ? raw : ''
+    );
+    switch (result.status) {
+      case 'not-done':
+        return fail(c, 409, 'Finish the plate first');
+      case 'busy':
+        return fail(c, 409, 'Setting up the Results comment; try again in a moment');
+      default:
+        return c.json<ShareResponse>({ type: 'share', ...result });
+    }
   })
 );

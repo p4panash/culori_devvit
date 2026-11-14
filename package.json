@@ -22,6 +22,7 @@
     "node": ">=24.0.0"
   },
   "dependencies": {
+    "@2toad/profanity": "^3.3.0",
     "@devvit/start": "0.15.3",
     "@devvit/web": "0.15.3",
     "@hono/node-server": "2.1.6",

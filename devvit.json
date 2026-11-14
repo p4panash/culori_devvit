@@ -28,7 +28,9 @@
   "permissions": {
     "redis": true,
     "reddit": {
-      "enable": true
+      "enable": true,
+      "scope": "user",
+      "asUser": ["SUBMIT_COMMENT"]
     }
   },
   "menu": {
@@ -60,6 +62,20 @@
         "location": "post",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/reset-my-run"
+      },
+      {
+        "label": "Crown this colour name",
+        "description": "Culori: make this suggestion the plate's crowned colour name",
+        "location": "comment",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/crown-name"
+      },
+      {
+        "label": "Disqualify this colour name",
+        "description": "Culori: drop this suggestion from the leading names and the tally",
+        "location": "comment",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/disqualify-name"
       }
     ]
   },
@@ -68,7 +84,8 @@
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",
-    "onAppUpgrade": "/internal/triggers/on-app-upgrade"
+    "onAppUpgrade": "/internal/triggers/on-app-upgrade",
+    "onCommentDelete": "/internal/triggers/on-comment-delete"
   },
   "scheduler": {
     "tasks": {

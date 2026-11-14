@@ -217,7 +217,7 @@ The running score and the current multiplier sit in the header next to the clock
 
 - The result card has a button, "Name this colour" (kept over "Name this palette": one colour is easier to name, a crowned name returns as a single match target, and the palette has its own vote; §9.13). It opens an in-app sheet first: the colour at full size with its hex, the three leading names with author and votes, "Crowned at 09:00 UTC", and **Suggest a name**, which opens a native form (`showForm`) with one text field and a submit button labelled "Comment as u/you", so no typing happens inside the inline post. Submitting posts a top-level comment as the user: `**Dusty Plum** — my name for Plate № 14's colour`.
 - This matches the rule that user-entered text shown in the app must be published "with reportable, actionable attribution — such as posts or comments submitted as the user" ([Devvit rules, user actions](https://developers.reddit.com/docs/devvit_rules)).
-- Validation: 2–24 characters, at most three words, letters, spaces, hyphen and apostrophe only, no links or usernames, a bundled banned-word list with leetspeak normalisation, one name per user per plate, duplicates rejected with "already suggested, go upvote it".
+- Validation: 2–24 characters, at most three words, letters, spaces, hyphen and apostrophe only, no links or usernames (the character rule already excludes them), banned words from `@2toad/profanity` in twelve languages, whole words only (§9.28), one name per user per plate, duplicates rejected with "already suggested, go upvote it".
 - At rollover a scheduler job reads each stored comment's `score`, skips removed or deleted ones, and crowns the highest (earliest wins ties). The winner is shown on the next day's start state ("Yesterday: *Dusty Plum*, named by u/x") and joins the pool of named colours used as colour-match targets in later plates, with credit.
 - Moderators get two comment menu actions: "Crown this colour name" and "Disqualify this colour name". An `onCommentDelete` trigger removes the entry, which honours user deletions.
 
@@ -230,7 +230,7 @@ Plate № 14 · 2,410 · 10/12 in 1:48 · streak 6
 🟩🟪⬛🟧
 ```
 
-A second button opens the native share sheet (`showShareSheet`) for off-Reddit sharing.
+A second button opens the native share sheet (`showShareSheet`) for off-Reddit sharing. Both sit on a card that Share opens, with the grid as it will post (§9.28).
 
 **Next week's palette.** A palette is the light the valley is seen in: ring lightness and chroma, the hue region favoured in match rounds, and the paper tone. **It has its own post, one a week** (decided 13 Nov, §9.14): on Thursday at 09:00 UTC the rollover also creates "Next week's palette · 30 Nov – 6 Dec", showing three or four candidates as swatch strips. One tap votes; one vote per user. The header menu's "Next week's palette" item opens that post (`navigateTo`). Each candidate gets a dry-run generation of the full week when the vote opens, so any winner is known to work. The vote locks Sunday 20:00 UTC, the post then shows the winner, and **only then are next week's plates generated**, with the winning palette and every colour name crowned so far.
 
@@ -282,7 +282,7 @@ The client calls `/api/*` with `fetch`; the server has a 30 s request limit, 4 M
 | Scheduler | `scheduler.tasks` in `devvit.json`; `scheduler.runJob`, `listJobs`, `cancelJob` | [Scheduler](https://developers.reddit.com/docs/capabilities/server/scheduler) |
 | Triggers | `onAppInstall`, `onAppUpgrade`, `onCommentDelete` | [Triggers](https://developers.reddit.com/docs/capabilities/server/triggers) |
 | Menu actions | `menu.items` with `location`, `forUserType`, `endpoint`; respond with `UiResponse` | [Menu actions](https://developers.reddit.com/docs/capabilities/client/menu-actions) |
-| Comment as user | `reddit.submitComment({ id, text, runAs: 'USER' })`; `permissions.reddit: { "enable": true, "scope": "user" }` (the schema marks `asUser` "not currently in use"). Client can check the grant first with `canRunAsUser(event)` from `@devvit/web/client` | [User actions](https://developers.reddit.com/docs/capabilities/server/userActions) |
+| Comment as user | `reddit.submitComment({ id, text, runAs: 'USER' })`; `permissions.reddit: { "enable": true, "scope": "user", "asUser": ["SUBMIT_COMMENT"] }`. The schema calls `asUser` "not currently in use", but without it the call throws "UserActions plugin is not enabled" (play-test, §9.28). Client can check the grant first with `canRunAsUser(event)` from `@devvit/web/client` | [User actions](https://developers.reddit.com/docs/capabilities/server/userActions) |
 | Subscribe | `reddit.subscribeToCurrentSubreddit()` | same |
 | Avatars | `reddit.getSnoovatarUrl(username)` → URL or `undefined` | [RedditClient](https://developers.reddit.com/docs/api/redditapi/RedditClient/classes/RedditClient) |
 | Read votes | `reddit.getCommentById(id)` → `comment.score`, `comment.removed` | [Comment](https://developers.reddit.com/docs/api/redditapi/models/classes/Comment) |
@@ -308,7 +308,7 @@ Not used: payments, realtime, HTTP fetch, push notifications (gated beta for est
     "expanded": { "entry": "expanded.html" } } },
   "server": { "dir": "dist/server", "entry": "index.cjs" },
   "permissions": { "redis": true, "media": true, "journeys": true,
-    "reddit": { "enable": true, "scope": "user" } },
+    "reddit": { "enable": true, "scope": "user", "asUser": ["SUBMIT_COMMENT"] } },
   "dev": { "subreddit": "Culori_dev" }
 }
 ```
@@ -349,7 +349,7 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 
 | Key | Type | Contents |
 |---|---|---|
-| `cfg` | hash | `currentPlate`, `queuedThrough`, `queueBlocked` (first unbuildable date and why), `resultsCommentId:{n}` (M6). Epoch and generator version are code constants; each plate carries its own `generatorVersion` |
+| `cfg` | hash | `currentPlate`, `queuedThrough`, `queueBlocked` (first unbuildable date and why). (The Results comment moved to `results:byPost`, §9.28.) Epoch and generator version are code constants; each plate carries its own `generatorVersion` |
 | `plate:{n}` | string | Plate JSON: date, week, shape, palette, 12 rounds with answers, featured hex |
 | `plate:byPost` | hash | `postId → n` |
 | `plate:post` | hash | `n → postId` |
@@ -370,11 +370,14 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 | `user:{id}` | hash | `name`, `avatar` (cached URL), `disc` (fallback avatar colour), `lbHidden`, `subscribed` (Join used), `joined` (ms of the first run start, `hSetNX`), `onboarded` (ms the prologue was shown, `hSetNX`), `tip:match`, `tip:bridge`, `tip:triangle`, … (ms each first-miss tip was shown, `hSetNX`), `plays` (plates completed), `streak` and `streakDate` (current streak as of the last finished plate, for board rows), `bestStreak`, `trophies`, `flairOptIn`, `glyphs`, `cvd`, `sound` (§9.11) |
 | `streak:{id}:{year}` | bitfield | One `u1` per day of year, offset 0 = 1 January, keyed by the plate's date |
 | `mastery:{id}` | hash | Per shape: seen, correct, practice scaffold level |
+| `results:byPost` | hash | `postId → commentId` of the app's stickied Results comment, one per post (§9.28) |
+| `shared:{n}` | hash | `userId → commentId|permalink`, one share comment per player per plate (`hSetNX`) |
 | `names:{n}` | sorted set | `commentId → createdAt` |
+| `names:{n}:top` | string | Scored leading names, 60 s expiry, cleared by each new suggestion |
 | `names:{n}:users` | hash | `userId → commentId` (`hSetNX` enforces one per user) |
 | `names:{n}:norm` | hash | `normalisedName → commentId` (duplicate check) |
-| `name:{commentId}` | hash | `userId`, `username`, `text`, `plate`, `disqualified` |
-| `named` | hash | `n → {hex, name, by}`: canon colour names |
+| `name:{commentId}` | hash | `userId`, `username`, `text`, `norm`, `plate`, `createdAt`, `disqualified` |
+| `named` | hash | `n → {plate, name, by, hex, commentId, byMod}`: canon colour names |
 | `vote:{week}` | string | Candidates JSON and status |
 | `vote:{week}:voters` | hash | `userId → candidateId` (`hSetNX` enforces one vote) |
 | `vote:{week}:tally` | hash | `candidateId → count` (`hIncrBy`) |
@@ -387,10 +390,10 @@ Limit is 10 recurring jobs per installation; this uses three.
 
 | Task | Cron (UTC, see §9) | Does |
 |---|---|---|
-| `daily-rollover` | `0 9 * * *` | Top up the plate queue. Create the live plate's post if `plate:post` has no entry (idempotent, locked). Pin it (soft-fail). Built in M3. Still to add: the stickied Results comment and queueing `names-tally` (M6) |
+| `daily-rollover` | `0 9 * * *` | Top up the plate queue. Create the live plate's post if `plate:post` has no entry (idempotent, locked). Pin it (soft-fail). Built in M3. M6: first crowns the plate that just closed (the tally, inline), then posts, then adds the stickied Results comment (§9.28) |
 | `weekly-lock` | `0 20 * * 0` | Close the vote, run the calibration step, write next week's config, snapshot the colour-name pool, generate and validate the week's seven plates, update the vote post with the winner. The vote post itself is created by `daily-rollover` on Thursdays (§9.14) |
 | `watchdog` | `15 * * * *` | If today's post is missing, run the rollover. After Sunday 20:00, if next week's plates are missing, run `weekly-lock` again (idempotent). If a plate is still missing at its rollover, generate that one day with the last locked palette, so a failed vote never costs a plate |
-| `names-tally` | one-off via `runJob` | Reads up to 40 comments per run, saves a cursor, re-queues itself until done, then crowns the winner |
+| ~~`names-tally`~~ | (not a job, §9.28) | Runs inside `daily-rollover`: reads up to 400 names in parallel batches of 20, crowns the winner. A cursor job is only needed past a few hundred names a plate |
 
 ### 3.6 Journeys events
 
@@ -411,7 +414,7 @@ No usernames or free text go in any field. Each call's receipt status is logged;
 | Concern | Handling |
 |---|---|
 | Free-text names | Never shown in-app unless they exist as a Reddit comment by the user, so Reddit's report and removal tools apply. Removed or deleted comments drop out at tally and on `onCommentDelete` |
-| App-account fallback before approval | After `submitComment`, if `comment.authorName` is not the current user, edit the comment to append "— suggested by u/name" |
+| App-account fallback before approval | After `submitComment`, if `comment.authorName` is not the current user, edit the comment to append "— suggested by u/name" ("— shared by u/name" for a share). M6 also falls back when the `runAs: 'USER'` call throws, e.g. no grant (§9.28, your call) |
 | Consent | Every user action has its own button whose label says it posts as the user; nothing is automatic; none gates play |
 | Leaderboard | Shows only username and avatar, which are already public on Reddit. Players can hide themselves; moderators can remove an entry |
 | Mod overrides | Comment menu: crown, disqualify. Post menu: remove a player from the leaderboard. Subreddit menu: post today's plate now, regenerate queue, calibration report, open or lock vote |
@@ -572,7 +575,7 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M3 | Server | **Done 12 Nov** (§9.3); Square generator **done 12 Nov** (§9.4) | Plate queue in Redis on install, filled only as far as built shapes reach (§9.2). **Then build the Square generator** (decided 12 Nov), so the queue reaches Square week (7 Dec) before launch. Done: the queue now runs through 13 Dec and stops at Fan (14 Dec). `/api/init`, `/api/run/start` (added, §9.3), `/api/run/pick`, `/api/run/finish`. Round times stored and clamped to server wall-clock; score computed on the server. Rollover creates one post per day and is idempotent when run twice. Menu action "post today's plate now". Server tests with `@devvit/test` cover double picks, re-scoring, multiplier reset on a miss, the 3,075 maximum, ranking, and streak bits |
 | M4 | Run loop, inline and expanded | **Built 13 Nov** (§9.16); your play-test and the inline/expanded call are pending | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. First-miss tips shown once per account (`tip:*` fields, §9.11). **Decision point:** you play it both ways and confirm inline stays the default |
 | M5 | Start, result, streak | **Built 13 Nov** (§9.18); your play-test, the result lines and three calls are pending | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, the Leaderboard link, and the header menu (§9.13). The leaderboard: Today, This week and All time tabs, avatars, streaks, your pinned row, fastest line, 15 s refresh, Hide me (§9.12). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf from the header menu; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
-| M6 | Community | Sun–Mon 22–23 Nov | Share-as-comment under the stickied Results comment. Name sheet (colour, leading names, Suggest a name; §9.13) and name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
+| M6 | Community | **Built 13 Nov** (§9.28); your play-test on Reddit and four calls are pending | Share-as-comment under the stickied Results comment. Name sheet (colour, leading names, Suggest a name; §9.13) and name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
 | M7 | Telemetry and stats | Tue 24 Nov | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
 | M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
 | M9 | Palette vote and weekly lock | Sat–Sun 28–29 Nov | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
@@ -694,7 +697,7 @@ Checked against the installed package types, the `devvit.json` JSON schema, and 
 | `@devvit/analytics` | Exists at 0.15.3: `./client/reddit`, `./server/reddit`, `./server/reddit/test`. Client `telemetry` has `appReady()`, `startJourney`, `progress`, `interaction`, `endJourney`, `getActiveJourneyId`, `setJourneyId`, `clearJourneyId`. Not installed until M7 | Confirmed |
 | `showLoginPrompt` import | `@devvit/web/client` re-exports all of `@devvit/client`; import everything from `@devvit/web/client` | Confirmed |
 | `shareImageUrl` placement | Under `styles`, both in `devvit.json` entrypoints and in `submitCustomPost` (`CustomPostStylesInput`) | Confirmed |
-| Comment as the user | **Plan was wrong.** The schema says `permissions.reddit.asUser` is "not currently in use"; set `"reddit": { "scope": "user" }` and pass `runAs: 'USER'`. Client has `canRunAsUser(event)` to check the grant | Confirmed; plan corrected |
+| Comment as the user | Needs `"asUser": ["SUBMIT_COMMENT"]` next to `"scope": "user"`, then `runAs: 'USER'`. The schema says `asUser` is "not currently in use", but the server refuses `runAs: 'USER'` without it ("UserActions plugin is not enabled"), as the docs say. Unapproved apps comment as the user only for the app owner; everyone else gets the app account. Client has `canRunAsUser(event)` | Corrected after the first play-test |
 | Flair | `setUserFlair({ subredditName, username, text, cssClass, textColor: 'dark' \| 'light', backgroundColor: '#RRGGBB' \| 'transparent' })`. Text length and app permission: playtest in M10 | Types confirmed; playtest in M10 |
 | `comment.score`, `comment.removed` | Both are getters on `Comment`. Whether `score` is populated for the app: playtest in M6 | Playtest in M6 |
 | `comment.distinguish(true)` | `distinguish(makeSticky?: boolean)` exists. Works on an app-authored comment: playtest in M6 | Playtest in M6 |
@@ -1123,3 +1126,48 @@ You didn't want §9.24's start-screen copy: the earlier centred name was fine, i
 | Fix | `public/early.js`, a plain deferred script in `<head>` ahead of the game script, starts `/api/init` as soon as the page has parsed; `api.init` takes that response once (`globalThis.culoriInit`), later calls fetch as usual. It has to be a classic script: Vite folds a second module script into the game bundle, where it runs no earlier. It relies on Devvit's injected web view script (classic, in `<head>`) having patched `fetch` with the auth token, and starts nothing when `devvit` isn't there. Server: `plateForPost` reads the plate named by `postData.plate` alongside the post → plate lookup, which stays the authority (a wrong hint costs a second read, tested) |
 | Measured | Harness with 400 ms added to the script and to `/api/init`: start screen at about 630 ms instead of 1,260 ms, still one `/api/init` call |
 | Not done | Painting the start screen before `/api/init` returns: it needs the whole plate (the floating colours avoid the harmony answers, §9.8), which `postData` can't hold, and a played player would see the start screen flash before the result card. A per-post cache in local storage would help repeat visits only |
+
+### 9.28 Found in M6 (13 Nov 2026)
+
+Built: Share, the name sheet and name submission, the tally, yesterday's name on the start screen, the two moderator comment actions and `onCommentDelete`. Server: `core/comments.ts` (a small port over `reddit.submitComment` / `getCommentById` / `edit` / `distinguish`), `core/results.ts` (Results comment, share), `core/names.ts` (suggest, leading, tally, crown, disqualify, delete), `core/banned.ts`; routes `GET/POST /api/names`, `POST /api/share`, menu `/crown-name` and `/disqualify-name` (location `comment`), trigger `onCommentDelete`; `/api/init` gained `yesterday` and `shared`. `devvit.json` now has `"reddit": { "enable": true, "scope": "user", "asUser": ["SUBMIT_COMMENT"] }` (the first play-test, without `asUser`, posted everything as the app). "Reset my run" now also forgets the player's share and name on that plate. Leading names show the suggester's avatar (or disc), and the crowned or leading name gets a gold ring and a crown; board ranks 1–3 get gold, silver and bronze rings (`--medal-1…3` in tokens.css). Reddit's own avatar frames aren't in the Devvit API (only `getSnoovatarUrl`), so these rings are Culori's. After the play-test the share reply became just the score line, `**2,410** points · **11/12** colours · **1:48**`, plus an optional message from the player (Reddit form, up to 140 characters, one line, no links, banned words refused); no result line, streak or grid. The share sheet outside Reddit keeps the grid. Nothing the app posts uses an em dash: a name posts as `My name for Plate № N's colour: **Name**`, and credits are a separate line, `Suggested by u/x` / `Shared by u/x`. Client: `ShareCard`, `NameSheet`, `shared/names.ts` (format rules) and `shared/share.ts` (grid and text, used by both sides). 27 new tests; 242 in all. Layout checked in the local harness at the five sizes, light and dark, reduced motion: start with yesterday's name, the name sheet (with names, with yours, empty) and the share card. All clean.
+
+**Waiting for your call (built with a default that is easy to change).**
+
+| Item | Default built |
+|---|---|
+| Where the second share button goes (§2.7) | The result tray has no room for a third button at 390 × 512. **Share opens a card** over the tray: the grid as it will post, **Comment as u/you** and **Share elsewhere** (`showShareSheet`, falling back to the clipboard), and "Not now". Once shared, the first button becomes "See your comment" |
+| Fallback when the user-scope call fails | §3.7 only covered a comment coming back under the app's name. If `runAs: 'USER'` **throws** (the player refused the grant, or the app isn't approved yet), M6 posts **as the app with "— suggested by u/name"** appended. The button said "Comment as u/you", so you may prefer to refuse instead ("Allow Culori to comment as you to post this") |
+| Deleted names | `onCommentDelete` removes the entry entirely: the name is free again, the player may suggest another, and a crown on it is withdrawn |
+| Disqualified names | Out of the list, the tally and the crown, but the name **stays reserved** and the player's one name is used. Removing the comment is the moderator's ordinary Reddit tool, and that removal also drops it from the tally (it reads `removed`) |
+
+**Plan corrections and gaps.**
+
+| Item | Result |
+|---|---|
+| Banned words (§2.7) | **Plan had a bundled list with leetspeak normalisation.** Now `@2toad/profanity` 3.3.0 (MIT, no dependencies), all 12 of its languages, **whole words only**: substring matching flags "Cumin", "Peacock", "Grape" and "Assam". The name is also checked with accents stripped and with its letters joined ("F Uck"). Leetspeak needs no decoding, because the format rule already rejects digits and symbols. Server only (`core/banned.ts`), so the inline bundle doesn't carry the lists. Whatever slips through is still a Reddit comment, open to reports, removal and AutoModerator |
+| Results comment key (§3.4) | **Per post, not per plate.** A repost (§9.19) is a new post, and a reply must sit under a comment on the post being played. `results:byPost` replaces `cfg.resultsCommentId:{n}`. Made after the rollover or a menu post (soft-fail), and on the first Share if missing (pre-M6 posts, a failed rollover), under a 30 s lock |
+| Sticky (§3.2) | `distinguish(true)` failing (app not a moderator) is logged and ignored; the comment still works as the reply target |
+| `names-tally` job (§3.5) | **Not a separate job.** The daily rollover crowns the plate that just closed before it posts the new one, reading up to 400 names in batches of 20, well inside the 30 s limit at hackathon scale. Idempotent: a crown, the tally's or a moderator's, is never replaced by a later tally |
+| Which plate the tally crowns | The plate dated the day before the live one, so rehearsal plates in r/Culori_dev get crowned too (the rollover runs daily even before the epoch) |
+| Naming closes | When the plate closes (09:00 UTC next day) **or** once a name is crowned. A moderator crown during the day therefore ends suggestions for that plate. The sheet then shows "Crowned" and the winner |
+| Leading names (§9.13) | Top three by votes, earliest on ties, **plus the player's own** if it isn't in the three (marked "Your name · posted as a comment"). Scores are read for the first 20 names by time and cached 60 s; a new suggestion clears the cache. A removed or deleted comment drops out at once |
+| Validation (§9.13) | Letters in any script; single spaces, hyphens or apostrophes between them; 2 letters minimum, 24 characters maximum; "three words" counts spaces only, so "Blue-grey Morning Mist" is three. Duplicates compare lower case, accents dropped, letters only ("dusty-plum" = "Dusty Plum"). Messages are the §9.13 ones plus "Pick another name.", "One name per plate." and "Naming for this plate has closed." |
+| Native form errors | `showForm` from the client can't show a field error. A rejected name **reopens the form with the message as its description** and the text kept, until it passes or the player cancels |
+| One share per plate | `shared:{n}` (`hSetNX`). The comment is built on the server from the stored run (result line, headline, 3 × 4 grid), never from the client. The streak is shown only for an on-time run |
+| Grid squares (§2.7) | Nearest of 🟥🟧🟨🟩🟦🟪🟫⬜ in OKLab with lightness at half weight. Misses ⬛. Markdown hard breaks (two trailing spaces) keep the grid rows apart in the comment |
+| Yesterday's name (§9.18) | One line under the plate line with a dot in its colour: "Yesterday: **Weathered Driftwood**, named by u/…", ellipsed at 288 px. It comes in `/api/init` (no second request, §9.27) |
+| Crowned names as match targets (§9.13) | Unchanged: M9 owns the `poolVersion` generator change. M6 only stores `named` |
+| Tests | `@devvit/test` 0.15.3 doesn't implement comments (`LinksAndComments.Comment` throws), so the server logic takes a `CommentPort`, and tests pass `fakeComments` (in-memory, can simulate a refused grant or an app-authored reply) |
+| Bundle | Inline `main.js` 92 → 96 KB gzipped |
+
+**Play-test on Reddit (can't be settled locally).**
+
+| Item | What to check |
+|---|---|
+| User-actions grant | After `npm run dev` uploads the new `scope: "user"`, does the tap on "Comment as u/you" show Reddit's consent prompt (`canRunAsUser`)? Do the comments appear under your name, not the app's? |
+| `showForm` over an inline post | iOS, Android, web: does the form open over the inline post, and does it reopen after a rejected name? |
+| `comment.score` | Do votes show in the sheet within a minute? If scores read 0 or 1 for the app, the tally can't rank |
+| `distinguish(true)` | Is the Results comment stickied at the top as the app? |
+| `onCommentDelete` | Deleting your name comment frees the name (try suggesting it again). Whether a moderator *removal* fires it too: unknown; the tally skips removed comments either way |
+| Comment menu | "Crown this colour name" and "Disqualify this colour name" appear on comments for moderators (restart `npm run dev` to register them) |
+

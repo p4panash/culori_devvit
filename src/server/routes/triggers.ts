@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
-import type { TriggerResponse } from '@devvit/web/shared';
+import type { OnCommentDeleteRequest, TriggerResponse } from '@devvit/web/shared';
+import { removeName } from '../core/names';
 import { rollover } from '../core/posts';
 
 export const triggers = new Hono();
@@ -29,3 +30,18 @@ triggers.post('/on-app-install', async (c) =>
 triggers.post('/on-app-upgrade', async (c) =>
   c.json<TriggerResponse>(await fillAndPost())
 );
+
+/**
+ * A deleted comment takes its colour name with it (PLAN §2.7, §3.7), which
+ * honours deletions. Comments that aren't names are ignored.
+ */
+triggers.post('/on-comment-delete', async (c) => {
+  try {
+    const body = await c.req.json<OnCommentDeleteRequest>();
+    const removed = await removeName(body.commentId);
+    if (removed) console.log(`Name ${body.commentId} removed after delete`);
+  } catch (error) {
+    console.error('on-comment-delete failed:', error);
+  }
+  return c.json<TriggerResponse>({});
+});

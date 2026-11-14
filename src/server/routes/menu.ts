@@ -5,6 +5,9 @@ import { removeRun } from '../core/leaderboard';
 import { getPlate } from '../core/plates';
 import { plateNumberForPost, repostPlate, rollover } from '../core/posts';
 import { canReset, resetRun } from '../core/reset';
+import { redditComments } from '../core/comments';
+import { crownByMod, disqualify } from '../core/names';
+import { resultsAfterPost } from '../core/results';
 
 export const menu = new Hono();
 
@@ -22,6 +25,7 @@ menu.post('/post-plate', async (c) => {
     switch (result.status) {
       case 'created':
       case 'exists':
+        await resultsAfterPost(redditComments, result.postId, result.plate);
         return c.json<UiResponse>({
           showToast: `${result.status === 'created' ? 'Posted' : 'Already posted'}: plate ${result.plate}.${queue}`,
           navigateTo: postUrl(result.postId),
@@ -56,6 +60,7 @@ menu.post('/repost-plate', async (c) => {
     const result = await repostPlate(Date.now());
     switch (result.status) {
       case 'created':
+        await resultsAfterPost(redditComments, result.postId, result.plate);
         return c.json<UiResponse>({
           showToast: `Reposted plate ${result.plate}${result.previous === null ? '' : '; the old post still works'}`,
           navigateTo: postUrl(result.postId),
@@ -106,6 +111,45 @@ menu.post('/reset-my-run', async (c) => {
   } catch (error) {
     console.error('reset-my-run failed:', error);
     return c.json<UiResponse>({ showToast: 'Resetting failed; see the logs' });
+  }
+});
+
+const targetOf = async (c: { req: { json: () => Promise<unknown> } }): Promise<string> => {
+  const body: unknown = await c.req.json().catch(() => null);
+  if (typeof body !== 'object' || body === null) return '';
+  const id: unknown = Reflect.get(body, 'targetId');
+  return typeof id === 'string' ? id : '';
+};
+
+/** "Crown this colour name" on a name comment (PLAN §2.7, §3.7). */
+menu.post('/crown-name', async (c) => {
+  try {
+    const result = await crownByMod(await targetOf(c), getPlate);
+    return c.json<UiResponse>({
+      showToast:
+        result.status === 'done'
+          ? `Crowned “${result.name}” for plate ${result.plate}`
+          : 'This comment isn’t a colour name',
+    });
+  } catch (error) {
+    console.error('crown-name failed:', error);
+    return c.json<UiResponse>({ showToast: 'Crowning failed; see the logs' });
+  }
+});
+
+/** "Disqualify this colour name": out of the list, the tally and the crown. */
+menu.post('/disqualify-name', async (c) => {
+  try {
+    const result = await disqualify(await targetOf(c));
+    return c.json<UiResponse>({
+      showToast:
+        result.status === 'done'
+          ? `Disqualified “${result.name}”. Remove the comment too if it breaks the rules.`
+          : 'This comment isn’t a colour name',
+    });
+  } catch (error) {
+    console.error('disqualify-name failed:', error);
+    return c.json<UiResponse>({ showToast: 'Disqualifying failed; see the logs' });
   }
 });
 

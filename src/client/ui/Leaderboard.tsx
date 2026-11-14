@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { BoardResponse, BoardRow, BoardTab } from '../../shared/api';
 import { api } from '../state/api';
 import { toast } from '../state/devvit';
-import { Avatar } from './bits';
+import { Avatar, type Medal } from './bits';
 import { clockText, dateLabel, fmt, ordinal, plateTitle, weekRange } from './copy';
 import { CloseIcon } from './RunHeader';
 import type { Plate } from '../../shared/types';
@@ -43,10 +43,13 @@ const place = (b: BoardResponse): string => {
   return `${ordinal(you.rank)} of ${fmt(b.of)}${you.hidden ? ' · hidden' : ''}`;
 };
 
+const medalFor = (rank: number | null): Medal | null =>
+  rank === 1 || rank === 2 || rank === 3 ? rank : null;
+
 const Row = ({ b, r, j }: { b: BoardResponse; r: BoardRow; j: number }) => (
   <li className={`lb-row${r.rank <= 3 ? ' lb-top' : ''}`} style={{ '--j': j }}>
     <span className="lb-rank">{r.rank}</span>
-    <Avatar p={r} />
+    <Avatar p={r} medal={medalFor(r.rank)} />
     <span className="lb-who">
       <span className="lb-name">u/{r.name}</span>
       {r.streak > 0 ? <span className="lb-streak">{r.streak}-day streak</span> : null}
@@ -178,7 +181,7 @@ export const Leaderboard = ({
       {board?.you ? (
         <div className="lb-you">
           <span className="lb-rank" />
-          <Avatar p={board.you} />
+          <Avatar p={board.you} medal={medalFor(board.you.rank)} />
           <span className="lb-who">
             <span className="lb-name">You</span>
             <span className="lb-place">{place(board)}</span>

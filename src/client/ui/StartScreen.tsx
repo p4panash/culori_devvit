@@ -1,7 +1,8 @@
 /**
  * The start screen (PLAN §2.1, §9.8–§9.9): "Culori" with fourteen ring
  * colours floating round it (never today's answers), the plate line, Play,
- * the player count and a How to play button. On Play the colours gather
+ * yesterday's crowned colour name (PLAN §2.7), the player count and a How to
+ * play button. On Play the colours gather
  * into the name before round 1 arrives. The drift and breathing are
  * infinite, so they pause while the post is scrolled out of view.
  */
@@ -216,6 +217,14 @@ export const StartScreen = ({
         <p ref={meta} className="hello-meta">
           {plateTitle(plate)} · {dateLabel(plate)}
         </p>
+        {info.yesterday === null ? null : (
+          <p className="hello-named">
+            <span className="hello-dot" style={{ '--c': info.yesterday.hex }} aria-hidden="true" />
+            <span>
+              Yesterday: <em>{info.yesterday.name}</em>, named by u/{info.yesterday.by}
+            </span>
+          </p>
+        )}
       </section>
       <section className={`tray tray-start${how ? ' has-tip' : ''}`}>
         <button

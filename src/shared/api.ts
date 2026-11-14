@@ -136,6 +136,10 @@ export type InitResponse =
       /** Whether "Join r/…" was used; the menu hides it after (PLAN §2.7). */
       subscribed: boolean;
       subredditName: string;
+      /** The previous plate's crowned colour name, if any (PLAN §2.7). */
+      yesterday: CrownedName | null;
+      /** This player's share comment on this plate, if already shared. */
+      shared: string | null;
     }
   | { type: 'init'; status: 'no-plate'; postId: string };
 
@@ -170,5 +174,58 @@ export type FinishResponse = {
   run: RunView;
   streak: StreakView;
 };
+
+// ---------------------------------------------------------------- M6
+
+/** A plate's crowned colour name (`named`, PLAN §2.7). */
+export type CrownedName = {
+  plate: number;
+  name: string;
+  by: string;
+  hex: string;
+  commentId: string;
+  /** Set by a moderator's "Crown this colour name" rather than the tally. */
+  byMod: boolean;
+};
+
+export type LeadingName = {
+  commentId: string;
+  name: string;
+  by: string;
+  /** The suggester's cached avatar, or null for the disc (as on the boards). */
+  avatar: string | null;
+  disc: string;
+  votes: number;
+  /** Path on reddit.com, for `navigateTo`. */
+  permalink: string;
+  mine: boolean;
+};
+
+export type NamesResponse = {
+  type: 'names';
+  plate: number;
+  hex: string;
+  /** Top three by votes, earliest first on ties; your own is added if lower. */
+  leading: LeadingName[];
+  /** Total names suggested for this plate. */
+  count: number;
+  crowned: CrownedName | null;
+  /** Whether this player has suggested a name for this plate. */
+  mine: boolean;
+  /** False once the plate closes or a name is crowned. */
+  open: boolean;
+};
+
+export type NameRequest = { name: string };
+
+export type NameResponse =
+  | { type: 'name'; status: 'posted'; name: LeadingName; asApp: boolean }
+  | { type: 'name'; status: 'rejected'; message: string };
+
+export type ShareRequest = { message: string };
+
+export type ShareResponse =
+  | { type: 'share'; status: 'posted' | 'already'; permalink: string; asApp: boolean }
+  | { type: 'share'; status: 'rejected'; message: string };
 
 export type ErrorResponse = { type: 'error'; message: string };

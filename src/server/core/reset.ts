@@ -3,7 +3,9 @@
  * played again (PLAN §9.19). It deletes the run and undoes everything the
  * finish counted: the three boards, the fastest line, `dist`, `fin`, `plays`,
  * the streak day and a trophy won on this plate, and it clears the
- * first-miss tip flags so they show again. `bestStreak` is left alone
+ * first-miss tip flags so they show again. It also forgets the player's
+ * share and colour name on this plate (PLAN §9.28), so both can be tried
+ * again; the comments stay on Reddit for a moderator to remove. `bestStreak` is left alone
  * (there's no history to recompute it from).
  *
  * Allowed on rehearsal plates anywhere, and on real plates only outside the
@@ -16,6 +18,7 @@ import { addDays, plateClosesAt } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 import { takeOffBoards } from './leaderboard';
+import { removeName } from './names';
 import { TIP_KINDS, tipField } from './runs';
 import { currentStreak, unmarkDay } from './streaks';
 import { trophyFor } from './trophies';
@@ -32,6 +35,12 @@ export const resetRun = async (
   plate: Plate,
   userId: string
 ): Promise<ResetResult> => {
+  await redis.hDel(keys.shared(plate.number), [userId]);
+  const named = await redis.hGet(keys.nameUsers(plate.number), userId);
+  if (named !== undefined) {
+    if (!(await removeName(named))) await redis.hDel(keys.nameUsers(plate.number), [userId]);
+  }
+
   const key = keys.run(plate.number, userId);
   const hash = await redis.hGetAll(key);
   if (Object.keys(hash).length === 0) return 'no-run';

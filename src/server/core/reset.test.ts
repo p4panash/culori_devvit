@@ -3,11 +3,14 @@ import { createDevvitTest } from '@devvit/test/server/vitest';
 import { redis } from '@devvit/web/server';
 import { ROUND_COUNT } from '../../shared/config';
 import type { Plate } from '../../shared/types';
+import { fakeComments } from './fakeComments';
 import { keys } from './keys';
+import { readNames, suggestName } from './names';
 import { readBoard } from './leaderboard';
 import { ensurePlate } from './plates';
 import { getPostId, plateNumberForPost, repostPlate, rollover } from './posts';
 import { canReset, resetRun } from './reset';
+import { getShared, shareRun } from './results';
 import { getRun, recordPick, startRun } from './runs';
 import { currentStreak } from './streaks';
 import { shelf } from './trophies';
@@ -113,4 +116,25 @@ test('repost makes a new post for the live plate; the old one still maps', async
 test('repost works with no earlier post, rehearsal plates included', async () => {
   const re = await repostPlate(noon('2026-11-14'));
   expect(re).toMatchObject({ status: 'created', previous: null });
+});
+
+test('a reset forgets the share and the colour name, so both can be tried again', async () => {
+  const sat = await ensurePlate(SAT);
+  const me = { userId: 't2_me', username: 'me' };
+  const port = fakeComments({ username: 'me' });
+  await play(sat, me.userId, noon(SAT));
+  expect(await shareRun(port, sat, 't3_sat', me)).toMatchObject({ status: 'posted' });
+  expect(await suggestName(port, sat, 't3_sat', me, 'Dusty Plum', noon(SAT) + 60_000)).toMatchObject({
+    status: 'posted',
+  });
+
+  expect(await resetRun(sat, me.userId)).toBe('reset');
+  expect(await getShared(sat.number, me.userId)).toBeNull();
+  expect((await readNames(port, sat, me.userId, noon(SAT) + 120_000)).mine).toBe(false);
+
+  await play(sat, me.userId, noon(SAT) + 180_000);
+  expect(await shareRun(port, sat, 't3_sat', me)).toMatchObject({ status: 'posted' });
+  expect(await suggestName(port, sat, 't3_sat', me, 'Dusty Plum', noon(SAT) + 240_000)).toMatchObject({
+    status: 'posted',
+  });
 });

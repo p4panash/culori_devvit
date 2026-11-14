@@ -4,6 +4,9 @@
  * to retry.
  */
 import type {
+  NameResponse,
+  NamesResponse,
+  ShareResponse,
   BoardResponse,
   BoardTab,
   HideResponse,
@@ -76,4 +79,7 @@ export const api = {
     call<HideResponse>('/api/leaderboard/hide', { hidden }),
   trophies: () => call<TrophiesResponse>('/api/trophies'),
   subscribe: () => call<SubscribeResponse>('/api/subscribe', {}),
+  names: () => call<NamesResponse>('/api/names'),
+  suggest: (name: string) => call<NameResponse>('/api/names', { name }),
+  share: (message: string) => call<ShareResponse>('/api/share', { message }),
 };

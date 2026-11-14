@@ -1,12 +1,29 @@
 import { Hono } from 'hono';
 import type { TaskResponse } from '@devvit/web/server';
+import { redditComments } from '../core/comments';
+import { tallyClosed } from '../core/names';
 import { rollover } from '../core/posts';
+import { resultsAfterPost } from '../core/results';
 
 export const scheduler = new Hono();
 
-/** `daily-rollover`, cron 0 9 * * * UTC (PLAN §3.5). */
+/**
+ * `daily-rollover`, cron 0 9 * * * UTC (PLAN §3.5): crown yesterday's colour
+ * name first, so the new plate's start screen can show it, then post the new
+ * plate and its stickied Results comment.
+ */
 scheduler.post('/daily-rollover', async (c) => {
-  const result = await rollover(Date.now(), { allowRehearsal: false });
+  const now = Date.now();
+  try {
+    const tally = await tallyClosed(redditComments, now);
+    console.log(`names-tally: plate ${tally.plate} ${tally.status}`);
+  } catch (error) {
+    console.error('names-tally failed:', error);
+  }
+  const result = await rollover(now, { allowRehearsal: false });
   console.log(`daily-rollover: ${result.status}`, JSON.stringify(result.queue));
+  if (result.status === 'created' || result.status === 'exists') {
+    await resultsAfterPost(redditComments, result.postId, result.plate);
+  }
   return c.json<TaskResponse>({});
 });

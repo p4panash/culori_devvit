@@ -121,14 +121,19 @@ export const shownStreak = (u: UserHash, liveDate: string): number => {
 
 const DEFAULT_DISC = '#9AA0A6';
 
+/** Avatar and fallback disc, shared by the boards and the name sheet. */
+export const looks = (u: UserHash): { avatar: string | null; disc: string } => ({
+  avatar: u.avatar === undefined || u.avatar === '' ? null : u.avatar,
+  disc: u.disc ?? DEFAULT_DISC,
+});
+
 const toPlayer = (
   userId: string,
   u: UserHash,
   liveDate: string
 ): BoardPlayer => ({
   name: u.name ?? userId,
-  avatar: u.avatar === undefined || u.avatar === '' ? null : u.avatar,
-  disc: u.disc ?? DEFAULT_DISC,
+  ...looks(u),
   streak: shownStreak(u, liveDate),
 });
 

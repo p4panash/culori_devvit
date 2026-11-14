@@ -20,6 +20,7 @@ import type { ApiResult } from '../state/api';
 import { api } from '../state/api';
 import { toast, type ViewMode } from '../state/devvit';
 import { loadSound, saveSound } from '../state/storage';
+import { journeyReady, journeyTap } from '../state/journeys';
 import { useGame, type Game } from '../state/useGame';
 import { plateLabel } from './copy';
 import { Leaderboard } from './Leaderboard';
@@ -93,10 +94,19 @@ export const App = ({
     hold(covering);
   }, [covering, hold]);
 
-  const onMenu = useCallback((e: MouseEvent) => {
-    e.preventDefault();
-    setMenuOpen((m) => !m);
-  }, []);
+  // App.Ready: the game is interactive, in either view (PLAN §3.6).
+  useEffect(() => {
+    if (boot.kind === 'ok') journeyReady();
+  }, [boot.kind]);
+
+  const onMenu = useCallback(
+    (e: MouseEvent) => {
+      e.preventDefault();
+      if (!menuOpen) journeyTap('menu_open');
+      setMenuOpen(!menuOpen);
+    },
+    [menuOpen]
+  );
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const closePanel = useCallback(() => setPanel(null), []);
 
@@ -104,12 +114,15 @@ export const App = ({
     setMenuOpen(false);
     switch (item) {
       case 'leaderboard':
+        journeyTap('leaderboard_open', 'menu');
         setPanel('board');
         return;
       case 'trophies':
+        journeyTap('trophies_open');
         setPanel('trophies');
         return;
       case 'sound':
+        journeyTap('sound_toggle', sound ? 'off' : 'on');
         saveSound(!sound);
         setSound(!sound);
         toast(sound ? 'Sound off' : 'Sound on. The sounds themselves arrive in a later update.');
@@ -117,6 +130,7 @@ export const App = ({
       case 'join': {
         const res = await api.subscribe();
         if (res.ok) {
+          journeyTap('join');
           actions.markSubscribed();
           toast(boot.kind === 'ok' ? `Joined r/${boot.subredditName}` : 'Joined');
         } else {
@@ -129,7 +143,10 @@ export const App = ({
 
   const controls = {
     mode: game.mode,
-    onExpand: (e: MouseEvent) => actions.expand(e.nativeEvent),
+    onExpand: (e: MouseEvent) => {
+      journeyTap('expand');
+      actions.expand(e.nativeEvent);
+    },
     onMenu,
   };
 
@@ -266,8 +283,14 @@ export const App = ({
           board={
             <Leaderboard plate={plate} loggedIn={loggedIn} wide onClose={closePanel} />
           }
-          onBoard={() => setPanel(halfBoard ? null : 'board')}
-          onName={() => setPanel('names')}
+          onBoard={() => {
+            if (!halfBoard) journeyTap('leaderboard_open', 'card');
+            setPanel(halfBoard ? null : 'board');
+          }}
+          onName={() => {
+            journeyTap('names_open');
+            setPanel('names');
+          }}
           onShared={actions.markShared}
         />
       </>

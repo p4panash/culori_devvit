@@ -16,6 +16,7 @@ import type { RunState } from '../../shared/engine/runReducer';
 import type { Plate } from '../../shared/types';
 import { api } from '../state/api';
 import { askLogin, openPermalink } from '../state/devvit';
+import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
 import { Avatar, ChevronIcon, ShapeGlyph, ShareIcon } from './bits';
 import { commentScore, shareScore } from './commentScore';
@@ -188,7 +189,10 @@ export const ResultCard = ({
                 aria-label="Share elsewhere"
                 title="Share elsewhere"
                 disabled={busy}
-                onClick={() => void shareScore(info, run)}
+                onClick={() => {
+                  journeyTap('share_sheet');
+                  void shareScore(info, run);
+                }}
               >
                 <ShareIcon />
               </button>

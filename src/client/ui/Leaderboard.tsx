@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { BoardResponse, BoardRow, BoardTab } from '../../shared/api';
 import { api } from '../state/api';
 import { toast } from '../state/devvit';
+import { journeyTap } from '../state/journeys';
 import { Avatar, type Medal } from './bits';
 import { clockText, dateLabel, fmt, ordinal, plateTitle, weekRange } from './copy';
 import { CloseIcon } from './RunHeader';
@@ -111,6 +112,7 @@ export const Leaderboard = ({
   const hidden = board?.you?.hidden ?? false;
   const toggleHide = async () => {
     if (hiding) return;
+    journeyTap('hide_toggle', hidden ? 'off' : 'on');
     setHiding(true);
     const res = await api.hide(!hidden);
     setHiding(false);

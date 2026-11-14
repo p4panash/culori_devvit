@@ -12,6 +12,7 @@ import { plateName } from '../../shared/share';
 import type { Plate } from '../../shared/types';
 import { api } from '../state/api';
 import { askLogin, askText, askToPostAsUser, openPermalink, toast } from '../state/devvit';
+import { journeyTap } from '../state/journeys';
 import { reducedMotion } from './motion';
 import { Avatar } from './bits';
 import { CloseIcon } from './RunHeader';
@@ -108,6 +109,7 @@ export const NameSheet = ({
         }
         continue;
       }
+      journeyTap('name_submit', res.data.asApp ? 'app' : 'user');
       toast(res.data.asApp ? 'Posted as a comment, credited to you' : 'Posted as a comment');
       setVersion((v) => v + 1);
       break;

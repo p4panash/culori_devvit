@@ -16,6 +16,7 @@ import {
 } from '../../shared/share';
 import { api } from '../state/api';
 import { askText, askToPostAsUser, shareElsewhere, toast } from '../state/devvit';
+import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
 
 const mine = (run: RunState): ShareRun => ({
@@ -63,6 +64,10 @@ export const commentScore = async (
     if (res.data.status === 'rejected') {
       problem = res.data.message;
       continue;
+    }
+    // Logged once the comment is up: the form's accept is the commitment.
+    if (res.data.status === 'posted') {
+      journeyTap('share_comment', res.data.asApp ? 'app' : 'user');
     }
     toast(
       res.data.status === 'already'

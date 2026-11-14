@@ -25,8 +25,11 @@ import {
   type RunResult,
   type RunState,
 } from '../../shared/engine/runReducer';
+import { FINALE_SLOT, ROUND_COUNT } from '../../shared/config';
+import { scoreRun } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import { api, type ApiResult } from './api';
+import { journeyEnd, journeyRound, journeyStart } from './journeys';
 import { expandView, webViewMode, type ViewMode } from './devvit';
 import {
   clearClock,
@@ -90,6 +93,8 @@ const EMPTY = createRun({ rounds: [] });
 /** Wait for `/api/run/start` this long before starting round 1 anyway. */
 const START_TIMEOUT_MS = 3000;
 const RETRY_MAX_MS = 8000;
+/** Journey.End waits this long for the server's score, then sends ours. */
+const END_WAIT_MS = 5000;
 
 const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -297,6 +302,7 @@ export const useGame = (
 
   const play = useCallback(async (): Promise<void> => {
     if (runRef.current.status !== 'ready') return;
+    journeyStart();
     if (onlineRef.current) {
       // Round 1's time is clamped from the server's start, so record it
       // before the round can be answered (PLAN §9.3).
@@ -329,7 +335,19 @@ export const useGame = (
       busyRef.current = true;
       apply(next);
       clearClock();
-      return { result, reply: send({ round: s.round, choice, ms }) };
+      const reply = send({ round: s.round, choice, ms });
+      const round = plateRef.current?.rounds[s.round];
+      if (round !== undefined) journeyRound(s.round, round, result.correct);
+      if (next.results.length === ROUND_COUNT) {
+        // The server's score when it answers in time; it clamps round times.
+        const local = scoreRun(next.results).score;
+        const score = Promise.race([
+          reply.then((r) => r?.run.score ?? local),
+          wait(END_WAIT_MS).then(() => local),
+        ]);
+        journeyEnd(next.results[FINALE_SLOT - 1]?.correct ?? false, score);
+      }
+      return { result, reply };
     },
     [apply, send]
   );

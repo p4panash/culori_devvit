@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GAME_NAME } from '../../shared/config';
+import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
 import { HowArtPic } from './bits';
 import { floatingHues, plateRing, ringHex } from './ring';
@@ -228,7 +229,10 @@ export const StartScreen = ({
         {info.user === null ? (
           <span className="played">Logged out: this run won’t be saved</span>
         ) : null}
-        <button className="how" type="button" disabled={busy} onClick={() => setHow(true)}>
+        <button className="how" type="button" disabled={busy} onClick={() => {
+          journeyTap('how_open');
+          setHow(true);
+        }}>
           How to play
         </button>
       </section>

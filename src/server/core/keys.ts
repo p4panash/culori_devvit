@@ -64,4 +64,12 @@ export const keys = {
   name: (commentId: string) => `name:${commentId}`,
   /** Hash: plate number → crowned name JSON (`CrownedName`). */
   named: 'named',
+
+  // ---------------------------------------------------------------- M7
+  /** Hash, per slot s = 1–12: `r{s}:n`, `r{s}:c`, `r{s}:pick{k}`, `r{s}:ms`. */
+  stats: (n: number) => `stats:${n}`,
+  /** Sorted set: userId → clamped ms on slot s, for the median. */
+  statsMs: (n: number, slot: number) => `stats:${n}:ms:${slot}`,
+  /** Hash: `{shape}|S{k}|{δ}:n` / `:c` and `match|{tier}:n` / `:c`, all plates. */
+  calib: 'calib',
 };

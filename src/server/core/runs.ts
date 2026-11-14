@@ -24,6 +24,7 @@ import { keys } from './keys';
 import { addToBoard, getStanding } from './leaderboard';
 import { awardTrophy, finaleCorrect, isBossPlate, trophyFor } from './trophies';
 import { getStreak, recordStreakDay } from './streaks';
+import { countPick } from './stats';
 
 /** Runs expire 60 days after their last write (PLAN §3.4). */
 export const RUN_TTL_SECONDS = 60 * 86_400;
@@ -246,6 +247,9 @@ export const recordPick = async (
     const lost = answered();
     if (lost !== null) return lost;
   }
+
+  // Only the write that won counts toward the stats (PLAN §2.5).
+  await countPick(plate, r.slot, userId, { choice, ms });
 
   const correct = choice === r.answer;
   const kind = tipKindFor(r);

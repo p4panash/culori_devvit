@@ -20,6 +20,7 @@ import { keys } from './keys';
 import { takeOffBoards } from './leaderboard';
 import { removeName } from './names';
 import { TIP_KINDS, tipField } from './runs';
+import { countPick } from './stats';
 import { currentStreak, unmarkDay } from './streaks';
 import { trophyFor } from './trophies';
 
@@ -81,6 +82,12 @@ export const resetRun = async (
         await redis.hDel(keys.user(userId), ['streak', 'streakDate']);
       }
     }
+  }
+  // The picks come back out of the per-round stats and calibration cells.
+  for (const round of plate.rounds) {
+    const [choice, ms] = (hash[`p${round.slot - 1}`] ?? '').split(',').map(Number);
+    if (choice === undefined || ms === undefined || !Number.isFinite(choice + ms)) continue;
+    await countPick(plate, round.slot, userId, { choice, ms }, -1);
   }
   await redis.del(key);
   // Testing needs the first-miss tips again too (PLAN §9.11's planned

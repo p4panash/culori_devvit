@@ -4,7 +4,7 @@ import { redis } from '@devvit/web/server';
 import { ROUND_COUNT } from '../../shared/config';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
-import { readBoard, removeRun, setHidden, shownStreak } from './leaderboard';
+import { getStanding, readBoard, removeRun, setHidden, shownStreak } from './leaderboard';
 import { ensurePlate } from './plates';
 import { discHex, finishRun, getRun, recordPick, startRun } from './runs';
 import { shelf } from './trophies';
@@ -102,11 +102,16 @@ test('ranks, ties, the fastest line and hidden players', async () => {
 
   await setHidden('t2_fast', true);
   board = await readBoard(mon, 'today', 't2_fast', MON);
-  expect(board.rows.map((r) => r.rank)).toEqual([2, 3]);
+  // Whoever is behind a hidden first is shown first.
+  expect(board.rows.map((r) => r.rank)).toEqual([1, 2]);
   // Only runs with ≥ 10 lit qualify; the slow one has 9.
   expect(board.fastest?.name).toBe('name_t2_mid');
   expect(board.you).toMatchObject({ rank: 1, hidden: true });
   expect(board.of).toBe(3);
+  board = await readBoard(mon, 'today', 't2_mid', MON);
+  expect(board.you).toMatchObject({ rank: 1, hidden: false });
+  expect(board.of).toBe(2);
+  expect(await getStanding(mon.number, 't2_slow')).toEqual({ rank: 2, of: 2 });
 
   await setHidden('t2_fast', false);
   board = await readBoard(mon, 'today', 't2_fast', MON);

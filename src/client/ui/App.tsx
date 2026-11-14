@@ -130,7 +130,6 @@ export const App = ({
   const controls = {
     mode: game.mode,
     onExpand: (e: MouseEvent) => actions.expand(e.nativeEvent),
-    onCollapse: (e: MouseEvent) => actions.collapse(e.nativeEvent),
     onMenu,
   };
 
@@ -196,11 +195,6 @@ export const App = ({
   // The board on a wide result card takes only the card's half (§9.15).
   const halfBoard = panel === 'board' && wide && run.status === 'done';
   if (panel === 'trophies') return frame(<Trophies onClose={closePanel} />);
-  if (panel === 'names') {
-    return frame(
-      <NameSheet plate={plate} username={boot.user?.username ?? null} onClose={closePanel} />
-    );
-  }
   if (panel === 'board' && !halfBoard) {
     return frame(
       <Leaderboard plate={plate} loggedIn={loggedIn} wide={false} onClose={closePanel} />
@@ -214,12 +208,7 @@ export const App = ({
           <span className="hd-gap" />
           <HeaderControls {...controls} />
         </header>
-        <StartScreen
-          info={boot}
-          onPlay={actions.play}
-          onPlayExpanded={game.mode === 'inline' ? actions.playExpanded : null}
-          onExpand={game.mode === 'inline' ? actions.expand : null}
-        />
+        <StartScreen info={boot} onPlay={actions.play} />
       </>
     );
   }
@@ -238,6 +227,16 @@ export const App = ({
     />
   );
 
+  if (run.status === 'done' && panel === 'names') {
+    // The run header stays on top: the plate, the score, the menu (§9.29).
+    return frame(
+      <>
+        {header}
+        <NameSheet plate={plate} username={boot.user?.username ?? null} onClose={closePanel} />
+      </>
+    );
+  }
+
   if (run.status === 'done') {
     return frame(
       <>
@@ -251,7 +250,6 @@ export const App = ({
             <Leaderboard plate={plate} loggedIn={loggedIn} wide onClose={closePanel} />
           }
           onBoard={() => setPanel(halfBoard ? null : 'board')}
-          onExpand={game.mode === 'inline' ? actions.expand : null}
           onName={() => setPanel('names')}
           onShared={actions.markShared}
         />

@@ -66,7 +66,6 @@ export const ResultCard = ({
   boardOpen,
   board,
   onBoard,
-  onExpand,
   onName,
   onShared,
 }: {
@@ -78,8 +77,6 @@ export const ResultCard = ({
   /** The wide board, drawn in the card's place when open. */
   board: ReactNode;
   onBoard: () => void;
-  /** Inline only: a tap on the card (not its buttons) goes full screen. */
-  onExpand: ((event: MouseEvent) => void) | null;
   /** Opens the name sheet (PLAN §9.13). */
   onName: () => void;
   onShared: (permalink: string) => void;
@@ -98,17 +95,7 @@ export const ResultCard = ({
   const top = today?.rows.slice(0, 3) ?? [];
 
   const card = (
-    <section
-      className="stage stage-result"
-      onClick={
-        onExpand === null
-          ? undefined
-          : (e) => {
-              if (e.target instanceof Element && e.target.closest('button')) return;
-              onExpand(e.nativeEvent);
-            }
-      }
-    >
+    <section className="stage stage-result">
       <div className="windows" aria-label={`${run.lit} of ${ROUND_COUNT} lit`}>
         {run.results.map((res, i) => (
           <span

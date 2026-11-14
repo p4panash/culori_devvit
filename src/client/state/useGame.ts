@@ -27,18 +27,15 @@ import {
 } from '../../shared/engine/runReducer';
 import type { Plate } from '../../shared/types';
 import { api, type ApiResult } from './api';
-import { collapseView, expandView, webViewMode, type ViewMode } from './devvit';
+import { expandView, webViewMode, type ViewMode } from './devvit';
 import {
-  clearAutoplay,
   clearClock,
   loadClock,
   loadPending,
   loadTips,
   saveClock,
   savePending,
-  saveAutoplay,
   saveTip,
-  takeAutoplay,
 } from './storage';
 
 type InitOk = Extract<InitResponse, { status: 'ok' }>;
@@ -127,8 +124,6 @@ export const useGame = (
   const tipsRef = useRef<Set<string>>(new Set());
   /** True while a panel or the menu covers the run; the clock stays stopped. */
   const holdRef = useRef(false);
-  /** When this view last collapsed itself; stale "expanded" reads are ignored. */
-  const collapsedAtRef = useRef(0);
 
   useEffect(() => {
     runRef.current = run;
@@ -237,14 +232,6 @@ export const useGame = (
         picks,
         roundMs: loadClock(plate.number, picks.length),
       });
-      // Play in the inline view opened this one: go straight to round 1
-      // (PLAN §9.20). The inline view already asked the server to start.
-      if (!started && state.status === 'ready' && takeAutoplay(plate.number)) {
-        if (d.user !== null) {
-          await Promise.race([api.start(), wait(START_TIMEOUT_MS)]);
-        }
-        started = true;
-      }
       if (started && state.status === 'ready') {
         state = runReducer(state, { type: 'start' });
       }
@@ -324,28 +311,6 @@ export const useGame = (
     apply(runReducer(runRef.current, { type: 'start' }));
   }, [apply]);
 
-  /**
-   * Play from the inline view (PLAN §9.20): open the expanded view and let
-   * it run the plate. Needs the tap's trusted event. Returns false if the
-   * host refused, so the caller plays inline instead.
-   */
-  const playExpanded = useCallback(
-    (event: MouseEvent): boolean => {
-      const plate = plateRef.current;
-      if (runRef.current.status !== 'ready' || plate === null) return false;
-      saveAutoplay(plate.number);
-      awayRef.current = true;
-      if (!expandView(event)) {
-        awayRef.current = false;
-        clearAutoplay();
-        return false;
-      }
-      if (onlineRef.current) void api.start();
-      return true;
-    },
-    []
-  );
-
   const drawn = useCallback(() => {
     apply(runReducer(runRef.current, { type: 'drawn', at: performance.now() }));
   }, [apply]);
@@ -423,19 +388,6 @@ export const useGame = (
     [apply, bankClock]
   );
 
-  const collapse = useCallback(
-    (event: MouseEvent) => {
-      bankClock();
-      // On mobile this same document stays and shrinks to the post, so the
-      // layout must switch now, in one tap (PLAN §9.23). Throwing means it
-      // already is inline.
-      collapseView(event);
-      collapsedAtRef.current = Date.now();
-      setMode('inline');
-    },
-    [bankClock]
-  );
-
   // ------------------------------------------------------------ lifecycle
 
   useEffect(() => {
@@ -482,22 +434,11 @@ export const useGame = (
     // comes with every change, so it is the backstop.
     const onModeChange = () => {
       const m = webViewMode(entry);
-      // The resize from our own collapse can arrive before the host updates
-      // its mode; don't let that undo the collapse.
-      if (m === 'expanded' && Date.now() - collapsedAtRef.current < 1500) return;
       setMode(m);
       if (awayRef.current && m === 'expanded') {
-        // This document is the one that went full screen: carry on here,
-        // starting round 1 if Play sent it (PLAN §9.20).
+        // This document is the one that went full screen: carry on here.
         awayRef.current = false;
-        const plate = plateRef.current;
-        if (
-          runRef.current.status === 'ready' &&
-          plate !== null &&
-          takeAutoplay(plate.number)
-        ) {
-          void play();
-        } else if (!holdRef.current) {
+        if (!holdRef.current) {
           apply(
             runReducer(runRef.current, { type: 'resume', at: performance.now() })
           );
@@ -546,7 +487,6 @@ export const useGame = (
       hold,
       markSubscribed,
       markShared,
-      playExpanded,
       play,
       drawn,
       pick,
@@ -555,7 +495,6 @@ export const useGame = (
       tipSeen,
       markTip,
       expand,
-      collapse,
     },
   };
 };

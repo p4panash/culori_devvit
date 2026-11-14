@@ -7,7 +7,6 @@ import {
   navigateTo,
   showForm,
   showShareSheet,
-  exitExpandedMode,
   getWebViewMode,
   requestExpandedMode,
   showLoginPrompt,
@@ -34,17 +33,6 @@ export const expandView = (event: MouseEvent): boolean => {
     return true;
   } catch (error) {
     console.warn('Could not expand:', error);
-    return false;
-  }
-};
-
-/** Throws in Devvit when already inline; that is reported as false. */
-export const collapseView = (event: MouseEvent): boolean => {
-  try {
-    exitExpandedMode(event);
-    return true;
-  } catch (error) {
-    console.warn('Could not collapse:', error);
     return false;
   }
 };

@@ -7,8 +7,9 @@
  * - `lbw:{monday}`, the week's: summed on-time score, plates in a side hash.
  * - `lba`, all time: the same since Plate № 1.
  *
- * Hidden players ("Hide me", `user.lbHidden`) stay on every board, so ranks
- * stay true and they keep theirs privately; reads skip them. A moderator
+ * Hidden players ("Hide me", `user.lbHidden`) stay on every board but
+ * reads skip them and they don't take a place: the player behind a hidden
+ * first is shown first (PLAN §9.29). A moderator
  * removal takes the run off all three boards (`removeRun`).
  */
 import { redis } from '@devvit/web/server';
@@ -73,13 +74,29 @@ export const addToBoard = async (
   await redis.hIncrBy(keys.allPlays, userId, 1);
 };
 
-/** 1-based rank from the top, or null if the user isn't on the board. */
+/**
+ * 1-based rank among the players others can see, or null if the user isn't
+ * on the board. Hidden players ahead don't count, so whoever is behind a
+ * hidden first is first (PLAN §9.29). Hidden players are looked for in the
+ * top `BOARD_SCAN`; one further down is rare and still counted.
+ */
 const rankIn = async (key: string, userId: string): Promise<Standing | null> => {
-  const [rank, of] = await Promise.all([
+  const [rank, of, top] = await Promise.all([
     redis.zRank(key, userId),
     redis.zCard(key),
+    redis.zRange(key, 0, BOARD_SCAN - 1, { by: 'rank', reverse: true }),
   ]);
-  return rank === undefined ? null : { rank: of - rank, of };
+  if (rank === undefined) return null;
+  const users = await Promise.all(top.map((r) => readUser(r.member)));
+  const place = of - rank;
+  let ahead = 0;
+  let hidden = 0;
+  top.forEach((r, i) => {
+    if (r.member === userId || !isHidden(users[i] ?? {})) return;
+    hidden += 1;
+    if (i + 1 < place) ahead += 1;
+  });
+  return { rank: place - ahead, of: of - hidden };
 };
 
 export const getStanding = (
@@ -194,12 +211,18 @@ export const readBoard = async (
   );
 
   const rows: BoardRow[] = [];
+  let hiddenCount = 0;
   top.forEach((r, i) => {
     const u = users[i] ?? {};
-    if (rows.length >= BOARD_ROWS || isHidden(u)) return;
+    if (isHidden(u)) {
+      // A hidden viewer still counts themselves ("1st of 3 · hidden").
+      if (r.member !== userId) hiddenCount += 1;
+      return;
+    }
+    if (rows.length >= BOARD_ROWS) return;
     rows.push({
       ...toPlayer(r.member, u, liveDate),
-      rank: i + 1,
+      rank: rows.length + 1,
       ...points(tab, r.score),
       plays: Number(plays[i] ?? 1),
     });
@@ -245,7 +268,7 @@ export const readBoard = async (
     plate: plate.number,
     monday: mondayOf(plate.date),
     weekPlates: platesInWeek(plate, liveDate),
-    of,
+    of: of - hiddenCount,
     rows,
     fastest,
     finale,

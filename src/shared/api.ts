@@ -77,7 +77,7 @@ export type BoardPlayer = {
 };
 
 export type BoardRow = BoardPlayer & {
-  /** 1-based; hidden players keep their place, so ranks can skip. */
+  /** 1-based among visible players: a hidden player ahead doesn't take a place. */
   rank: number;
   points: number;
   /** Today: total ms. Week and all time: plates counted. */

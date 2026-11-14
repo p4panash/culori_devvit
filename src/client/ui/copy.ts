@@ -5,10 +5,14 @@
 import type { TipKind } from '../../shared/api';
 import type { Plate, Shape } from '../../shared/types';
 
+/**
+ * The stage label names what the shape is, not just "finish" it (§9.29).
+ * Fan, Arrow, Stair and Crossing are written in M8.
+ */
 export const STAGE_LABEL: Record<Shape, string> = {
-  bridge: 'Finish the bridge',
-  triangle: 'Finish the triangle',
-  square: 'Finish the square',
+  bridge: 'Pick the opposite colour',
+  triangle: 'Complete the triad',
+  square: 'Complete the tetrad',
   fan: 'Continue the fan',
   arrow: 'Finish the arrow',
   stair: 'Finish the stair',
@@ -19,38 +23,31 @@ export const MATCH_LABEL = 'Match this colour';
 
 export type Tip = { title: string; lines: string[] };
 
-const UNDER_THE_DOT =
-  'The answer is the colour the ring shows under the empty dot.';
-
-/** One per round kind. Fan, Arrow, Stair and Crossing are written in M8. */
+/**
+ * Shown on the first miss of each kind: what the idea is, in a line or
+ * two, without explaining the tap (§9.29). Fan, Arrow, Stair and Crossing
+ * are written in M8.
+ */
 export const TIPS: Partial<Record<TipKind, Tip>> = {
   match: {
-    title: 'How colours differ',
+    title: 'Colour and shade',
     lines: [
-      'Any two colours differ in three ways: lighter or darker, redder or greener, yellower or bluer. Your eye compares them along the same three.',
-      'The closest chips differ by just a touch on one of them.',
+      'The match has the same hue and the same shade. The others are a touch off in one: lighter, darker, duller or a step round the wheel.',
     ],
   },
   bridge: {
-    title: 'Bridge: complementary colours',
+    title: 'Complementary colours',
     lines: [
-      'A bridge joins two colours straight across the wheel. Side by side, each makes the other look stronger.',
-      UNDER_THE_DOT,
+      'Opposite each other on the wheel, half a turn apart. Side by side, each makes the other look stronger.',
     ],
   },
   triangle: {
-    title: 'Triangle: a triad',
-    lines: [
-      'Three colours a third of the wheel apart. They are as far from each other as three hues can be, so none takes over.',
-      UNDER_THE_DOT,
-    ],
+    title: 'A triad',
+    lines: ['Three colours evenly spaced round the wheel, a third of a turn apart.'],
   },
   square: {
-    title: 'Square: a tetrad',
-    lines: [
-      'Four colours a quarter of the wheel apart: two pairs of opposites. Rich, but one of them should lead.',
-      UNDER_THE_DOT,
-    ],
+    title: 'A tetrad',
+    lines: ['Four colours a quarter turn apart: two pairs of complements.'],
   },
 };
 

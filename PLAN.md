@@ -1171,3 +1171,17 @@ Built: Share, the name sheet and name submission, the tally, yesterday's name on
 | `onCommentDelete` | Deleting your name comment frees the name (try suggesting it again). Whether a moderator *removal* fires it too: unknown; the tally skips removed comments either way |
 | Comment menu | "Crown this colour name" and "Disqualify this colour name" appear on comments for moderators (restart `npm run dev` to register them) |
 
+
+### 9.29 Play-test feedback on M6 (14 Nov 2026)
+
+M6 played on Reddit, including with a new account: all worked. Feedback:
+
+| Item | Result |
+|---|---|
+| Full screen only on request | **Reverses §9.20–§9.23's auto-expand.** Play runs inline; taps on the start screen or the result card no longer go full screen. Only the header's expand button does. Full screen shows no collapse button of ours: Reddit's own collapse and close do it, and the view follows the host's mode change as before (§9.23). The autoplay hand-off (`culori:autoplay`) and `exitExpandedMode` are gone. (The mobile/desktop/full-screen picker seen on the moderator account is Reddit's developer tooling, not the app.) |
+| Hide me | Thinner (30 px) with more side padding and a gap before the close button |
+| Hidden first place | **Changes §9.12.** Hidden players no longer keep their place: ranks count visible players only, so whoever is behind a hidden first is shown first, with the gold ring. Standings ("41st of 1,204") use the same count; a hidden player still sees their own place. Hidden players ahead are found in the top 40 |
+| Name this colour | The run header (plate, pips, score, time, menu) stays above the sheet |
+| Stage labels | Name what the shape is: "Pick the opposite colour" (bridge), "Complete the triad", "Complete the tetrad" |
+| Tips | Shorter and about the idea, not the tap: match is hue and shade; complementary is opposite on the wheel; triad is three a third apart; tetrad is two pairs of complements. "The answer is under the empty dot" dropped |
+| CI failing since M2 | Two causes in turn. M2 to S1: the workflow ran `npm run test:unit`, which doesn't exist (fixed in M5's workflow). Since M5: the plate determinism test passed vitest's 5 s default on GitHub's runner. `testTimeout` is now 30 s in `vitest.config.ts` |

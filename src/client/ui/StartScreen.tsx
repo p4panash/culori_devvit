@@ -45,18 +45,9 @@ let afterSplash = true;
 export const StartScreen = ({
   info,
   onPlay,
-  onPlayExpanded,
-  onExpand,
 }: {
   info: Info;
   onPlay: () => Promise<void>;
-  /**
-   * Inline only: open the full-screen view to play (PLAN §9.20). False when
-   * the host refused, and the run plays inline.
-   */
-  onPlayExpanded: ((event: MouseEvent) => boolean) | null;
-  /** Inline only: a tap anywhere else on the screen goes full screen. */
-  onExpand: ((event: MouseEvent) => void) | null;
 }) => {
   const { plate } = info;
   const ring = plateRing(plate);
@@ -153,10 +144,8 @@ export const StartScreen = ({
     return () => io.disconnect();
   }, []);
 
-  const start = async (event: MouseEvent) => {
+  const start = async () => {
     if (busy) return;
-    // The tap must reach the host while it's still a trusted event.
-    if (onPlayExpanded !== null && onPlayExpanded(event)) return;
     setBusy(true);
     if (!reducedMotion()) {
       for (const a of loops.current) a.cancel();
@@ -187,7 +176,6 @@ export const StartScreen = ({
       <section
         ref={stage}
         className="stage stage-hello"
-        onClick={onExpand === null ? undefined : (e) => onExpand(e.nativeEvent)}
       >
         <div className="blobs" aria-hidden="true">
           {blobs.map((b, i) => (
@@ -232,7 +220,7 @@ export const StartScreen = ({
           className="play"
           type="button"
           disabled={busy}
-          onClick={(e) => void start(e.nativeEvent)}
+          onClick={() => void start()}
         >
           Play
         </button>

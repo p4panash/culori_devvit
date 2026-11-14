@@ -124,7 +124,7 @@ export const NameSheet = ({
   const head = crowned !== null ? 'Crowned' : open ? 'Crowned at 09:00 UTC' : 'Closed';
 
   return (
-    <div className="panel" aria-label="Name this colour">
+    <div className="panel panel-under" aria-label="Name this colour">
       <header className="hd hd-board">
         <span className="lb-title">Name this colour</span>
         <span className="hd-gap" />

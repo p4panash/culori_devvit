@@ -104,28 +104,3 @@ export const saveTip = (kind: TipKind): void => {
 export const loadSound = (): boolean => read('sound') === true;
 export const saveSound = (on: boolean): void => write('sound', on);
 
-// ---------------------------------------------------------------- autoplay
-
-/**
- * Set by the inline view when Play opens the expanded one (PLAN §9.20), so
- * the expanded view starts round 1 instead of showing the start screen.
- * Only honoured for a few seconds.
- */
-const AUTOPLAY_MS = 20_000;
-
-export const saveAutoplay = (plate: number): void =>
-  write('autoplay', { plate, at: Date.now() });
-
-export const clearAutoplay = (): void => drop('autoplay');
-
-/** True once if `plate`'s autoplay is fresh; clears it either way. */
-export const takeAutoplay = (plate: number): boolean => {
-  const v = read('autoplay');
-  drop('autoplay');
-  return (
-    isRecord(v) &&
-    v.plate === plate &&
-    isNum(v.at) &&
-    Date.now() - v.at < AUTOPLAY_MS
-  );
-};

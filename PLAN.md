@@ -23,7 +23,7 @@ Plan for porting [chromatic-valley](https://github.com/p4panash/chromatic-valley
 
 | Risk | Why it matters | Mitigation |
 |---|---|---|
-| Journeys events are dropped until the app is approved | Telemetry is allowlisted "after it has been approved in the review process" ([Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys)), and the hackathon asks you **not** to publish | Instrument fully anyway, mirror every event into Redis for our own tuning, and ask the Devvit team on Discord about hackathon allowlisting (§8) |
+| Journeys events are dropped until the app is approved | Telemetry is allowlisted "after it has been approved in the review process" ([Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys)), and the hackathon asks you **not** to publish | Instrument fully anyway (M7, `JOURNEY_MAP.md`), keep our own per-pick stats and calibration counters in Redis for tuning (the funnel follows from run hashes and `fin:{n}`), and ask the Devvit team on Discord about hackathon allowlisting (§8) |
 | Comments "as the user" post from the app account until approval | "`runAs: 'USER'` will operate from the app account unless the app owner takes the action" ([User actions](https://developers.reddit.com/docs/capabilities/server/userActions)) | If the comment comes back under the app's name, edit it to add "Shared by u/name"; if Reddit refuses, post nothing (§3.7, §9.33) |
 | Judges are first-time players arriving mid-arc | A judge opening the post on 10 Dec knows no harmonies | Every run is self-contained: the shape is always drawn, and each run re-teaches the week's harmony before testing it (§2.3) |
 | Harmonies stay too hard | This was the original's failure | Fading scaffolds, per-slot target success rates, and a weekly staircase adjustment from real data (§2.3–2.5) |
@@ -289,7 +289,7 @@ The client calls `/api/*` with `fetch`; the server has a 30 s request limit, 4 M
 | Sticky comment | `comment.distinguish(true)` | same |
 | Flair | `reddit.setUserFlair({ subredditName, username, text, backgroundColor, textColor })`; `textColor` is `'dark'` or `'light'`, `backgroundColor` a hex like `#FFC0CB` | [RedditClient](https://developers.reddit.com/docs/api/redditapi/RedditClient/classes/RedditClient) |
 | Pin the daily | `post.sticky(1)` | [Post](https://developers.reddit.com/docs/api/redditapi/models/classes/Post) |
-| Journeys | `telemetry` from `@devvit/analytics/client/reddit` (0.15.3: `appReady`, `startJourney`, `progress`, `interaction`, `endJourney`, `getActiveJourneyId`, `setJourneyId`, `clearJourneyId`); `createTelemetryRouter()` from `@devvit/analytics/server/reddit`; `permissions.journeys: true`. Not in the template; add the package in M7 | [Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys) |
+| Journeys | `telemetry` from `@devvit/analytics/client/reddit` (0.15.3: `appReady`, `startJourney`, `progress`, `interaction`, `endJourney`, `getActiveJourneyId`, `setJourneyId`, `clearJourneyId`), each returning `{ receipt: { status, message } }`; `permissions.journeys: true`. `createTelemetryRouter()` is an **Express** router, so M7 serves the same five routes from Hono over the server `telemetry` client (§9.34). Installed in M7 | [Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys) |
 | Sharing | `showShareSheet({ title, text, data })` (`data` at most 1,024 characters), `getShareData()` | [Logged-out guide](https://developers.reddit.com/docs/guides/logged-out-users) |
 | Share image | `media.upload({ url: dataUrl, type: 'image' })`, then `styles.shareImageUrl` (under `styles` in both `submitCustomPost` and `devvit.json`) | [Media uploads](https://developers.reddit.com/docs/capabilities/server/media-uploads) |
 | Text fallback | `textFallback: { text }` for old Reddit and search | [Text fallback](https://developers.reddit.com/docs/capabilities/server/text_fallback) |
@@ -365,8 +365,9 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 | `fin:{n}` | hash | `n` on-time finishers, `c` of them got the finale ("62% got the finale") |
 | `trophies:{id}` | hash | week index → `shape,hex,date`, one `hSetNX` per boss win |
 | `dist:{n}` | hash | `lit count → players` |
-| `stats:{n}` | hash | Per round: `r{i}:n`, `r{i}:c`, `r{i}:pick{k}`, `r{i}:ms` |
-| `calib` | hash | Cumulative per cell: `{shape}|S{k}|{δ}:n` and `:c`; `match|{band}:n` and `:c` |
+| `stats:{n}` | hash | Per slot s = 1–12: `r{s}:n` answers, `r{s}:c` right, `r{s}:pick{k}` answers on chip k, `r{s}:ms` summed clamped time. First write of each pick only; late runs count; "Reset my run" subtracts (§9.34) |
+| `stats:{n}:ms:{s}` | sorted set | `userId → clamped ms` on slot s, so the report reads an exact median by rank |
+| `calib` | hash | Cumulative per cell: `{shape}|S{k}|{δ}:n` and `:c` (δ in whole degrees); `match|{tier}:n` and `:c` (`easy`, `medium`, `hard`, `hardest`) |
 | `user:{id}` | hash | `name`, `avatar` (cached URL), `disc` (fallback avatar colour), `lbHidden`, `subscribed` (Join used), `joined` (ms of the first run start, `hSetNX`), `onboarded` (ms the prologue was shown, `hSetNX`), `tip:match`, `tip:bridge`, `tip:triangle`, … (ms each first-miss tip was shown, `hSetNX`), `plays` (plates completed), `streak` and `streakDate` (current streak as of the last finished plate, for board rows), `bestStreak`, `trophies`, `flairOptIn`, `glyphs`, `cvd`, `sound` (§9.11) |
 | `streak:{id}:{year}` | bitfield | One `u1` per day of year, offset 0 = 1 January, keyed by the plate's date |
 | `mastery:{id}` | hash | Per shape: seen, correct, practice scaffold level |
@@ -397,17 +398,19 @@ Limit is 10 recurring jobs per installation; this uses three.
 
 ### 3.6 Journeys events
 
-A journey is one plate run. `Journey.Start` must be "an explicit user action (like pressing 'Play')" and events fire on `touchEnd`/`click`, never on views ([guidelines](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys)).
+A journey is one plate run. `Journey.Start` must be "an explicit user action (like pressing 'Play')" and events fire on `touchEnd`/`click`, never on views ([guidelines](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys)). Built in M7; the full map for Reddit's review is `JOURNEY_MAP.md`. Names and the detail format live in `src/shared/journeys.ts`.
 
 | Event | When | Payload |
 |---|---|---|
-| `App.Ready` | The game is interactive, in either mode | none |
-| `Journey.Start` | Player taps Play and round 1 is drawn | none |
-| `Journey.Progress` | After each answered round | `progress: (i+1)/12`, `action: "round"`, `actionDetails: "r05|triangle|S1|hit"` |
-| `Journey.Interaction` | `name_submit`, `share_comment`, `share_sheet`, `vote`, `join`, `practice_start`, `cvd_toggle`, `flair_optin`, `expand`, `collapse`, `more_open`, `leaderboard_open` | `action`, optional `actionDetails` |
-| `Journey.End` | Round 12 answered | `complete: true`, `game: { win: finaleCorrect, score }` |
+| `App.Ready` | The game is interactive, once per view (inline and expanded are separate documents) | none |
+| `Journey.Start` | Player taps Play | none |
+| `Journey.Progress` | After each answered round | `progress: (i+1)/12`, `action: "round"`, `actionDetails: "r05|triangle|s1|d32|hit"` or `"r02|match|easy|miss"` |
+| `Journey.Interaction` | `share_comment` (Comment your score, once posted; `user`/`app`), `share_sheet` (the share icon beside it), `name_submit` (once posted; `user`/`app`), `names_open`, `leaderboard_open` (the Leaderboard row in the result card, `card`, or the menu, `menu`), `trophies_open`, `menu_open`, `how_open`, `join`, `sound_toggle` and `hide_toggle` (`on`/`off`), `expand`. Later milestones add `vote`, `practice_start`, `cvd_toggle`, `flair_optin` | `action`, optional `actionDetails` |
+| `Journey.End` | Round 12 answered | `complete: true`, `game: { win: finaleCorrect, score }` (the server's score if it answers within 5 s, else the client's) |
 
-No usernames or free text go in any field. Each call's receipt status is logged; until the app is allowlisted the expected status is `JOURNEY_RECEIPT_DENIED_NOT_ALLOWLISTED` ([receipts](https://developers.reddit.com/docs/capabilities/analytics/journeys-receipts)). Journey maps "must be reviewed and approved prior to activation", so the repo carries a `JOURNEY_MAP.md` ready to submit.
+**Collapse is not logged.** The game is inline by default and full screen shows no collapse button of ours; Reddit's own control does it (§9.29), so only `expand` is a tap we see. `more_open` from the first draft is `menu_open`.
+
+No usernames or free text go in any field: the server routes accept only the listed actions and details matching `^[a-z0-9_|]{1,40}$`, and refuse the rest as `JOURNEY_RECEIPT_INVALID` before the plugin. Each call's receipt status is logged on the server (`journey <event> <status> …`) and in the browser console; until the app is allowlisted the expected status is `JOURNEY_RECEIPT_DENIED_NOT_ALLOWLISTED` ([receipts](https://developers.reddit.com/docs/capabilities/analytics/journeys-receipts)). Journey maps "must be reviewed and approved prior to activation", so the repo carries `JOURNEY_MAP.md` ready to submit.
 
 ### 3.7 Moderation and compliance
 
@@ -417,7 +420,7 @@ No usernames or free text go in any field. Each call's receipt status is logged;
 | Comments as the player | Every comment is posted with `runAs: 'USER'`. If Reddit refuses (the player declined, or no grant), **nothing is posted** and the form says so; a suggested name's reservation is released (§9.33). If Reddit returns the comment under the app's name (an unapproved app, for anyone but its owner), it is edited to add a separate credit line, "Shared by u/name" or "Suggested by u/name" (no em dash, §9.28) |
 | Consent | Every user action has its own button whose label says it posts as the user; nothing is automatic; none gates play |
 | Leaderboard | Shows only username and avatar, which are already public on Reddit. Players can hide themselves; moderators can remove an entry |
-| Mod overrides | Comment menu: crown, disqualify. Post menu: remove a player from the leaderboard. Subreddit menu: post today's plate now, regenerate queue, calibration report, open or lock vote |
+| Mod overrides | Comment menu: crown, disqualify. Post menu: remove a player from the leaderboard. Subreddit menu: post today's plate now, repost, **Calibration report** (M7: pick a plate, see per-round success, target, simulated success and median time), regenerate queue and open or lock vote (later) |
 | Inline rules | Tap only, no scroll, `touch-action: pan-y`, first paint under 1 s, Lighthouse above 80 ([view modes](https://developers.reddit.com/docs/capabilities/server/launch_screen_and_entry_points/view_modes_entry_points), [scroll traps](https://developers.reddit.com/docs/guides/best-practices/scroll-traps)) |
 | Sound | Off until a tap, mute button, muted on `visibilitychange` |
 | README | Root `README.md` describing the game and how to play (required by both the hackathon rules and the Devvit rules) |
@@ -576,7 +579,7 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M4 | Run loop, inline and expanded | **Built 13 Nov** (§9.16); your play-test and the inline/expanded call are pending | A full plate is playable **inline** on a phone: `MatchStage`, `HarmonyStage` with `HueRing` and `ShapeOverlay`, chip-to-ring feedback, match-miss reveal, 12 pips, count-up clock, running score and multiplier. Expand and collapse both work and resume at the same round with the same clock. No scroll inline at 288×512, 390×512 and 880×512, or expanded at 320×568 and 390×844. Inline first paint under 1 s and Lighthouse above 80. Reload mid-run resumes. First-miss tips shown once per account (`tip:*` fields, §9.11). **Decision point:** you play it both ways and confirm inline stays the default |
 | M5 | Start, result, streak | **Built 13 Nov** (§9.18); your play-test, the result lines and three calls are pending | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, the Leaderboard link, and the header menu (§9.13). The leaderboard: Today, This week and All time tabs, avatars, streaks, your pinned row, fastest line, 15 s refresh, Hide me (§9.12). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf from the header menu; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
 | M6 | Community | **Done 14 Nov** (§9.28; play-test feedback §9.29–§9.33) | Share-as-comment under the stickied Results comment. Name sheet (colour, leading names, Suggest a name; §9.13) and name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
-| M7 | Telemetry and stats | Tue 24 Nov | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
+| M7 | Telemetry and stats | **Done 14 Nov** (§9.34); the receipt check on Reddit is yours | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
 | M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
 | M9 | Palette vote and weekly lock | Sat–Sun 28–29 Nov | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
 | M10 | Flair | Mon 30 Nov | Opt-in prompt on first trophy or first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
@@ -1217,4 +1220,33 @@ M6 played on Reddit, including with a new account: all worked. Feedback:
 |---|---|
 | One place | Every score comment, with a message or without, is a reply under the Results comment. None go top-level, so all comments are treated the same |
 | Refusal | If Reddit refuses to comment as the player (they declined, or no grant), nothing is posted: the form shows "Reddit didn’t let Culori comment as you, so nothing was posted." and a suggested name's reservation is released. Posting from the app account would go against the player's choice. If Reddit posts it under the app's name instead (an unapproved app, for anyone but its owner), the comment is still edited to add "Shared by u/…" / "Suggested by u/…" |
+
+### 9.34 Found in M7 (14 Nov 2026)
+
+Built: Journeys on both sides, per-pick stats and calibration counters, the moderator's Calibration report, `JOURNEY_MAP.md`. Server: `routes/telemetry.ts` (five Hono routes under `/api/telemetry`), `core/stats.ts` (`countPick`, `plateReport`), `countPick` called from `recordPick` on the winning write and, with −1, from `resetRun`; subreddit menu item **Calibration report** (`/internal/menu/calibration-report`) with forms `calibPlate` and `calibReport` in `devvit.json`; `permissions.journeys: true`. Client: `state/journeys.ts`, called from `useGame` (Play, each pick, round 12) and from the taps in §3.6. `@devvit/analytics` 0.15.3 added (exact). 11 new tests; 258 in all. No layout change.
+
+**Plan corrections and gaps.**
+
+| Item | Result |
+|---|---|
+| Server router (§3.2) | **`createTelemetryRouter()` is an Express router**; this server is Hono. M7 serves the same five paths (`/api/telemetry/journey/{start,progress,interaction,end,app-ready}`) over the server `telemetry` client, whose methods are `startJourney`, `journeyProgress`, `journeyInteraction`, `endJourney`, `appReady`. The package's index still imports the router, so Express is bundled: server `index.cjs` 1.6 → 2.5 MB |
+| Journey id storage | **Docs say `sessionStorage`; 0.15.3 uses `localStorage` first**, with a 30-minute rolling idle timeout. The inline and expanded documents therefore share one journey, and a run resumed within 30 minutes keeps its journey |
+| Auto-start | **Docs say `progress()` and `interaction()` both auto-start a journey; in 0.15.3 only `progress()` does.** An interaction before Play (`how_open`, `menu_open`) goes out with no journey id, and so do the result card's taps after End, which clears the id. A run resumed after 30 idle minutes opens a new journey at its next round without a Start |
+| Receipt statuses | 0.15.3 has two the docs don't list: `JOURNEY_RECEIPT_DENIED_DISABLED` and `JOURNEY_RECEIPT_DENIED_PLAYTEST`. Under `npm run dev` the status may be `…_DENIED_PLAYTEST` rather than `…_DENIED_NOT_ALLOWLISTED`: check in `devvit logs` |
+| Free text (§3.6) | The server refuses any action outside `JOURNEY_ACTIONS` and any detail outside `^[a-z0-9_|]{1,40}$` (400, `JOURNEY_RECEIPT_INVALID`, logged) |
+| `Journey.Start` (§3.6) | Fires on the Play tap, not "when round 1 is drawn" (the draw isn't a tap) |
+| `Journey.End` score | The server's score (it clamps round times) when `/api/run/pick` answers within 5 s, else the client's; calls are queued so End always follows round 12's progress |
+| Interaction names (§3.6) | `share_comment` is Comment your score and is sent once Reddit has posted it; `share_sheet` the share icon; `leaderboard_open` the result card's row (`card`) or the menu (`menu`). `more_open` → `menu_open`. Added: `names_open`, `trophies_open`, `how_open`, `sound_toggle`, `hide_toggle`. `collapse` dropped (Reddit's control, §9.29) |
+| Median time (§3.4) | `r{i}:ms` as a sum gives only the mean. Added `stats:{n}:ms:{s}` (userId → ms) so the median is exact by rank. Slots are 1-based (`r1` … `r12`), matching `r05` in the details |
+| What counts | First write of a pick only (a retry, second view or replay counts nothing); late runs count, since calibration measures perception. "Reset my run" subtracts the run's picks from `stats`, the timing sets and `calib` |
+| Report form | A menu can only answer with a toast, a form or a navigation, so the report is a read-only form: one disabled field per round, label `R5 triangle S1 δ32`, value `41/60 right (68%) · target 70%, sim 71% · median 3.4 s`. "Sim" is the designed success for harmony rounds (§9.5) and the predicted success for match rounds. The same lines go to the logs. Plate picker defaults to the live plate; any stored plate number works |
+| "Mirror every event into Redis" (§1) | Not built: the per-pick stats and calibration counters carry tuning, and start/completion counts already follow from run hashes and `fin:{n}` |
+| Bundle | Inline `main.js` 95.5 → 96.7 KB gzipped; the telemetry client is a separate 1.8 KB chunk loaded on first use |
+
+**Play-test on Reddit (can't be settled locally).**
+
+| Item | What to check |
+|---|---|
+| Receipts | `npm run dev`, play a plate, then `devvit logs`: one `journey app-ready`, `journey start`, twelve `journey progress … r01|…` to `r12|…`, one `journey end … win=… score=…`, and `journey interaction …` lines for the taps. Status expected `JOURNEY_RECEIPT_DENIED_NOT_ALLOWLISTED` (or `…_DENIED_PLAYTEST`) |
+| Calibration report | Subreddit menu → Calibration report → plate number → twelve lines. Restart `npm run dev` to register the new menu item and forms |
 

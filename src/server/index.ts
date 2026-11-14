@@ -5,6 +5,7 @@ import { api } from './routes/api';
 import { forms, menu } from './routes/menu';
 import { scheduler } from './routes/scheduler';
 import { triggers } from './routes/triggers';
+import { journeys } from './routes/telemetry';
 
 const app = new Hono();
 const internal = new Hono();
@@ -14,6 +15,8 @@ internal.route('/forms', forms);
 internal.route('/triggers', triggers);
 internal.route('/scheduler', scheduler);
 
+// Journeys first: `/api` has no routes under `/telemetry` (PLAN §3.6).
+app.route('/api/telemetry', journeys);
 app.route('/api', api);
 app.route('/internal', internal);
 

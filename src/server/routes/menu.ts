@@ -2,7 +2,15 @@ import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context, reddit } from '@devvit/web/server';
 import { removeRun } from '../core/leaderboard';
-import { getPlate } from '../core/plates';
+import { getPlate, plateNumberFor } from '../core/plates';
+import {
+  answered,
+  plateReport,
+  roundLabel,
+  roundLine,
+  type RoundReport,
+} from '../core/stats';
+import { plateDateAt } from '../../shared/engine/calendar';
 import { plateNumberForPost, repostPlate, rollover } from '../core/posts';
 import { canReset, resetRun } from '../core/reset';
 import { redditComments } from '../core/comments';
@@ -153,6 +161,35 @@ menu.post('/disqualify-name', async (c) => {
   }
 });
 
+export const CALIB_PLATE_FORM = 'calibPlate';
+export const CALIB_REPORT_FORM = 'calibReport';
+
+/**
+ * "Calibration report" (PLAN §2.5, §3.7): asks which plate, defaulting to
+ * the live one; `/internal/forms/calibration-plate` answers with the report.
+ */
+menu.post('/calibration-report', (c) =>
+  c.json<UiResponse>({
+    showForm: {
+      name: CALIB_PLATE_FORM,
+      form: {
+        title: 'Calibration report',
+        description: 'Per-round success and median time from every answer so far.',
+        acceptLabel: 'Show',
+        fields: [
+          {
+            type: 'string',
+            name: 'plate',
+            label: 'Plate number',
+            defaultValue: String(plateNumberFor(plateDateAt(Date.now()))),
+            required: true,
+          },
+        ],
+      },
+    },
+  })
+);
+
 export const REMOVE_FORM = 'removeFromBoard';
 
 /**
@@ -218,3 +255,55 @@ forms.post('/remove-from-board', async (c) => {
     return c.json<UiResponse>({ showToast: 'Removing failed; see the logs' });
   }
 });
+
+type ReportField = {
+  type: 'string';
+  name: string;
+  label: string;
+  defaultValue: string;
+  disabled: boolean;
+};
+
+const reportField = (r: RoundReport): ReportField => ({
+  type: 'string',
+  name: `r${r.slot}`,
+  label: roundLabel(r),
+  defaultValue: roundLine(r),
+  disabled: true,
+});
+
+/**
+ * The report itself, as a read-only form: one disabled field per round,
+ * labelled with the round's cell, its value the numbers (PLAN §3.7). The
+ * same lines go to the logs.
+ */
+forms.post('/calibration-plate', async (c) => {
+  try {
+    const body: unknown = await c.req.json().catch(() => null);
+    const raw = field(body, 'plate').replace(/^№\s*/, '');
+    const plate = /^-?\d+$/.test(raw) ? await getPlate(Number(raw)) : null;
+    if (plate === null) {
+      return c.json<UiResponse>({ showToast: `No plate ${raw === '' ? 'given' : raw}` });
+    }
+    const report = await plateReport(plate);
+    const lines = report.rounds.map((r) => `${roundLabel(r)}: ${roundLine(r)}`);
+    console.log(`Calibration report, plate ${plate.number} (${plate.date}):\n${lines.join('\n')}`);
+    return c.json<UiResponse>({
+      showForm: {
+        name: CALIB_REPORT_FORM,
+        form: {
+          title: `Plate № ${plate.number} calibration`,
+          description: `${plate.date}, ${answered(report)} played round 1. Sim is the simulated player's success; median is the clamped round time.`,
+          acceptLabel: 'Done',
+          fields: report.rounds.map(reportField),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('calibration-report failed:', error);
+    return c.json<UiResponse>({ showToast: 'The report failed; see the logs' });
+  }
+});
+
+/** Closing the report form does nothing. */
+forms.post('/calibration-done', (c) => c.json<UiResponse>({}));

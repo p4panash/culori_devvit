@@ -53,6 +53,13 @@
         "endpoint": "/internal/menu/repost-plate"
       },
       {
+        "label": "Calibration report",
+        "description": "Culori: per-round success rate and median time for any plate",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/calibration-report"
+      },
+      {
         "label": "Remove from leaderboard",
         "description": "Culori: take one player's run off this plate's, the week's and the all-time board",
         "location": "post",
@@ -83,7 +90,9 @@
     ]
   },
   "forms": {
-    "removeFromBoard": "/internal/forms/remove-from-board"
+    "removeFromBoard": "/internal/forms/remove-from-board",
+    "calibPlate": "/internal/forms/calibration-plate",
+    "calibReport": "/internal/forms/calibration-done"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",

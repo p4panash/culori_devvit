@@ -194,24 +194,6 @@ export const App = ({
 
   // The board on a wide result card takes only the card's half (§9.15).
   const halfBoard = panel === 'board' && wide && run.status === 'done';
-  if (panel === 'trophies') return frame(<Trophies onClose={closePanel} />);
-  if (panel === 'board' && !halfBoard) {
-    return frame(
-      <Leaderboard plate={plate} loggedIn={loggedIn} wide={false} onClose={closePanel} />
-    );
-  }
-
-  if (run.status === 'ready') {
-    return frame(
-      <>
-        <header className="hd hd-start">
-          <span className="hd-gap" />
-          <HeaderControls {...controls} />
-        </header>
-        <StartScreen info={boot} onPlay={actions.play} />
-      </>
-    );
-  }
 
   const header = (
     <RunHeader
@@ -227,12 +209,47 @@ export const App = ({
     />
   );
 
-  if (run.status === 'done' && panel === 'names') {
-    // The run header stays on top: the plate, the score, the menu (§9.29).
+  // Full panels sit under the screen's own header: the plate, the score,
+  // expand and the menu stay in reach (PLAN §9.29, §9.30).
+  const top =
+    run.status === 'ready' ? (
+      <header className="hd hd-start">
+        <span className="hd-gap" />
+        <HeaderControls {...controls} />
+      </header>
+    ) : (
+      header
+    );
+  if (panel === 'trophies') {
     return frame(
       <>
-        {header}
+        {top}
+        <Trophies onClose={closePanel} />
+      </>
+    );
+  }
+  if (panel === 'board' && !halfBoard) {
+    return frame(
+      <>
+        {top}
+        <Leaderboard plate={plate} loggedIn={loggedIn} wide={false} onClose={closePanel} />
+      </>
+    );
+  }
+  if (panel === 'names' && run.status === 'done') {
+    return frame(
+      <>
+        {top}
         <NameSheet plate={plate} username={boot.user?.username ?? null} onClose={closePanel} />
+      </>
+    );
+  }
+
+  if (run.status === 'ready') {
+    return frame(
+      <>
+        {top}
+        <StartScreen info={boot} onPlay={actions.play} />
       </>
     );
   }

@@ -1185,3 +1185,9 @@ M6 played on Reddit, including with a new account: all worked. Feedback:
 | Stage labels | Name what the shape is: "Pick the opposite colour" (bridge), "Complete the triad", "Complete the tetrad" |
 | Tips | Shorter and about the idea, not the tap: match is hue and shade; complementary is opposite on the wheel; triad is three a third apart; tetrad is two pairs of complements. "The answer is under the empty dot" dropped |
 | CI failing since M2 | Two causes in turn. M2 to S1: the workflow ran `npm run test:unit`, which doesn't exist (fixed in M5's workflow). Since M5: the plate determinism test passed vitest's 5 s default on GitHub's runner. `testTimeout` is now 30 s in `vitest.config.ts` |
+
+### 9.30 Play-test feedback, M6 round two (14 Nov 2026)
+
+| Item | Result |
+|---|---|
+| Header over panels | The leaderboard, trophies and the name sheet all open under the screen's own header (start header, or the run header with plate, pips, score, expand, menu), so on the phone the top bar stays. A little more room above the board's title, and 8 px between Hide me and the tabs on the wide (half) board |

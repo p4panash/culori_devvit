@@ -208,7 +208,7 @@ export const Leaderboard = ({
     );
   }
   return (
-    <div className="panel" aria-label="Leaderboard">
+    <div className="panel panel-under" aria-label="Leaderboard">
       <header className="hd hd-board">{head}</header>
       {content}
     </div>

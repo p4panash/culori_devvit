@@ -39,7 +39,7 @@ export const Trophies = ({ onClose }: { onClose: () => void }) => {
   }, []);
   const won = slots?.filter((s) => s.state === 'earned').length ?? 0;
   return (
-    <div className="panel" aria-label="Trophies">
+    <div className="panel panel-under" aria-label="Trophies">
       <header className="hd hd-board">
         <span className="lb-title">Trophies</span>
         <span className="hd-gap" />

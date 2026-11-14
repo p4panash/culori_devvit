@@ -2,8 +2,9 @@
  * The result card (PLAN §2.8, §9.13, §9.15): today's twelve windows lighting
  * in order, then the score as a sticker with `10/12 in 1:48` and the streak
  * (and, on a won Sunday, the week's trophy as its last line). One result
- * line, the standing, Share (a card: comment or share sheet) and Name this
- * colour (the name sheet), and the Leaderboard link.
+ * line, the standing, Comment your score (Reddit's form, §9.31) with a
+ * share icon beside it, Name today's colour (the name sheet), and the
+ * Leaderboard link. Every button keeps its label on one line.
  * It is also the played state on a later visit, with the countdown.
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -13,10 +14,10 @@ import { resultLine } from '../../shared/lines';
 import type { RunState } from '../../shared/engine/runReducer';
 import type { Plate } from '../../shared/types';
 import { api } from '../state/api';
-import { askLogin } from '../state/devvit';
+import { askLogin, openPermalink } from '../state/devvit';
 import type { Info } from '../state/useGame';
-import { Avatar, ShapeGlyph } from './bits';
-import { ShareCard } from './ShareCard';
+import { Avatar, ShapeGlyph, ShareIcon } from './bits';
+import { commentScore, shareScore } from './commentScore';
 import { SHAPE_NAME, clockText, countdownText, fmt, ordinal } from './copy';
 
 const answerHex = (plate: Plate, i: number): string => {
@@ -81,7 +82,7 @@ export const ResultCard = ({
   onName: () => void;
   onShared: (permalink: string) => void;
 }) => {
-  const [sharing, setSharing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const { plate } = info;
   const loggedIn = info.user !== null;
   const today = useToday();
@@ -93,6 +94,17 @@ export const ResultCard = ({
   const boss = plate.weekday === 6 && loggedIn && serverRun?.onTime === true;
   const trophy = serverRun?.trophy ?? null;
   const top = today?.rows.slice(0, 3) ?? [];
+
+  const comment = async (event: Event) => {
+    if (info.shared !== null) {
+      openPermalink(info.shared);
+      return;
+    }
+    setBusy(true);
+    const permalink = await commentScore(event, info, run);
+    setBusy(false);
+    if (permalink !== null) onShared(permalink);
+  };
 
   const card = (
     <section className="stage stage-result">
@@ -146,18 +158,27 @@ export const ResultCard = ({
       <section className="tray tray-result">
         {loggedIn ? (
           <div className="actions">
-            <button
-              className="act act-primary"
-              type="button"
-              onClick={() => setSharing(true)}
-            >
-              Share
-            </button>
-            <button
-              className="act"
-              type="button"
-              onClick={onName}
-            >
+            <div className="act-row">
+              <button
+                className="act act-primary"
+                type="button"
+                disabled={busy}
+                onClick={(e) => void comment(e.nativeEvent)}
+              >
+                {info.shared === null ? 'Comment your score' : 'See your comment'}
+              </button>
+              <button
+                className="act act-icon"
+                type="button"
+                aria-label="Share elsewhere"
+                title="Share elsewhere"
+                disabled={busy}
+                onClick={() => void shareScore(info, run)}
+              >
+                <ShareIcon />
+              </button>
+            </div>
+            <button className="act" type="button" onClick={onName}>
               <span className="act-swatch" style={{ '--c': plate.featured }} />
               Name today’s colour
             </button>
@@ -173,14 +194,6 @@ export const ResultCard = ({
           Leaderboard
         </button>
       </section>
-      {sharing ? (
-        <ShareCard
-          info={info}
-          run={run}
-          onShared={onShared}
-          onClose={() => setSharing(false)}
-        />
-      ) : null}
     </main>
   );
 };

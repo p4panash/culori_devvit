@@ -64,6 +64,15 @@ export const ShapeGlyph = ({ shape, size = 40 }: { shape: Shape; size?: number }
 /** 1, 2 and 3 get a gold, silver and bronze ring (PLAN §9.28). */
 export type Medal = 1 | 2 | 3;
 
+/** Share elsewhere: a box with an arrow out of it, like the header icons. */
+export const ShareIcon = () => (
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+    {['M10 2.5v10', 'M6.5 6 10 2.5 13.5 6', 'M6 9H4v8.5h12V9h-2'].map((d) => (
+      <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
+    ))}
+  </svg>
+);
+
 const CrownIcon = () => (
   <svg className="av-crown" viewBox="0 0 24 16" aria-hidden="true">
     <path d="M2 14 1 3l6 5 5-7 5 7 6-5-1 11z" />

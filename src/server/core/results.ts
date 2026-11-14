@@ -18,7 +18,7 @@ import { getRun } from './runs';
 const LOCK_SECONDS = 30;
 
 export const resultsText = (plate: Plate): string =>
-  `**Results · ${plateName(plate)}**\n\nFinish the plate in the post above, then tap **Share** to post your score as a reply here.`;
+  `**Results · ${plateName(plate)}**\n\nFinish the plate in the post above, then tap **Comment your score** to post it as a reply here.`;
 
 export const getResultsComment = async (postId: string): Promise<string | null> =>
   (await redis.hGet(keys.resultsByPost, postId)) ?? null;

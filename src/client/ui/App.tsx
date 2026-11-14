@@ -118,11 +118,9 @@ export const App = ({
         setPanel('board');
         return;
       case 'trophies':
-        journeyTap('trophies_open');
         setPanel('trophies');
         return;
       case 'sound':
-        journeyTap('sound_toggle', sound ? 'off' : 'on');
         saveSound(!sound);
         setSound(!sound);
         toast(sound ? 'Sound off' : 'Sound on. The sounds themselves arrive in a later update.');

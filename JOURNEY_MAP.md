@@ -47,11 +47,9 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `name_submit` | **Name today's colour** → the suggestion is posted as a comment | `user` or `app` |
 | `names_open` | **Name today's colour** on the result card opens the name sheet | none |
 | `leaderboard_open` | The Leaderboard row on the result card, or Leaderboard in the header menu | `card` or `menu` |
-| `trophies_open` | Trophies in the header menu | none |
 | `menu_open` | The header menu button (opening only) | none |
 | `how_open` | **How to play** on the start screen | none |
 | `join` | **Join r/Culori** in the menu, once subscribed | none |
-| `sound_toggle` | Sound in the menu | `on` or `off` |
 | `hide_toggle` | **Hide me** / **Show me** on the leaderboard | `on` (hidden) or `off` |
 | `expand` | The header's full-screen button | none |
 

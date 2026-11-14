@@ -19,16 +19,12 @@ export const JOURNEY_ACTIONS = [
   'names_open',
   /** The leaderboard opened. Details `card` (the row) / `menu`. */
   'leaderboard_open',
-  /** The trophy shelf opened from the menu. */
-  'trophies_open',
   /** The header menu opened. */
   'menu_open',
   /** "How to play" on the start screen. */
   'how_open',
   /** Join r/…: the subscribe worked. */
   'join',
-  /** Sound toggled in the menu. Details `on` / `off`. */
-  'sound_toggle',
   /** Hide me on the leaderboard. Details `on` / `off`. */
   'hide_toggle',
   /** The header's full-screen button. Collapse is Reddit's own (§9.29). */

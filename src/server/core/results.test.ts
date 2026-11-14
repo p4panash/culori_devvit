@@ -1,6 +1,7 @@
 import { expect, vi } from 'vitest';
 import { createDevvitTest } from '@devvit/test/server/vitest';
 import { ROUND_COUNT } from '../../shared/config';
+import { NOT_AS_YOU } from '../../shared/share';
 import type { Plate } from '../../shared/types';
 import { fakeComments } from './fakeComments';
 import { ensurePlate } from './plates';
@@ -70,9 +71,18 @@ test('share replies to the Results comment as the player, from the stored run, o
   expect((await getShared(1, ann.userId))?.id).toBe(reply?.id);
 });
 
-test('share without the grant goes out as the app, credited', async () => {
+test('share Reddit refuses to post as the player posts nothing', async () => {
   const plate = await ensurePlate('2026-11-23');
   const port = fakeComments({ username: 'ann', userFails: true });
+  await finish(plate, []);
+  expect(await shareRun(port, plate, POST, ann)).toEqual({ status: 'rejected', message: NOT_AS_YOU });
+  expect(port.all.filter((c) => c.parentId !== POST)).toHaveLength(0);
+  expect(await getShared(plate.number, ann.userId)).toBeNull();
+});
+
+test('share returned under the app’s name is edited to credit the player', async () => {
+  const plate = await ensurePlate('2026-11-23');
+  const port = fakeComments({ username: 'ann', appAuthor: true });
   await finish(plate, []);
   expect(await shareRun(port, plate, POST, ann)).toMatchObject({ status: 'posted', asApp: true });
   expect(port.all[1]?.text).toMatch(/\n\nShared by u\/ann$/);

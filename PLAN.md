@@ -1210,3 +1210,11 @@ M6 played on Reddit, including with a new account: all worked. Feedback:
 | Leaderboard row | The "Leaderboard" link under the buttons is gone. The standing line becomes a hairline pill in the card: top three avatars, **Leaderboard** · `41st of 1,204` (or `Not ranked`, or `1,204 played` logged out) and a chevron. It opens the board as before; the half board on the wide card closes with its own ×. Avatars drop at 300 px and below |
 | Finale | "62% got the finale" is its own line under the row, above the countdown, so neither wraps |
 | Tray | Only the two button rows now: the inline result tray is 120 px (124 before §9.31, 146 in §9.31) |
+
+### 9.33 Comments: one place, and no posting against a refusal (14 Nov 2026)
+
+| Item | Result |
+|---|---|
+| One place | Every score comment, with a message or without, is a reply under the Results comment. None go top-level, so all comments are treated the same |
+| Refusal | If Reddit refuses to comment as the player (they declined, or no grant), nothing is posted: the form shows "Reddit didn’t let Culori comment as you, so nothing was posted." and a suggested name's reservation is released. Posting from the app account would go against the player's choice. If Reddit posts it under the app's name instead (an unapproved app, for anyone but its owner), the comment is still edited to add "Shared by u/…" / "Suggested by u/…" |
+

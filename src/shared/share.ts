@@ -101,6 +101,9 @@ export const MESSAGE_ERRORS = {
 
 export type MessageError = keyof typeof MESSAGE_ERRORS;
 
+/** When Reddit refuses to comment as the player: nothing is posted (§9.33). */
+export const NOT_AS_YOU = 'Reddit didn’t let Culori comment as you, so nothing was posted.';
+
 const LINK_RE = /https?:|www\.|\]\(|\b[a-z0-9-]+\.(?:com|net|org|io|gg|co|ly|me|xyz)\b/i;
 
 /**

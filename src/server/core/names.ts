@@ -15,7 +15,7 @@ import {
   nameCommentText,
   suggestedBy,
 } from '../../shared/names';
-import { plateName } from '../../shared/share';
+import { NOT_AS_YOU, plateName } from '../../shared/share';
 import type { Plate } from '../../shared/types';
 import { isBannedName } from './banned';
 import type { CommentInfo, CommentPort } from './comments';
@@ -128,7 +128,7 @@ export const suggestName = async (
     return reject(NAME_ERRORS.taken);
   }
 
-  let posted: { comment: CommentInfo; asApp: boolean };
+  let posted: { comment: CommentInfo; asApp: boolean } | null;
   try {
     posted = await postAsUser(
       port,
@@ -141,6 +141,11 @@ export const suggestName = async (
     await redis.hDel(keys.nameUsers(n), [user.userId]);
     await redis.hDel(keys.nameNorm(n), [check.norm]);
     throw error;
+  }
+  if (posted === null) {
+    await redis.hDel(keys.nameUsers(n), [user.userId]);
+    await redis.hDel(keys.nameNorm(n), [check.norm]);
+    return reject(NOT_AS_YOU);
   }
   const { comment } = posted;
   const createdAt = comment.createdAt || nowMs;

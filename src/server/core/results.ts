@@ -7,7 +7,7 @@
  * on the first share if that failed or the post predates M6.
  */
 import { redis } from '@devvit/web/server';
-import { MESSAGE_ERRORS, checkMessage, plateName, shareComment } from '../../shared/share';
+import { MESSAGE_ERRORS, NOT_AS_YOU, checkMessage, plateName, shareComment } from '../../shared/share';
 import type { Plate } from '../../shared/types';
 import type { CommentPort } from './comments';
 import { keys } from './keys';
@@ -107,6 +107,7 @@ export const shareRun = async (
     said.text
   );
   const posted = await postAsUser(port, parent, text, user.username, sharedBy);
+  if (posted === null) return { status: 'rejected', message: NOT_AS_YOU };
   const ref = `${posted.comment.id}|${posted.comment.permalink}`;
   const won = await redis.hSetNX(keys.shared(plate.number), user.userId, ref);
   if (won === 0) {
@@ -118,9 +119,11 @@ export const shareRun = async (
 };
 
 /**
- * Comments as the player. If Reddit refuses (no user-actions grant yet) or
- * the comment comes back under another name, it goes out as the app with
- * "Suggested by u/…" / "Shared by u/…" appended (PLAN §3.7).
+ * Comments as the player. If Reddit refuses (the player declined, or no
+ * grant), nothing is posted and this is null: posting it from the app
+ * would go against the player's choice (PLAN §9.33). If Reddit posts it
+ * under the app's name instead (an unapproved app, for anyone but its
+ * owner), it is edited to add "Suggested by u/…" / "Shared by u/…".
  */
 export const postAsUser = async (
   port: CommentPort,
@@ -128,13 +131,13 @@ export const postAsUser = async (
   text: string,
   username: string,
   credit: (username: string) => string
-): Promise<{ comment: Awaited<ReturnType<CommentPort['submit']>>; asApp: boolean }> => {
+): Promise<{ comment: Awaited<ReturnType<CommentPort['submit']>>; asApp: boolean } | null> => {
   let comment;
   try {
     comment = await port.submit(parentId, text, 'USER');
   } catch (error) {
-    console.warn('Comment as the user failed; posting as the app:', error);
-    return { comment: await port.submit(parentId, text + credit(username), 'APP'), asApp: true };
+    console.warn('Comment as the user refused; nothing posted:', error);
+    return null;
   }
   if (comment.authorName.toLowerCase() !== username.toLowerCase()) {
     await port.edit(comment.id, text + credit(username));

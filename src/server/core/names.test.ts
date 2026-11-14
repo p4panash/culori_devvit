@@ -2,6 +2,7 @@ import { expect, vi } from 'vitest';
 import { createDevvitTest } from '@devvit/test/server/vitest';
 import { redis } from '@devvit/web/server';
 import { NAME_ERRORS } from '../../shared/names';
+import { NOT_AS_YOU } from '../../shared/share';
 import { fakeComments } from './fakeComments';
 import { keys } from './keys';
 import { getPlate, ensurePlate } from './plates';
@@ -74,13 +75,14 @@ test('closed after the plate closes or once crowned', async () => {
   expect(after).toEqual({ status: 'rejected', message: NAME_ERRORS.closed });
 });
 
-test('without the grant it posts as the app, credited', async () => {
+test('when Reddit refuses to post as the player, nothing is posted and the name is free', async () => {
   const plate = await ensurePlate(DAY1);
   const port = fakeComments({ username: 'ann', userFails: true });
   const r = await suggestName(port, plate, POST, ann, 'Dusty Plum', OPEN);
-  expect(r.status === 'posted' && r.asApp).toBe(true);
-  expect(port.all[0]).toMatchObject({ as: 'APP' });
-  expect(port.all[0]?.text).toMatch(/\n\nSuggested by u\/ann$/);
+  expect(r).toEqual({ status: 'rejected', message: NOT_AS_YOU });
+  expect(port.all).toHaveLength(0);
+  const again = await suggestName(fakeComments({ username: 'ann' }), plate, POST, ann, 'Dusty Plum', OPEN);
+  expect(again.status).toBe('posted');
 });
 
 test('a comment returned under another author is edited to credit the player', async () => {
@@ -93,8 +95,8 @@ test('a comment returned under another author is edited to credit the player', a
 
 test('a failed post releases the reservations', async () => {
   const plate = await ensurePlate(DAY1);
-  const port = fakeComments({ username: 'ann' });
-  port.submit = async () => {
+  const port = fakeComments({ username: 'ann', appAuthor: true });
+  port.edit = async () => {
     throw new Error('reddit down');
   };
   await expect(suggestName(port, plate, POST, ann, 'Dusty Plum', OPEN)).rejects.toThrow();

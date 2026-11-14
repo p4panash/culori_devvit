@@ -1688,3 +1688,10 @@ button:focus-visible {
     transition-duration: 1ms;
   }
 }
+
+/* "Name today's colour" keeps to two lines on the narrowest posts (§9.30). */
+@container app (max-width: 320px) {
+  .actions .act-swatch {
+    display: none;
+  }
+}

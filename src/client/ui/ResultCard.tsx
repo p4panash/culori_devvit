@@ -159,7 +159,7 @@ export const ResultCard = ({
               onClick={onName}
             >
               <span className="act-swatch" style={{ '--c': plate.featured }} />
-              Name this colour
+              Name today’s colour
             </button>
           </div>
         ) : (

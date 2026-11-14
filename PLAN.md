@@ -1191,3 +1191,4 @@ M6 played on Reddit, including with a new account: all worked. Feedback:
 | Item | Result |
 |---|---|
 | Header over panels | The leaderboard, trophies and the name sheet all open under the screen's own header (start header, or the run header with plate, pips, score, expand, menu), so on the phone the top bar stays. A little more room above the board's title, and 8 px between Hide me and the tabs on the wide (half) board |
+| Rename | "Name this colour" is now "Name today’s colour" (result card button, sheet title). At 320 px and below the button drops its colour dot so the label keeps to two lines |

@@ -1,5 +1,5 @@
 /**
- * Name this colour (PLAN §2.7, §9.13): the finale's colour at size with its
+ * Name today’s colour (PLAN §2.7, §9.13): the finale's colour at size with its
  * hex, the leading names with author and votes, "Crowned at 09:00 UTC", and
  * Suggest a name, which opens Reddit's own form. A suggestion posts as a
  * comment by the player; votes happen on the comments, and a tap on a name
@@ -124,9 +124,9 @@ export const NameSheet = ({
   const head = crowned !== null ? 'Crowned' : open ? 'Crowned at 09:00 UTC' : 'Closed';
 
   return (
-    <div className="panel panel-under" aria-label="Name this colour">
+    <div className="panel panel-under" aria-label="Name today’s colour">
       <header className="hd hd-board">
-        <span className="lb-title">Name this colour</span>
+        <span className="lb-title">Name today’s colour</span>
         <span className="hd-gap" />
         <button className="hd-btn" type="button" aria-label="Close" onClick={onClose}>
           <CloseIcon />

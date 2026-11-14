@@ -2,6 +2,7 @@ import { expect, vi } from 'vitest';
 import { createDevvitTest } from '@devvit/test/server/vitest';
 import { redis } from '@devvit/web/server';
 import { ROUND_COUNT } from '../../shared/config';
+import { plateClosesAt } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 import { ensurePlate } from './plates';
@@ -130,4 +131,32 @@ test('a reset takes the run back out of the stats', async () => {
   for (const r of plate.rounds) {
     expect(calib[`${calibCell(r)}:n`]).toBe(calib[`${calibCell(r)}:c`]);
   }
+});
+
+test('picks made after the plate closes are practice and count nothing', async () => {
+  const plate = await ensurePlate(DAY);
+  const closes = plateClosesAt(plate.date);
+  // Started on time: round 1 lands before the close, round 2 after it.
+  await startRun(plate, 't2_a', closes - 5000);
+  await recordPick(plate, 't2_a', 'a', closes - 2000, { round: 0, choice: right(plate, 0), ms: 2000 });
+  await recordPick(plate, 't2_a', 'a', closes + 1000, { round: 1, choice: right(plate, 1), ms: 2000 });
+  // A whole run played the next day.
+  await startRun(plate, 't2_b', closes + 60_000);
+  await recordPick(plate, 't2_b', 'b', closes + 62_000, { round: 0, choice: right(plate, 0), ms: 1500 });
+
+  const report = await plateReport(plate);
+  expect(report.rounds[0]).toMatchObject({ n: 1, correct: 1, medianMs: 2000 });
+  expect(report.rounds[1]).toMatchObject({ n: 0 });
+  const calibN = Object.entries(await redis.hGetAll(keys.calib))
+    .filter(([k]) => k.endsWith(':n'))
+    .reduce((sum, [, v]) => sum + Number(v), 0);
+  expect(calibN).toBe(1);
+
+  // Reset takes back only the pick that counted, and nothing goes negative.
+  await resetRun(plate, 't2_a');
+  await resetRun(plate, 't2_b');
+  const after = await plateReport(plate);
+  expect(after.rounds[0]).toMatchObject({ n: 0 });
+  expect(after.rounds[1]).toMatchObject({ n: 0 });
+  for (const v of Object.values(await redis.hGetAll(keys.calib))) expect(Number(v)).toBe(0);
 });

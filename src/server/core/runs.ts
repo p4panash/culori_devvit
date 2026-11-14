@@ -248,8 +248,11 @@ export const recordPick = async (
     if (lost !== null) return lost;
   }
 
-  // Only the write that won counts toward the stats (PLAN §2.5).
-  await countPick(plate, r.slot, userId, { choice, ms });
+  // Only the write that won counts toward the stats (PLAN §2.5), and only
+  // while the plate is open: old plates are practice (§9.35).
+  if (nowMs < plateClosesAt(plate.date)) {
+    await countPick(plate, r.slot, userId, { choice, ms });
+  }
 
   const correct = choice === r.answer;
   const kind = tipKindFor(r);

@@ -83,10 +83,13 @@ export const resetRun = async (
       }
     }
   }
-  // The picks come back out of the per-round stats and calibration cells.
+  // The picks that counted (made while the plate was open) come back out of
+  // the per-round stats and calibration cells.
+  const closesAt = plateClosesAt(plate.date);
   for (const round of plate.rounds) {
-    const [choice, ms] = (hash[`p${round.slot - 1}`] ?? '').split(',').map(Number);
-    if (choice === undefined || ms === undefined || !Number.isFinite(choice + ms)) continue;
+    const [choice, ms, at] = (hash[`p${round.slot - 1}`] ?? '').split(',').map(Number);
+    if (choice === undefined || ms === undefined || at === undefined) continue;
+    if (!Number.isFinite(choice + ms + at) || at >= closesAt) continue;
     await countPick(plate, round.slot, userId, { choice, ms }, -1);
   }
   await redis.del(key);

@@ -9,8 +9,9 @@
  * - `calib` hash, cumulative per cell: `{shape}|S{k}|{δ}:n` / `:c` for
  *   harmony rounds (δ in whole degrees), `match|{tier}:n` / `:c`.
  *
- * Every pick counts, late runs included: calibration is about perception,
- * not the board. "Reset my run" takes a run's picks back out.
+ * Only picks made while the plate is open count; a late run is practice,
+ * like it is for the board (§9.35). "Reset my run" takes the counted picks
+ * back out.
  */
 import { redis } from '@devvit/web/server';
 import { ROUND_COUNT } from '../../shared/config';

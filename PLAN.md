@@ -365,7 +365,7 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 | `fin:{n}` | hash | `n` on-time finishers, `c` of them got the finale ("62% got the finale") |
 | `trophies:{id}` | hash | week index → `shape,hex,date`, one `hSetNX` per boss win |
 | `dist:{n}` | hash | `lit count → players` |
-| `stats:{n}` | hash | Per slot s = 1–12: `r{s}:n` answers, `r{s}:c` right, `r{s}:pick{k}` answers on chip k, `r{s}:ms` summed clamped time. First write of each pick only; late runs count; "Reset my run" subtracts (§9.34) |
+| `stats:{n}` | hash | Per slot s = 1–12: `r{s}:n` answers, `r{s}:c` right, `r{s}:pick{k}` answers on chip k, `r{s}:ms` summed clamped time. First write of each pick only, made before the plate closes (late runs are practice, §9.35); "Reset my run" subtracts what counted (§9.34) |
 | `stats:{n}:ms:{s}` | sorted set | `userId → clamped ms` on slot s, so the report reads an exact median by rank |
 | `calib` | hash | Cumulative per cell: `{shape}|S{k}|{δ}:n` and `:c` (δ in whole degrees); `match|{tier}:n` and `:c` (`easy`, `medium`, `hard`, `hardest`) |
 | `user:{id}` | hash | `name`, `avatar` (cached URL), `disc` (fallback avatar colour), `lbHidden`, `subscribed` (Join used), `joined` (ms of the first run start, `hSetNX`), `onboarded` (ms the prologue was shown, `hSetNX`), `tip:match`, `tip:bridge`, `tip:triangle`, … (ms each first-miss tip was shown, `hSetNX`), `plays` (plates completed), `streak` and `streakDate` (current streak as of the last finished plate, for board rows), `bestStreak`, `trophies`, `flairOptIn`, `glyphs`, `cvd`, `sound` (§9.11) |
@@ -405,7 +405,7 @@ A journey is one plate run. `Journey.Start` must be "an explicit user action (li
 | `App.Ready` | The game is interactive, once per view (inline and expanded are separate documents) | none |
 | `Journey.Start` | Player taps Play | none |
 | `Journey.Progress` | After each answered round | `progress: (i+1)/12`, `action: "round"`, `actionDetails: "r05|triangle|s1|d32|hit"` or `"r02|match|easy|miss"` |
-| `Journey.Interaction` | `share_comment` (Comment your score, once posted; `user`/`app`), `share_sheet` (the share icon beside it), `name_submit` (once posted; `user`/`app`), `names_open`, `leaderboard_open` (the Leaderboard row in the result card, `card`, or the menu, `menu`), `trophies_open`, `menu_open`, `how_open`, `join`, `sound_toggle` and `hide_toggle` (`on`/`off`), `expand`. Later milestones add `vote`, `practice_start`, `cvd_toggle`, `flair_optin` | `action`, optional `actionDetails` |
+| `Journey.Interaction` | `share_comment` (Comment your score, once posted; `user`/`app`), `share_sheet` (the share icon beside it), `name_submit` (once posted; `user`/`app`), `names_open`, `leaderboard_open` (the Leaderboard row in the result card, `card`, or the menu, `menu`), `menu_open`, `how_open`, `join`, `hide_toggle` (`on`/`off`), `expand`. Later milestones add `vote`, `practice_start`, `cvd_toggle`, `flair_optin` | `action`, optional `actionDetails` |
 | `Journey.End` | Round 12 answered | `complete: true`, `game: { win: finaleCorrect, score }` (the server's score if it answers within 5 s, else the client's) |
 
 **Collapse is not logged.** The game is inline by default and full screen shows no collapse button of ours; Reddit's own control does it (§9.29), so only `expand` is a tap we see. `more_open` from the first draft is `menu_open`.
@@ -1229,16 +1229,16 @@ Built: Journeys on both sides, per-pick stats and calibration counters, the mode
 
 | Item | Result |
 |---|---|
-| Server router (§3.2) | **`createTelemetryRouter()` is an Express router**; this server is Hono. M7 serves the same five paths (`/api/telemetry/journey/{start,progress,interaction,end,app-ready}`) over the server `telemetry` client, whose methods are `startJourney`, `journeyProgress`, `journeyInteraction`, `endJourney`, `appReady`. The package's index still imports the router, so Express is bundled: server `index.cjs` 1.6 → 2.5 MB |
+| Server router (§3.2) | **`createTelemetryRouter()` is an Express router**; this server is Hono. M7 serves the same five paths (`/api/telemetry/journey/{start,progress,interaction,end,app-ready}`) over the server `telemetry` client, whose methods are `startJourney`, `journeyProgress`, `journeyInteraction`, `endJourney`, `appReady`. The package's index still imports the router, which pulled Express in (server `index.cjs` 1.6 → 2.5 MB); `vite.config.ts` now marks that one file free of side effects, so the build drops it and Express (back to 1.6 MB, §9.35) |
 | Journey id storage | **Docs say `sessionStorage`; 0.15.3 uses `localStorage` first**, with a 30-minute rolling idle timeout. The inline and expanded documents therefore share one journey, and a run resumed within 30 minutes keeps its journey |
 | Auto-start | **Docs say `progress()` and `interaction()` both auto-start a journey; in 0.15.3 only `progress()` does.** An interaction before Play (`how_open`, `menu_open`) goes out with no journey id, and so do the result card's taps after End, which clears the id. A run resumed after 30 idle minutes opens a new journey at its next round without a Start |
 | Receipt statuses | 0.15.3 has two the docs don't list: `JOURNEY_RECEIPT_DENIED_DISABLED` and `JOURNEY_RECEIPT_DENIED_PLAYTEST`. Under `npm run dev` the status may be `…_DENIED_PLAYTEST` rather than `…_DENIED_NOT_ALLOWLISTED`: check in `devvit logs` |
 | Free text (§3.6) | The server refuses any action outside `JOURNEY_ACTIONS` and any detail outside `^[a-z0-9_|]{1,40}$` (400, `JOURNEY_RECEIPT_INVALID`, logged) |
 | `Journey.Start` (§3.6) | Fires on the Play tap, not "when round 1 is drawn" (the draw isn't a tap) |
 | `Journey.End` score | The server's score (it clamps round times) when `/api/run/pick` answers within 5 s, else the client's; calls are queued so End always follows round 12's progress |
-| Interaction names (§3.6) | `share_comment` is Comment your score and is sent once Reddit has posted it; `share_sheet` the share icon; `leaderboard_open` the result card's row (`card`) or the menu (`menu`). `more_open` → `menu_open`. Added: `names_open`, `trophies_open`, `how_open`, `sound_toggle`, `hide_toggle`. `collapse` dropped (Reddit's control, §9.29) |
+| Interaction names (§3.6) | `share_comment` is Comment your score and is sent once Reddit has posted it; `share_sheet` the share icon; `leaderboard_open` the result card's row (`card`) or the menu (`menu`). `more_open` → `menu_open`. Added: `names_open`, `how_open`, `hide_toggle` (`trophies_open` and `sound_toggle` were tried and dropped by the user, 15 Nov). `collapse` dropped (Reddit's control, §9.29) |
 | Median time (§3.4) | `r{i}:ms` as a sum gives only the mean. Added `stats:{n}:ms:{s}` (userId → ms) so the median is exact by rank. Slots are 1-based (`r1` … `r12`), matching `r05` in the details |
-| What counts | First write of a pick only (a retry, second view or replay counts nothing); late runs count, since calibration measures perception. "Reset my run" subtracts the run's picks from `stats`, the timing sets and `calib` |
+| What counts | First write of a pick only (a retry, second view or replay counts nothing), and only before the plate closes (§9.35). "Reset my run" subtracts the run's picks from `stats`, the timing sets and `calib` |
 | Report form | A menu can only answer with a toast, a form or a navigation, so the report is a read-only form: one disabled field per round, label `R5 triangle S1 δ32`, value `41/60 right (68%) · target 70%, sim 71% · median 3.4 s`. "Sim" is the designed success for harmony rounds (§9.5) and the predicted success for match rounds. The same lines go to the logs. Plate picker defaults to the live plate; any stored plate number works |
 | "Mirror every event into Redis" (§1) | Not built: the per-pick stats and calibration counters carry tuning, and start/completion counts already follow from run hashes and `fin:{n}` |
 | Bundle | Inline `main.js` 95.5 → 96.7 KB gzipped; the telemetry client is a separate 1.8 KB chunk loaded on first use |
@@ -1250,3 +1250,10 @@ Built: Journeys on both sides, per-pick stats and calibration counters, the mode
 | Receipts | `npm run dev`, play a plate, then `devvit logs`: one `journey app-ready`, `journey start`, twelve `journey progress … r01|…` to `r12|…`, one `journey end … win=… score=…`, and `journey interaction …` lines for the taps. Status expected `JOURNEY_RECEIPT_DENIED_NOT_ALLOWLISTED` (or `…_DENIED_PLAYTEST`) |
 | Calibration report | Subreddit menu → Calibration report → plate number → twelve lines. Restart `npm run dev` to register the new menu item and forms |
 
+### 9.35 Decided after M7 (15 Nov 2026)
+
+| Item | Decision |
+|---|---|
+| Express in the server bundle | Kept out without a stub: `vite.config.ts` passes the server build `treeshake.moduleSideEffects` false for `@devvit/analytics/server/reddit/router.js` only, so the unused Express router and Express drop out. Server `index.cjs` 2.5 → 1.6 MB. If a later `@devvit/analytics` uses Express for real, the build would drop code it needs; the telemetry route tests run against the source, so check `devvit logs` receipts after upgrading |
+| Interactions | `trophies_open` and `sound_toggle` dropped. `names_open`, `how_open` and `hide_toggle` kept |
+| Late runs in calibration | Not counted. A pick counts toward `stats:{n}`, the timing sets and `calib` only if it arrives before `plateClosesAt` (09:00 UTC the day after the plate's date), the same line the board uses. A run started on time and finished late keeps the picks made in time. Reset takes back only the picks that counted (by each pick's stored arrival time) |

@@ -2,9 +2,10 @@
  * The result card (PLAN §2.8, §9.13, §9.15): today's twelve windows lighting
  * in order, then the score as a sticker with `10/12 in 1:48` and the streak
  * (and, on a won Sunday, the week's trophy as its last line). One result
- * line, the standing, Comment your score (Reddit's form, §9.31) with a
- * share icon beside it, Name today's colour (the name sheet), and the
- * Leaderboard link. Every button keeps its label on one line.
+ * line, the Leaderboard row (top three avatars, your rank; §9.32), the
+ * finale share and countdown, then Comment your score (Reddit's form,
+ * §9.31) with a share icon beside it and Name today's colour (the name
+ * sheet). Every button keeps its label on one line.
  * It is also the played state on a later visit, with the countdown.
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -16,7 +17,7 @@ import type { Plate } from '../../shared/types';
 import { api } from '../state/api';
 import { askLogin, openPermalink } from '../state/devvit';
 import type { Info } from '../state/useGame';
-import { Avatar, ShapeGlyph, ShareIcon } from './bits';
+import { Avatar, ChevronIcon, ShapeGlyph, ShareIcon } from './bits';
 import { commentScore, shareScore } from './commentScore';
 import { SHAPE_NAME, clockText, countdownText, fmt, ordinal } from './copy';
 
@@ -49,15 +50,18 @@ const useToday = (): BoardResponse | null => {
   return board;
 };
 
-const standingText = (b: BoardResponse, loggedIn: boolean): string => {
-  const fin = b.finale;
-  const pct =
-    fin === null || fin.n === 0 ? null : Math.round((100 * fin.correct) / fin.n);
-  const tail = pct === null ? '' : ` · ${pct}% got the finale`;
+/** The leaderboard row's rank: `41st of 1,204`, or how many played. */
+const rankText = (b: BoardResponse, loggedIn: boolean): string => {
   const rank = b.you?.rank ?? null;
-  if (loggedIn && rank !== null) return `${ordinal(rank)} of ${fmt(b.of)}${tail}`;
-  if (loggedIn) return `After the plate closed: not ranked${tail}`;
-  return `${fmt(b.of)} played${tail}`;
+  if (loggedIn && rank !== null) return `${ordinal(rank)} of ${fmt(b.of)}`;
+  if (loggedIn) return 'Not ranked';
+  return `${fmt(b.of)} played`;
+};
+
+const finaleText = (b: BoardResponse): string | null => {
+  const fin = b.finale;
+  if (fin === null || fin.n === 0) return null;
+  return `${Math.round((100 * fin.correct) / fin.n)}% got the finale`;
 };
 
 export const ResultCard = ({
@@ -94,6 +98,7 @@ export const ResultCard = ({
   const boss = plate.weekday === 6 && loggedIn && serverRun?.onTime === true;
   const trophy = serverRun?.trophy ?? null;
   const top = today?.rows.slice(0, 3) ?? [];
+  const finale = today === null ? null : finaleText(today);
 
   const comment = async (event: Event) => {
     if (info.shared !== null) {
@@ -138,14 +143,24 @@ export const ResultCard = ({
         ) : null}
       </div>
       <p className="line">{resultLine(plate.number, run.lit)}</p>
-      <button className="standing" type="button" onClick={onBoard} disabled={today === null}>
+      <button
+        className="standing"
+        type="button"
+        onClick={onBoard}
+        disabled={today === null}
+      >
         <span className="avatars">
           {top.map((p) => (
             <Avatar key={`${p.rank}:${p.name}`} p={p} className="av" />
           ))}
         </span>
-        <span className="standing-t">{today === null ? ' ' : standingText(today, loggedIn)}</span>
+        <span className="standing-t">
+          <b>Leaderboard</b>
+          {today === null ? null : ` · ${rankText(today, loggedIn)}`}
+        </span>
+        <ChevronIcon />
       </button>
+      {finale === null ? null : <p className="finale">{finale}</p>}
       <p className="countdown" aria-label="Time to the next plate">
         {left > 0 ? `Next plate in ${countdownText(left)}` : 'The next plate is up'}
       </p>
@@ -190,9 +205,6 @@ export const ResultCard = ({
             </button>
           </div>
         )}
-        <button className="more" type="button" aria-pressed={boardOpen} onClick={onBoard}>
-          Leaderboard
-        </button>
       </section>
     </main>
   );

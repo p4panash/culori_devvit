@@ -722,8 +722,8 @@ button:focus-visible {
 /* ---------------------------------------------------------------- result
    card: a lit facade and one large numeral (PLAN §2.8, §9.13) */
 .app[data-screen='done'] {
-  /* Two stacked buttons and the Leaderboard link (§9.31). */
-  --tray-h: 146px;
+  /* Two stacked buttons (§9.31, §9.32). */
+  --tray-h: 120px;
 }
 .app[data-mode='expanded'][data-screen='done'] {
   --tray-h: 26cqh;
@@ -827,18 +827,30 @@ button:focus-visible {
   font-size: clamp(15px, 4.2cqw, 17px);
   text-wrap: balance;
 }
+/* The Leaderboard row (§9.32): a hairline pill with the top three, your
+   rank and a chevron. */
 .standing {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 28px;
-  padding: 0;
-  border: 0;
+  gap: 8px;
+  min-height: 40px;
+  margin-top: 2px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
   background: none;
   color: var(--ink-2);
   font-size: 14px;
   font-weight: 600;
+}
+.standing b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.standing .chev {
+  flex: none;
+  color: var(--ink-2);
 }
 .standing:disabled {
   cursor: default;
@@ -959,6 +971,15 @@ button:focus-visible {
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.finale {
+  margin: -2px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.finale + .countdown {
+  margin-top: -8px;
 }
 .countdown {
   margin: -4px 0 0;

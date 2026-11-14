@@ -73,6 +73,13 @@ export const ShareIcon = () => (
   </svg>
 );
 
+/** "Opens": a small chevron after a row's label. */
+export const ChevronIcon = () => (
+  <svg className="chev" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+    <path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
+  </svg>
+);
+
 const CrownIcon = () => (
   <svg className="av-crown" viewBox="0 0 24 16" aria-hidden="true">
     <path d="M2 14 1 3l6 5 5-7 5 7 6-5-1 11z" />

@@ -1191,4 +1191,14 @@ M6 played on Reddit, including with a new account: all worked. Feedback:
 | Item | Result |
 |---|---|
 | Header over panels | The leaderboard, trophies and the name sheet all open under the screen's own header (start header, or the run header with plate, pips, score, expand, menu), so on the phone the top bar stays. A little more room above the board's title, and 8 px between Hide me and the tabs on the wide (half) board |
-| Rename | "Name this colour" is now "Name today’s colour" (result card button, sheet title). At 320 px and below the button drops its colour dot so the label keeps to two lines |
+| Rename | "Name this colour" is now "Name today’s colour" (result card button, sheet title). Superseded by §9.31: the label is on one line at every size |
+
+### 9.31 Comment your score (14 Nov 2026)
+
+| Item | Result |
+|---|---|
+| Comment your score | Replaces Share and its card. The primary button opens Reddit's form straight away: title "Comment your score", the score line, "Posts under Results in this post on r/<sub>", an optional message, accept "Comment as u/<you>". So the player sees where it goes and whose name it posts under before anything is posted (Devvit user-actions rule), in two taps instead of three. After posting, the button reads "See your comment" |
+| Share elsewhere | A 48 px icon button (box and arrow) beside the primary, `aria-label` "Share elsewhere": the native share sheet with the grid, or the clipboard |
+| Layout | One column at every size: [Comment your score][share], then Name today’s colour, then Leaderboard. The inline result tray is 146 px (was 124); on posts under 600 px tall the buttons are 44 px |
+| One-line labels | `.act` and `.more` never wrap. The standing line is one line with an ellipsis as a backstop, and at 300 px and below it drops the avatars to fit. The layout harness now flags any button whose label wraps (list rows on the name sheet excepted) |
+| Results comment | Now says "tap **Comment your score**" |

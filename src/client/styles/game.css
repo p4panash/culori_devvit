@@ -843,7 +843,21 @@ button:focus-visible {
 .standing:disabled {
   cursor: default;
 }
-
+.standing {
+  max-width: 100%;
+}
+.standing-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The narrowest posts drop the avatars so the standing keeps to one line. */
+@container app (max-width: 300px) {
+  .standing .avatars {
+    display: none;
+  }
+}
 .avatars {
   display: flex;
 }
@@ -938,6 +952,7 @@ button:focus-visible {
   color: var(--ink-2);
   font-size: 15px;
   font-weight: 500;
+  white-space: nowrap;
 }
 .more[aria-pressed='true'] {
   color: var(--ink);

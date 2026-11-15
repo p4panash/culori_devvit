@@ -339,3 +339,23 @@ test('concurrent misses from two views show the tip once', async () => {
   );
   expect(results.filter((r) => r.tip === 'match')).toHaveLength(1);
 });
+
+test('a retry of round 12 finishes a run whose first finish failed (REVIEW S1)', async () => {
+  const plate = await ensurePlate(DAY1);
+  const steps = allCorrect(2000);
+  // Eleven picks through the API, then round 12 stored as if the request
+  // had died after the pick's write and before finishRun.
+  const { now } = await play(plate, 't2_crash', OPEN, steps.slice(0, 11));
+  const last = ROUND_COUNT - 1;
+  await redis.hSet(keys.run(plate.number, 't2_crash'), {
+    [`p${last}`]: `${choiceFor(plate, last, true)},2000,${now + 2700}`,
+  });
+  const retry = await recordPick(plate, 't2_crash', 't2_crash', now + 3000, {
+    round: last,
+    choice: choiceFor(plate, last, true),
+    ms: 2000,
+  });
+  expect(retry.duplicate).toBe(true);
+  expect(retry.run.done).toBe(true);
+  expect(await getStanding(plate.number, 't2_crash')).not.toBeNull();
+});

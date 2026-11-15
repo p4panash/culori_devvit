@@ -216,8 +216,15 @@ export const recordPick = async (
       tip: null,
     };
   };
+  // A retry of round 12 whose first request stored the pick but died before
+  // the finish: finish now (finishRun is idempotent through `doneAt`).
+  const finishIfDue = async (r0: PickResult): Promise<PickResult> => {
+    if (round !== ROUND_COUNT - 1 || hash.doneAt !== undefined) return r0;
+    const done = await finishRun(plate, userId, username, nowMs);
+    return { ...r0, run: done.run };
+  };
   const dup = answered();
-  if (dup !== null) return dup;
+  if (dup !== null) return finishIfDue(dup);
 
   const picks = readPicks(hash);
   if (round !== picks.length) {
@@ -245,7 +252,7 @@ export const recordPick = async (
   hash = await redis.hGetAll(key);
   if (won === 0) {
     const lost = answered();
-    if (lost !== null) return lost;
+    if (lost !== null) return finishIfDue(lost);
   }
 
   // Only the write that won counts toward the stats (PLAN §2.5), and only

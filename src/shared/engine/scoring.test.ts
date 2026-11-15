@@ -11,12 +11,13 @@ const fast = { correct: true, ms: 2000 };
 const miss = { correct: false, ms: 2000 };
 
 describe('quick bonus (PLAN §2.6)', () => {
-  it('is +50 up to 3 s, falls linearly, and is 0 from 12 s', () => {
+  it('is +50 up to 5 s, falls linearly, and is 0 from 15 s', () => {
     expect(quickBonus(400)).toBe(50);
-    expect(quickBonus(3000)).toBe(50);
-    expect(quickBonus(7500)).toBe(25);
-    expect(quickBonus(11999)).toBe(0);
-    expect(quickBonus(12000)).toBe(0);
+    expect(quickBonus(5000)).toBe(50);
+    expect(quickBonus(5001)).toBe(50);
+    expect(quickBonus(10000)).toBe(25);
+    expect(quickBonus(14999)).toBe(0);
+    expect(quickBonus(15000)).toBe(0);
     expect(quickBonus(60000)).toBe(0);
   });
 
@@ -26,7 +27,7 @@ describe('quick bonus (PLAN §2.6)', () => {
   });
 
   it('is never more for a slower answer', () => {
-    for (let ms = 400; ms < 13000; ms += 100) {
+    for (let ms = 400; ms < 16000; ms += 100) {
       expect(quickBonus(ms + 100)).toBeLessThanOrEqual(quickBonus(ms));
     }
   });
@@ -61,7 +62,7 @@ describe('run multiplier', () => {
 });
 
 describe('score', () => {
-  it('maximum is 3,075: twelve correct within 3 s', () => {
+  it('maximum is 3,075: twelve correct within 5 s', () => {
     expect(MAX_SCORE).toBe(3075);
     expect(scoreRun(Array.from({ length: 12 }, () => fast)).score).toBe(3075);
   });
@@ -83,7 +84,7 @@ describe('score', () => {
 
   it('gives integer points for every multiplier and time', () => {
     for (let streak = 0; streak <= 12; streak++) {
-      for (let ms = 0; ms <= 13000; ms += 250) {
+      for (let ms = 0; ms <= 16000; ms += 250) {
         const p = roundPoints({ correct: true, ms }, streak, 1).points;
         expect(Number.isInteger(p)).toBe(true);
       }

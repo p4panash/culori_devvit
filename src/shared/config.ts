@@ -295,9 +295,9 @@ export const SCORING = {
   base: 100,
   quickBonus: 50,
   /** Full bonus at or under this. */
-  quickFullMs: 3000,
+  quickFullMs: 5000,
   /** Bonus reaches zero here, linearly from `quickFullMs`. */
-  quickZeroMs: 12000,
+  quickZeroMs: 15000,
   /** Rounds faster than this get no bonus (PLAN §2.6, cheating). */
   minBonusMs: 400,
   multiplierStartTenths: 10,

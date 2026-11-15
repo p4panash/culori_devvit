@@ -184,10 +184,10 @@ The day-of-week band shift (Mon +20%, Sun −15%) is dropped: slot targets are f
 | Part | Rule |
 |---|---|
 | Base | 100 for a correct round, 0 for a miss |
-| Quick bonus | Up to +50 on a correct round: full within 3 s, falling in a straight line to zero at 12 s, measured from when the round is fully drawn |
+| Quick bonus | Up to +50 on a correct round: full within 5 s, falling in a straight line to zero at 15 s (changed 16 Nov from 3 s and 12 s, §9.36), measured from when the round is fully drawn |
 | Run multiplier | Starts at ×1.0 and rises by 0.1 with each consecutive correct answer, capped at ×2.0. A miss resets it to ×1.0. This is what a miss costs beyond its own round, in place of lives |
 | Finale | Round 12 counts double |
-| Maximum | 3,075 (twelve correct, all within 3 s) |
+| Maximum | 3,075 (twelve correct, all within 5 s) |
 
 The running score and the current multiplier sit in the header next to the clock. On a correct answer the points earned rise from the chip into the score. The clock counts up, is always visible, pauses when the page is hidden and has no limit.
 

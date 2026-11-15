@@ -156,7 +156,7 @@ test('a script answering instantly gets no quick bonus', async () => {
   expect(50 + CLAMP_SLACK_MS).toBeLessThan(SCORING.minBonusMs);
   expect(last?.run.score).toBe(
     scoreRun(
-      Array.from({ length: ROUND_COUNT }, () => ({ correct: true, ms: 13_000 }))
+      Array.from({ length: ROUND_COUNT }, () => ({ correct: true, ms: 16_000 }))
     ).score
   );
 });

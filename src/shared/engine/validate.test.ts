@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { oklchToHex } from '../color/oklab';
-import { generatePlate } from './plate';
+import { buildPlate, generatePlate } from './plate';
 import { validatePlate, type CheckName } from './validate';
 import type { HarmonyRound, MatchRound, Plate, Round, Swatch } from '../types';
 
@@ -208,5 +208,16 @@ describe('validator', () => {
         : r
     );
     expect(errorsOf({ ...p, rounds })).toContain('variety');
+  });
+});
+
+describe('repeated answers (REVIEW shared 1)', () => {
+  it('rejects a plate where two rounds share an answer colour', () => {
+    // Attempt 0 of 10 Dec repeats a harmony answer (generator v2).
+    const dup = buildPlate('2026-12-10', 0);
+    if (dup === null) throw new Error('attempt did not build');
+    const hexes = dup.rounds.map((r) => r.choices[r.answer]?.hex);
+    expect(new Set(hexes).size).toBeLessThan(hexes.length);
+    expect(errorsOf(dup)).toContain('variety');
   });
 });

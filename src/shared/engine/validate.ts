@@ -333,6 +333,14 @@ const checkPlateLevel = (plate: Plate, out: Issue[]): void => {
     const a = r.choices[r.answer];
     return a === undefined ? [] : [a.hex];
   });
+  if (new Set(answers).size < answers.length) {
+    out.push({
+      level: 'error',
+      check: 'variety',
+      slot: null,
+      message: 'two rounds share an answer colour',
+    });
+  }
   const zones = new Set(answers.map((h) => getHueZone(h, VARIETY.zones)));
   if (zones.size < VARIETY.minZones) {
     out.push({

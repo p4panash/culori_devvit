@@ -13,6 +13,11 @@ export const keys = {
   plateByPost: 'plate:byPost',
   /** Hash: plate number → postId. */
   platePost: 'plate:post',
+  /**
+   * Hash: plate number → ms of the first run started on it (`hSetNX`). Lets
+   * "Regenerate unposted plates" refuse a plate anyone has played.
+   */
+  plateStarted: 'plate:started',
   /** String with expiry: held while one rollover creates a post. */
   postLock: (n: number) => `lock:post:${n}`,
   /** Hash: p{k} = `choice,ms,arrivedAt`, startedAt, doneAt, lit, score, ms. */

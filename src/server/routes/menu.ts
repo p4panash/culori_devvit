@@ -16,6 +16,7 @@ import { canReset, resetRun } from '../core/reset';
 import { redditComments } from '../core/comments';
 import { crownByMod, disqualify } from '../core/names';
 import { resultsAfterPost } from '../core/results';
+import { regenerateToast, regenerateUnposted } from '../core/regenerate';
 
 export const menu = new Hono();
 
@@ -122,7 +123,9 @@ menu.post('/reset-my-run', async (c) => {
   }
 });
 
-const targetOf = async (c: { req: { json: () => Promise<unknown> } }): Promise<string> => {
+const targetOf = async (c: {
+  req: { json: () => Promise<unknown> };
+}): Promise<string> => {
   const body: unknown = await c.req.json().catch(() => null);
   if (typeof body !== 'object' || body === null) return '';
   const id: unknown = Reflect.get(body, 'targetId');
@@ -157,9 +160,40 @@ menu.post('/disqualify-name', async (c) => {
     });
   } catch (error) {
     console.error('disqualify-name failed:', error);
-    return c.json<UiResponse>({ showToast: 'Disqualifying failed; see the logs' });
+    return c.json<UiResponse>({
+      showToast: 'Disqualifying failed; see the logs',
+    });
   }
 });
+
+export const REGENERATE_FORM = 'regenerateConfirm';
+
+/**
+ * "Regenerate unposted plates" (PLAN §9.36): asks for confirmation first;
+ * `/internal/forms/regenerate-plates` does the work.
+ */
+menu.post('/regenerate-plates', (c) =>
+  c.json<UiResponse>({
+    showForm: {
+      name: REGENERATE_FORM,
+      form: {
+        title: 'Regenerate unposted plates',
+        description:
+          'Rebuilds every stored plate from today on that has no post and no runs, with the current generator. Posted or played plates are skipped. This cannot be undone.',
+        acceptLabel: 'Regenerate',
+        cancelLabel: 'Cancel',
+        fields: [
+          {
+            type: 'boolean',
+            name: 'confirm',
+            label: 'Yes, regenerate the unposted plates',
+            defaultValue: false,
+          },
+        ],
+      },
+    },
+  })
+);
 
 export const CALIB_PLATE_FORM = 'calibPlate';
 export const CALIB_REPORT_FORM = 'calibReport';
@@ -174,7 +208,8 @@ menu.post('/calibration-report', (c) =>
       name: CALIB_PLATE_FORM,
       form: {
         title: 'Calibration report',
-        description: 'Per-round success and median time from every answer so far.',
+        description:
+          'Per-round success and median time from every answer so far.',
         acceptLabel: 'Show',
         fields: [
           {
@@ -214,8 +249,19 @@ menu.post('/remove-from-board', async (c) => {
           'Takes the player’s run on this plate off today’s, this week’s and the all-time board. Their streak is kept.',
         acceptLabel: 'Remove',
         fields: [
-          { type: 'string', name: 'username', label: 'Username, without u/', required: true },
-          { type: 'string', name: 'plate', label: 'Plate number', defaultValue: String(n), required: true },
+          {
+            type: 'string',
+            name: 'username',
+            label: 'Username, without u/',
+            required: true,
+          },
+          {
+            type: 'string',
+            name: 'plate',
+            label: 'Plate number',
+            defaultValue: String(n),
+            required: true,
+          },
         ],
       },
     },
@@ -230,13 +276,38 @@ const field = (body: unknown, name: string): string => {
 
 export const forms = new Hono();
 
+forms.post('/regenerate-plates', async (c) => {
+  try {
+    const body: unknown = await c.req.json().catch(() => null);
+    const confirmed =
+      typeof body === 'object' &&
+      body !== null &&
+      Reflect.get(body, 'confirm') === true;
+    if (!confirmed) {
+      return c.json<UiResponse>({
+        showToast: 'Nothing changed: tick the box to regenerate',
+      });
+    }
+    const report = await regenerateUnposted(Date.now());
+    console.log('regenerate-plates:', JSON.stringify(report));
+    return c.json<UiResponse>({ showToast: regenerateToast(report) });
+  } catch (error) {
+    console.error('regenerate-plates failed:', error);
+    return c.json<UiResponse>({
+      showToast: 'Regenerating failed; see the logs',
+    });
+  }
+});
+
 forms.post('/remove-from-board', async (c) => {
   try {
     const body: unknown = await c.req.json().catch(() => null);
     const username = field(body, 'username').replace(/^u\//, '');
     const plate = await getPlate(Number(field(body, 'plate')));
     if (plate === null || username === '') {
-      return c.json<UiResponse>({ showToast: 'Need a username and a plate number' });
+      return c.json<UiResponse>({
+        showToast: 'Need a username and a plate number',
+      });
     }
     const user = await reddit.getUserByUsername(username);
     if (user === undefined) {
@@ -283,11 +354,15 @@ forms.post('/calibration-plate', async (c) => {
     const raw = field(body, 'plate').replace(/^№\s*/, '');
     const plate = /^-?\d+$/.test(raw) ? await getPlate(Number(raw)) : null;
     if (plate === null) {
-      return c.json<UiResponse>({ showToast: `No plate ${raw === '' ? 'given' : raw}` });
+      return c.json<UiResponse>({
+        showToast: `No plate ${raw === '' ? 'given' : raw}`,
+      });
     }
     const report = await plateReport(plate);
     const lines = report.rounds.map((r) => `${roundLabel(r)}: ${roundLine(r)}`);
-    console.log(`Calibration report, plate ${plate.number} (${plate.date}):\n${lines.join('\n')}`);
+    console.log(
+      `Calibration report, plate ${plate.number} (${plate.date}):\n${lines.join('\n')}`
+    );
     return c.json<UiResponse>({
       showForm: {
         name: CALIB_REPORT_FORM,

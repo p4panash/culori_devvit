@@ -131,6 +131,7 @@ export const startRun = async (
     'startedAt',
     String(nowMs)
   );
+  await redis.hSetNX(keys.plateStarted, String(plate.number), String(nowMs));
   await touch(plate, userId);
   return toView(plate, await readHash(plate, userId), null);
 };
@@ -183,7 +184,6 @@ export const getTipsSeen = async (userId: string): Promise<TipKind[]> => {
   }
   return seen;
 };
-
 
 export const recordPick = async (
   plate: Plate,

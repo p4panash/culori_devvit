@@ -58,6 +58,13 @@
         "endpoint": "/internal/menu/calibration-report"
       },
       {
+        "label": "Regenerate unposted plates",
+        "description": "Culori: rebuild queued plates that have no post and no runs with the current generator",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/regenerate-plates"
+      },
+      {
         "label": "Remove from leaderboard",
         "description": "Culori: take one player's run off this plate's, the week's and the all-time board",
         "location": "post",
@@ -90,7 +97,8 @@
   "forms": {
     "removeFromBoard": "/internal/forms/remove-from-board",
     "calibPlate": "/internal/forms/calibration-plate",
-    "calibReport": "/internal/forms/calibration-done"
+    "calibReport": "/internal/forms/calibration-done",
+    "regenerateConfirm": "/internal/forms/regenerate-plates"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",

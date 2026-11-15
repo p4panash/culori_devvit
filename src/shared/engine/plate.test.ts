@@ -45,7 +45,7 @@ describe('calendar', () => {
   });
 
   it('seeds as plate:v{version}:{date}:{attempt} (PLAN §3.3)', () => {
-    expect(plateSeed('2026-11-23', 0)).toBe('plate:v1:2026-11-23:0');
+    expect(plateSeed('2026-11-23', 0)).toBe('plate:v2:2026-11-23:0');
   });
 
   it('teaches one shape a week and reviews earlier ones', () => {
@@ -84,7 +84,7 @@ describe('determinism', () => {
   it('golden: Plate № 1 is frozen (if this fails, bump GENERATOR_VERSION)', () => {
     const plate = generatePlate(EPOCH);
     expect(sha(JSON.stringify(plate))).toBe(
-      '147f45d9fe40a0c8cdd6e90ea362cba84b6e2e8a953a05cecd0b999a56e4749e'
+      '68033142336f1b95e0a1135f7202656c70b4634841a9004189390b99f5212c53'
     );
   });
 });

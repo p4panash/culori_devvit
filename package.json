@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:types": "tsc --build",
     "type-check": "tsc --build",
-    "design:data": "node --import ./scripts/ts-resolve.mjs scripts/design-data.ts"
+    "design:data": "node --import ./scripts/ts-resolve.mjs scripts/design-data.ts",
+    "match:stats": "node --import ./scripts/ts-resolve.mjs scripts/match-stats.ts"
   },
   "engines": {
     "node": ">=24.0.0"

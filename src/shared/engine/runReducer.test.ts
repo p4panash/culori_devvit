@@ -216,8 +216,11 @@ describe('run reducer: restore', () => {
       ms: 1000,
     }));
     expect(
-      runReducer(createRun(plate), { type: 'restore', picks: all, roundMs: 900 })
-        .roundMs
+      runReducer(createRun(plate), {
+        type: 'restore',
+        picks: all,
+        roundMs: 900,
+      }).roundMs
     ).toBe(0);
   });
 });

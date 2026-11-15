@@ -1,10 +1,15 @@
 /**
- * Colour-match rounds (PLAN §2.2, §2.5): a goal colour from the named pool and
- * distractors at set ΔE_OK distances in random OKLab directions. The nearest
- * distractor's distance is the dial, solved inside the tier's band.
+ * Colour-match rounds (PLAN §2.2, §2.5, §9.36): a goal colour from the named
+ * pool and distractors at set ΔE_OK distances, in directions drawn around the
+ * goal's own lightness and chroma axes with a bounded hue part, so a grey's
+ * distractors stay grey and a blue's stay blue. The nearest distractor's
+ * distance is the dial, solved inside the tier's band.
  */
 import {
+  GREY_GOAL,
   MATCH_BANDS,
+  MATCH_CONES,
+  type MatchCone,
   MATCH_SPREAD,
   OBSERVER,
   SEPARATION,
@@ -16,7 +21,9 @@ import {
   deltaEOKHex,
   hexToOklab,
   hexToOklch,
+  hueDistance,
   oklabToOklch,
+  type Oklch,
   type Oklab,
 } from '../../color/oklab';
 import { NAMED_COLORS, type NamedColor } from '../../palette';
@@ -43,12 +50,46 @@ const STRUCTURE_TRIES = 40;
 
 type Structure = { dirs: Oklab[]; ratios: number[] };
 
-const unitVector = (gauss: () => number): Oklab => {
+/** Weights of the lightness, chroma and hue parts of a direction draw. */
+type Frame = { cw: number; hw: number };
+
+export const frameFor = (goal: Oklch, cone: MatchCone): Frame =>
+  goal.c < GREY_GOAL.chroma
+    ? { cw: GREY_GOAL.chromaWeight, hw: 0 }
+    : { cw: cone.chromaWeight, hw: cone.hueWeight };
+
+/**
+ * A unit OKLab direction in the goal's frame: L, radial chroma at the goal's
+ * hue, and the tangential (hue) axis. A grey with no tint to speak of has no
+ * meaningful hue, so it moves in lightness only.
+ */
+const familyVector = (
+  gauss: () => number,
+  goal: Oklch,
+  frame: Frame
+): Oklab => {
+  const rad = (goal.h * Math.PI) / 180;
+  const ca = Math.cos(rad);
+  const sa = Math.sin(rad);
+  const cw = goal.c < GREY_GOAL.tinted ? 0 : frame.cw;
   for (;;) {
-    const v = { l: gauss(), a: gauss(), b: gauss() };
-    const n = Math.hypot(v.l, v.a, v.b);
-    if (n > 1e-6) return { l: v.l / n, a: v.a / n, b: v.b / n };
+    const l = gauss();
+    const c = gauss() * cw;
+    const h = gauss() * frame.hw;
+    const n = Math.hypot(l, c, h);
+    if (n > 1e-6)
+      return { l: l / n, a: (c * ca - h * sa) / n, b: (c * sa + h * ca) / n };
   }
+};
+
+/** Distractors stay in the goal's family (PLAN §9.36), checked on the hexes. */
+export const inFamily = (goal: Oklch, tier: MatchTier, d: Oklch): boolean => {
+  if (goal.c < GREY_GOAL.chroma) {
+    if (d.c > GREY_GOAL.maxChroma) return false;
+    if (goal.c < GREY_GOAL.tinted || d.c < GREY_GOAL.tinted) return true;
+    return hueDistance(goal.h, d.h) <= GREY_GOAL.maxHueDeg;
+  }
+  return hueDistance(goal.h, d.h) <= MATCH_CONES[tier].maxHueDeg;
 };
 
 const place = (goal: Oklab, s: Structure, d: number): Oklab[] =>
@@ -98,6 +139,8 @@ export const generateMatchRound = (
     const goal = makeSwatch(hexToOklch(named.hex));
     if (goal === null || p.usedAnswers.includes(goal.hex)) continue;
     const goalLab = hexToOklab(goal.hex);
+    const goalLch = hexToOklch(goal.hex);
+    const frame = frameFor(goalLch, MATCH_CONES[p.tier]);
 
     // The answer should be the "middle" chip (the medoid) no more often than
     // chance. Drawn once per goal: redrawing per try would bias towards the
@@ -105,7 +148,9 @@ export const generateMatchRound = (
     const wantMedoid = rng() < 1 / p.chipCount;
     for (let t = 0; t < STRUCTURE_TRIES; t++) {
       const structure: Structure = {
-        dirs: Array.from({ length: nDistractors }, () => unitVector(gauss)),
+        dirs: Array.from({ length: nDistractors }, () =>
+          familyVector(gauss, goalLch, frame)
+        ),
         ratios: [
           1,
           ...MATCH_SPREAD.slice(0, nDistractors - 1).map(([a, b]) =>
@@ -141,6 +186,10 @@ export const generateMatchRound = (
         distractors.push(s);
       }
       if (distractors.length !== nDistractors) continue;
+      if (
+        !distractors.every((s) => inFamily(goalLch, p.tier, hexToOklch(s.hex)))
+      )
+        continue;
 
       const nearest = Math.min(
         ...distractors.map((s) => deltaEOKHex(goal.hex, s.hex))

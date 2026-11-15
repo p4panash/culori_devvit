@@ -57,7 +57,8 @@ export const outlineLength = (
   for (let i = 0; i < edges; i++) {
     const p = points[i];
     const q = points[(i + 1) % n];
-    if (p !== undefined && q !== undefined) sum += Math.hypot(q.x - p.x, q.y - p.y);
+    if (p !== undefined && q !== undefined)
+      sum += Math.hypot(q.x - p.x, q.y - p.y);
   }
   return sum;
 };
@@ -144,5 +145,7 @@ export const trayOrder = (
   const ahead = ringPoint(round.socket - 1);
   const clockwiseRight = ahead.x - here.x >= 0;
   // Left to right: anticlockwise-most first when clockwise runs right.
-  return idx.sort((a, b) => (clockwiseRight ? off(b) - off(a) : off(a) - off(b)));
+  return idx.sort((a, b) =>
+    clockwiseRight ? off(b) - off(a) : off(a) - off(b)
+  );
 };

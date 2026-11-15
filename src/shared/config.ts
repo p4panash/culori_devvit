@@ -9,7 +9,7 @@ import type { MatchTier, Scaffold, Shape, Weekday } from './types';
 export const GAME_NAME = 'Culori';
 
 /** Part of the seed:`plate:v{GENERATOR_VERSION}:{date}:{attempt}` (PLAN §3.3). */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
 
 /** Date of Plate № 1, a Monday (PLAN §2.4, first public week). */
 export const EPOCH = '2026-11-23';
@@ -90,6 +90,41 @@ export const MATCH_SPREAD: readonly (readonly [number, number])[] = [
   [1.25, 1.6],
   [1.6, 2.2],
 ];
+
+/**
+ * Same-family distractors (PLAN §9.36). Each distractor's direction from the
+ * goal is drawn in the goal's own frame: lightness (L), chroma (radial, at the
+ * goal's hue) and hue (tangential). `hueWeight` scales the tangential part of
+ * the draw, and `maxHueDeg` is the largest hue offset any distractor may show
+ * (checked on the final hexes), so easy tiers can wander a little and the
+ * hardest stays in the goal's hue.
+ */
+export type MatchCone = {
+  chromaWeight: number;
+  hueWeight: number;
+  maxHueDeg: number;
+};
+
+export const MATCH_CONES: Readonly<Record<MatchTier, MatchCone>> = {
+  easy: { chromaWeight: 1, hueWeight: 0.5, maxHueDeg: 40 },
+  medium: { chromaWeight: 1, hueWeight: 0.3, maxHueDeg: 25 },
+  hard: { chromaWeight: 1, hueWeight: 0.15, maxHueDeg: 12 },
+  hardest: { chromaWeight: 1, hueWeight: 0.04, maxHueDeg: 5 },
+};
+
+/**
+ * Goals under `chroma` are greys and near-greys: distractors move in lightness
+ * and along the goal's own faint tint only (`chromaWeight`), never in a new
+ * hue. Every distractor stays under `maxChroma`, and where both are tinted
+ * (above `tinted`) within `maxHueDeg` of the goal's tint.
+ */
+export const GREY_GOAL = {
+  chroma: 0.03,
+  chromaWeight: 0.35,
+  maxChroma: 0.05,
+  tinted: 0.012,
+  maxHueDeg: 30,
+};
 
 /** Hue gap δ between neighbouring harmony chips, degrees (PLAN §2.3). */
 export const HUE_GAP: { min: number; max: number } = { min: 20, max: 60 };

@@ -225,7 +225,12 @@ export type NameResponse =
 export type ShareRequest = { message: string };
 
 export type ShareResponse =
-  | { type: 'share'; status: 'posted' | 'already'; permalink: string; asApp: boolean }
+  | {
+      type: 'share';
+      status: 'posted' | 'already';
+      permalink: string;
+      asApp: boolean;
+    }
   | { type: 'share'; status: 'rejected'; message: string };
 
 export type ErrorResponse = { type: 'error'; message: string };

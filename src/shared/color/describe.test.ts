@@ -30,9 +30,7 @@ describe('describeMiss', () => {
   });
 
   it('drops an axis under 55% of the largest', () => {
-    expect(describeMiss(GREY, shift(GREY, 0.04, 0, 0.02))).toMatch(
-      / lighter$/
-    );
+    expect(describeMiss(GREY, shift(GREY, 0.04, 0, 0.02))).toMatch(/ lighter$/);
   });
 
   it('never names more than two axes', () => {

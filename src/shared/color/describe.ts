@@ -38,7 +38,11 @@ export const describeMiss = (goal: string, pick: string): string => {
     big.includes('redder') && big.includes('bluer') ? ['more purple'] : big;
   const dE = deltaEOKHex(goal, pick);
   const size =
-    dE <= MISS_SIZE.touch ? 'A touch' : dE <= MISS_SIZE.bit ? 'A bit' : 'Clearly';
+    dE <= MISS_SIZE.touch
+      ? 'A touch'
+      : dE <= MISS_SIZE.bit
+        ? 'A bit'
+        : 'Clearly';
   return `${size} ${words.join(' and ')}`;
 };
 
@@ -58,7 +62,8 @@ export const nearestName = (
   let best: { name: string; dE: number } | null = null;
   for (const n of pool) {
     const dE = deltaEOKHex(hex, n.hex);
-    if (dE <= max && (best === null || dE < best.dE)) best = { name: n.name, dE };
+    if (dE <= max && (best === null || dE < best.dE))
+      best = { name: n.name, dE };
   }
   return best;
 };

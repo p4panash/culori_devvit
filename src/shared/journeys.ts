@@ -38,8 +38,7 @@ const ACTIONS: ReadonlySet<string> = new Set<string>(JOURNEY_ACTIONS);
 /** `Journey.Progress` action, one per answered round. */
 export const ROUND_ACTION = 'round';
 
-export const isJourneyAction = (s: string): s is JourneyAction =>
-  ACTIONS.has(s);
+export const isJourneyAction = (s: string): s is JourneyAction => ACTIONS.has(s);
 
 /**
  * Detail strings: lower-case letters, digits, `_` and `|`, at most 40

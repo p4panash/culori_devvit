@@ -55,10 +55,7 @@ describe('shape outline', () => {
 });
 
 describe('fog', () => {
-  const base = {
-    choices: [0, 1, 2, 3].map(() => ({ hex: '#000', l: 0, c: 0, h: 0 })),
-    delta: 30,
-  };
+  const base = { choices: [0, 1, 2, 3].map(() => ({ hex: '#000', l: 0, c: 0, h: 0 })), delta: 30 };
   it('keeps ±50° on easy slots and covers the run on hard ones', () => {
     expect(fogHalfWidth({ ...base, target: 0.92 })).toBe(FOG_MIN_DEG);
     expect(fogHalfWidth({ ...base, target: 0.85 })).toBe(FOG_MIN_DEG);
@@ -77,11 +74,9 @@ describe('fog', () => {
     for (let d = 0; d < 21; d++) {
       const p = generatePlate(addDays('2026-11-23', d));
       for (const r of p.rounds) {
-        if (r.kind !== 'harmony' || r.scaffold !== 1 || r.target > 0.75)
-          continue;
+        if (r.kind !== 'harmony' || r.scaffold !== 1 || r.target > 0.75) continue;
         const half = fogHalfWidth(r);
-        for (const c of r.choices)
-          expect(fogOpacity(c.h, r.socket, half)).toBeLessThan(1);
+        for (const c of r.choices) expect(fogOpacity(c.h, r.socket, half)).toBeLessThan(1);
       }
     }
   });
@@ -93,10 +88,7 @@ describe('fog', () => {
 });
 
 describe('trayOrder', () => {
-  const round = (
-    socket: number,
-    hues: number[]
-  ): Pick<HarmonyRound, 'choices' | 'socket'> => ({
+  const round = (socket: number, hues: number[]): Pick<HarmonyRound, 'choices' | 'socket'> => ({
     socket,
     choices: hues.map((h) => ({ hex: '#000', l: 0, c: 0, h })),
   });

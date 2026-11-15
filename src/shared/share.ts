@@ -32,8 +32,7 @@ export const squareFor = (hex: string): string => {
   const lab = hexToOklab(hex);
   let best = LABS[0];
   for (const s of LABS) {
-    if (best === undefined || distance(lab, s.lab) < distance(lab, best.lab))
-      best = s;
+    if (best === undefined || distance(lab, s.lab) < distance(lab, best.lab)) best = s;
   }
   return best?.emoji ?? MISS_SQUARE;
 };
@@ -56,26 +55,17 @@ const clock = (ms: number): string => {
 export const plateName = (plate: Plate): string =>
   plate.number >= 1 ? `Plate № ${plate.number}` : 'Rehearsal plate';
 
-export const shareGrid = (
-  plate: Plate,
-  correct: readonly boolean[]
-): string[] => {
+export const shareGrid = (plate: Plate, correct: readonly boolean[]): string[] => {
   const cells = plate.rounds.map((r, i) =>
-    correct[i] === true
-      ? squareFor(r.choices[r.answer]?.hex ?? '#000000')
-      : MISS_SQUARE
+    correct[i] === true ? squareFor(r.choices[r.answer]?.hex ?? '#000000') : MISS_SQUARE
   );
   const rows: string[] = [];
-  for (let i = 0; i < cells.length; i += 4)
-    rows.push(cells.slice(i, i + 4).join(''));
+  for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4).join(''));
   return rows;
 };
 
 /** Points, colours hit and the time: `2,410 points`, `11/12 colours`, `1:48`. */
-export const scoreParts = (
-  plate: Plate,
-  run: ShareRun
-): [string, string, string] => [
+export const scoreParts = (plate: Plate, run: ShareRun): [string, string, string] => [
   `${fmt(run.score)} points`,
   `${run.lit}/${plate.rounds.length} colours`,
   clock(run.ms),
@@ -92,11 +82,7 @@ export const shareLines = (plate: Plate, run: ShareRun): string[] => [
 ];
 
 /** The reply under Results: the score line in bold, then the player's message. */
-export const shareComment = (
-  plate: Plate,
-  run: ShareRun,
-  message: string
-): string => {
+export const shareComment = (plate: Plate, run: ShareRun, message: string): string => {
   const line = scoreParts(plate, run)
     .map((part) => part.replace(/^([\d,/:]+)/, '**$1**'))
     .join(' · ');
@@ -116,11 +102,9 @@ export const MESSAGE_ERRORS = {
 export type MessageError = keyof typeof MESSAGE_ERRORS;
 
 /** When Reddit refuses to comment as the player: nothing is posted (§9.33). */
-export const NOT_AS_YOU =
-  'Reddit didn’t let Culori comment as you, so nothing was posted.';
+export const NOT_AS_YOU = 'Reddit didn’t let Culori comment as you, so nothing was posted.';
 
-const LINK_RE =
-  /https?:|www\.|\]\(|\b[a-z0-9-]+\.(?:com|net|org|io|gg|co|ly|me|xyz)\b/i;
+const LINK_RE = /https?:|www\.|\]\(|\b[a-z0-9-]+\.(?:com|net|org|io|gg|co|ly|me|xyz)\b/i;
 
 /**
  * The optional line a player adds to their share: one line, no links, and

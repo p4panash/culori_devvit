@@ -77,8 +77,6 @@ export const LINES: Readonly<Record<Band, readonly string[]>> = {
 /** The day's line for a band: the same for everyone on that plate. */
 export const resultLine = (plateNumber: number, lit: number): string => {
   const pool = LINES[bandFor(lit)];
-  const i =
-    ((Math.abs(Math.trunc(plateNumber)) % pool.length) + pool.length) %
-    pool.length;
+  const i = ((Math.abs(Math.trunc(plateNumber)) % pool.length) + pool.length) % pool.length;
   return pool[i] ?? '';
 };

@@ -39,7 +39,8 @@ export const normaliseName = (name: string): string =>
     .replace(/[^\p{L}]/gu, '');
 
 export type NameCheck =
-  { ok: true; name: string; norm: string } | { ok: false; error: NameError };
+  | { ok: true; name: string; norm: string }
+  | { ok: false; error: NameError };
 
 /**
  * Format rules only: length, characters, words. Banned words (the

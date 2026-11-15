@@ -1274,3 +1274,18 @@ You gave the game to a few people other than yourself. What they said, what the 
 **Stored plates.** Plates through 13 Dec are already generated and stored in Redis (M3's queue), in r/Culori too. A generator change only reaches them if they are regenerated. Nobody has played r/Culori yet (Plate № 1 is Mon 23 Nov), so regenerating the unposted queue there is safe, but **it is your call and your action**: a new moderator menu item "Regenerate unposted plates" (refuses any plate that already has a post), which you run on r/Culori_dev first and then on r/Culori before 23 Nov.
 
 **Order.** A new milestone **M7b, "Harder and longer"**, before M8: same-family distractors, the weekday match ramp, the quick-bonus window, the regenerate action, the feedback beat and the first animations. The more-rounds question and the observer refit wait for your call and for real data. `REMOTE_SESSION.md` is the brief for an unattended session to start it.
+
+### 9.37 Dependencies (16 Nov 2026)
+
+`npm audit` before: 14 (2 low, 10 moderate, 2 high), all in tooling. After: **0**, with three `overrides` in `package.json` and no direct dependency changed. Type-check, lint, 259 tests, build and `npx devvit --version` (`@devvit/cli/0.15.3`) all pass.
+
+| Advisory | Path | Fix |
+|---|---|---|
+| `tmp` ≤ 0.2.5 (high) | `devvit` → `@devvit/cli` → `inquirer` → `external-editor` → `tmp@0.0.33` | Override `external-editor > tmp` to `^0.2.7` (same API: `tmpNameSync`). Dedupes with `@devvit/test`'s copy |
+| `isomorphic-git` ≤ 1.38.5 (high) | `@devvit/cli` → `isomorphic-git@1.33.1` | Override to `^1.44.14`: a minor bump within 1.x, so allowed. The CLI only uses it for `devvit new`-style template cloning; `devvit --version` starts. Check `npm run dev` once on your machine |
+| `minimatch` 7.0.0–11.0.0 (moderate) | `eslint@10.14.0` and `@typescript-eslint/typescript-estree@8.72.2` → `minimatch@10.2.6` | Override both to `^11.0.8`. A major for minimatch itself, but only its named `minimatch` export is used by those two, and lint passes. Alternative without an override: `eslint` 10.15.0 (minor) once `typescript-eslint` ships a release on minimatch 11 |
+| `minimatch` 3.1.5 and 5.1.9 | `@devvit/protos` → `glob@7`, `@oclif/core` → `filelist` | Not flagged (outside the advisory range) |
+
+**`devvit@1.0.0` is not Devvit 1.0.** `npm audit` offers it only because it is the highest version number on the registry: it was published on 15 Feb 2022, is 202 bytes unpacked, has no dependencies and no description. It is a name-reservation placeholder. `latest` is `0.15.3` (9 Nov 2026), `next` is `0.15.4-next-…`, and `@devvit/web@1.0.0` does not exist. The Devvit changelog (developers.reddit.com/docs/changelog.md) tops out at 0.15.3 and mentions no 1.0. **Never run `npm audit fix --force`**: it would install that placeholder and break the CLI.
+
+The CI workflow now runs `npm audit --audit-level=high` with `continue-on-error: true`, so the count shows on every push without failing it.

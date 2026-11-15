@@ -7,7 +7,7 @@
  */
 import {
   GREY_GOAL,
-  MATCH_BANDS,
+  matchBand,
   MATCH_CONES,
   type MatchCone,
   MATCH_SPREAD,
@@ -127,7 +127,7 @@ export const generateMatchRound = (
   rng: Rng,
   p: MatchParams
 ): MatchRound | null => {
-  const [bandLo, bandHi] = MATCH_BANDS[p.tier];
+  const [bandLo, bandHi] = matchBand(p.tier, p.target);
   const lo = Math.max(bandLo, SEPARATION.floor) + BAND_MARGIN;
   const hi = bandHi - BAND_MARGIN;
   const nDistractors = p.chipCount - 1;

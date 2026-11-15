@@ -3,10 +3,17 @@
  * hardest tier keeps every distractor in the goal's hue.
  */
 import { describe, expect, it } from 'vitest';
-import { GREY_GOAL, MATCH_BANDS, MATCH_CONES } from '../../config';
+import {
+  GREY_GOAL,
+  MATCH_BANDS,
+  MATCH_CONES,
+  MATCH_RAMP,
+  rampedTarget,
+  slotSpecs,
+} from '../../config';
 import { hexToOklch, hueDistance } from '../../color/oklab';
 import { createRng } from '../../rng';
-import type { MatchRound, MatchTier } from '../../types';
+import type { MatchRound, MatchTier, Weekday } from '../../types';
 import { generateMatchRound } from './match';
 
 const TIERS: readonly MatchTier[] = ['easy', 'medium', 'hard', 'hardest'];
@@ -76,5 +83,35 @@ describe('same-family match distractors', () => {
     expect(MATCH_CONES.easy.maxHueDeg).toBeGreaterThan(
       MATCH_CONES.hardest.maxHueDeg
     );
+  });
+});
+
+describe('weekday ramp on match targets (PLAN §9.36)', () => {
+  it('lowers every match target monotonically from Monday to Sunday', () => {
+    const weekdays: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+    const days = weekdays.map((w) =>
+      slotSpecs(w, false, 'bridge').flatMap((s) =>
+        s.kind === 'match' ? [s.target] : []
+      )
+    );
+    const monday = days[0] ?? [];
+    expect(monday).toEqual([0.95, 0.95, 0.88, 0.88, 0.775, 0.775, 0.8, 0.675]);
+    for (let w = 1; w < days.length; w++) {
+      const today = days[w] ?? [];
+      const before = days[w - 1] ?? [];
+      today.forEach((t, i) => {
+        expect(t).toBeLessThanOrEqual(before[i] ?? 1);
+        expect(t).toBeGreaterThanOrEqual(
+          Math.min(monday[i] ?? 1, MATCH_RAMP.floor)
+        );
+      });
+      expect(today.some((t, i) => t < (before[i] ?? 0))).toBe(true);
+    }
+  });
+
+  it('steps 2 points a day until the floor', () => {
+    expect(rampedTarget(0.95, 6)).toBeCloseTo(0.83);
+    expect(rampedTarget(0.675, 0)).toBe(0.675);
+    expect(rampedTarget(0.675, 6)).toBe(MATCH_RAMP.floor);
   });
 });

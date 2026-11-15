@@ -90,7 +90,7 @@ describe('validator', () => {
     const m = firstMatch(base);
     expect(m.tier).toBe('easy');
     const g = m.goal;
-    const close = swatch(g.l + 0.035, g.c, g.h);
+    const close = swatch(g.l + 0.02, g.c, g.h);
     const p = replaceRound(clone(base), m.slot, (r) => ({
       ...r,
       choices: r.choices.map((c, i) =>

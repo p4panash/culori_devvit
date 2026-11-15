@@ -7,7 +7,7 @@ import {
   FINALE_SLOT,
   GENERATOR_VERSION,
   HUE_GAP,
-  MATCH_BANDS,
+  matchBand,
   ROUND_COUNT,
   SEPARATION,
   ROUND_TOLERANCE,
@@ -122,7 +122,7 @@ const checkMatch = (r: MatchRound, out: Issue[]): void => {
       .filter((_, i) => i !== r.answer)
       .map((c) => deltaEOKHex(r.goal.hex, c.hex))
   );
-  const [lo, hi] = MATCH_BANDS[r.tier];
+  const [lo, hi] = matchBand(r.tier, r.target);
   if (nearest < lo || nearest > hi) {
     out.push({
       level: 'error',

@@ -83,6 +83,44 @@ export const MATCH_BANDS: Readonly<
 };
 
 /**
+ * Weekday ramp on match targets (PLAN §9.36): Monday as the slot table, then
+ * `stepPerDay` lower each day to Sunday, never below `floor`. `floor` is about
+ * what the hardest band's low end (ΔE 0.03) reaches with four chips against
+ * the simulated player, so the solver can still hit every ramped target.
+ */
+export const MATCH_RAMP = { stepPerDay: 0.02, floor: 0.66 };
+
+/** The Monday target of each tier: a slot below it has been ramped. */
+export const MATCH_BASE_TARGET: Readonly<Record<MatchTier, number>> = {
+  easy: 0.95,
+  medium: 0.88,
+  hard: 0.775,
+  hardest: 0.675,
+};
+
+/** A match slot's target on `weekday` (0 Monday … 6 Sunday). */
+export const rampedTarget = (target: number, weekday: Weekday): number =>
+  Math.max(
+    Math.min(target, MATCH_RAMP.floor),
+    Math.round((target - MATCH_RAMP.stepPerDay * weekday) * 1000) / 1000
+  );
+
+/**
+ * The ΔE band a match round may use. A ramped slot keeps its tier's upper end
+ * but may go down to the hardest band's low end, so a Sunday easy round can be
+ * harder than a Monday one (PLAN §9.36).
+ */
+export const matchBand = (
+  tier: MatchTier,
+  target: number
+): readonly [number, number] => {
+  const band = MATCH_BANDS[tier];
+  return target < MATCH_BASE_TARGET[tier]
+    ? [MATCH_BANDS.hardest[0], band[1]]
+    : band;
+};
+
+/**
  * Further distractors sit at these multiples of the nearest one's ΔE, drawn
  * uniformly in each range: the 2nd and 3rd distractor.
  */
@@ -193,7 +231,7 @@ export const slotSpecs = (
     kind: 'match',
     slot,
     tier,
-    target,
+    target: rampedTarget(target, weekday),
   });
   const harmony = (
     slot: number,

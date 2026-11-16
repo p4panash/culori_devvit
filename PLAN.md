@@ -581,8 +581,9 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M6 | Community | **Done 14 Nov** (§9.28; play-test feedback §9.29–§9.33) | Share-as-comment under the stickied Results comment. Name sheet (colour, leading names, Suggest a name; §9.13) and name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
 | M7 | Telemetry and stats | **Done 14 Nov** (§9.34); the receipt check on Reddit is yours | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
 | M7b | Harder and longer | **Engine part done 16 Nov** (§9.38, remote session); feedback beat and animations written up in `ANIMATIONS.md`, not built | Same-family match distractors; weekday ramp on match targets; quick bonus full at ≤5 s, zero at 15 s; `GENERATOR_VERSION` 2; mod action "Regenerate unposted plates"; a feedback beat after each pick and the first Chromatic Valley animations, each with a reduced-motion path. Acceptance: the contact sheet shows greys with grey distractors and blues with blue ones; simulated run time and success per slot reported before and after; layout rules hold. Not in it: more rounds, observer refit (your calls) |
-| M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
-| M9 | Palette vote and weekly lock | Sat–Sun 28–29 Nov | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
+| M8 | Full harmony arc (**trimmed 17 Nov, §9.42:** Fan, S3/S4 rendering, prologue and week view only; Arrow, Stair, Crossing, remixes, field guide and practice move after judging) | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
+| M8b | Name Court (decided 17 Nov, §9.42) | Sat–Mon 28–30 Nov | Spin, card hand (deck of about 150 adjectives and 150 nouns, cosy and absurd, plus a blank card), name posted as a comment by the player, three duels with the agreement percentage, Colour Atlas, Namers tab, crowning by duel win rate with comment score breaking ties. Replaces "Name today's colour" on the result card. Tests for duel serving, anti-farming, crowning and deck validation |
+| M9 | Palette vote and weekly lock | Tue–Wed 1–2 Dec (moved 17 Nov, §9.42) | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
 | M10 | Flair | Mon 30 Nov | Opt-in prompt on first trophy or first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
 | M11 | Accessibility | Tue–Wed 1–2 Dec | Hue marks mode. Colour-vision check in the validator. Keyboard play (1–4, Enter) on desktop. Every chip has an accessible name. Text contrast at least 4.5:1 in both themes. Reduced-motion path |
 | M12 | Polish | Thu–Sun 3–6 Dec | (Sound synth moved to later, if needed, §9.36.) Share image per plate. Logged-out flow with login prompt and migration. Watchdog job. Manual pass on iOS app, Android app, mobile web and desktop in both themes, inline and expanded. Lighthouse re-run |
@@ -1340,3 +1341,46 @@ Built: proposal A, the caption half of B, and the part of C that the journey map
 | Measuring | New journeys: `tip_closed` (`how|s12`, the How to play card) and `colours_open`. **`tip_shown` and `name_seen` were not added**: they are views, and `JOURNEY_MAP.md` (sent for Devvit review) says events fire only on taps. The server already records each first-miss caption as `user:{id}.tip:{kind}` with its time. Read `names_open`, `name_submit` and `colours_open` rates against runs |
 | Not built | The M8 prologue as a guided round (B, second half). It belongs to M8 |
 | Tools | The harness server now claims first-miss tips like the real server, so `layout:check` reaches the captions. The check fails if a tip card shows during a run, opens and closes Today's colours, and measures SVG text as drawn (viewBox units × scale) |
+
+### 9.42 Name Court (decided 17 Nov 2026)
+
+**Problem.** Naming asks the most and pays the least. You face a blank field, post a comment, and wait until 09:00 UTC for one winner. Testers didn't name anything. Until the app is approved, those comments also post from the app account, so naming is the weakest part of the judges' demo.
+
+**What the criteria and past winners say.** The four criteria are weighted equally: Delightful UX, Polish, Reddity and Daily Content ([rules §6](https://redditgameofday2026.devpost.com/rules)). "Reddity" is "community-minded… The best apps will bring a community together", plus "human-first, embracing community, meritocracy, creativity" from the overview. Being about Reddit itself earns nothing. The overview also says "Don't overwhelm players with multiple end screens", and lists collaborative storytelling and trivia as overdone. Three winners of the previous hackathon (Games with a Hook, 708 entries) show the pattern:
+
+| Winner | Lesson |
+|---|---|
+| Sketchy Solutions (Best App with a Hook): silly drawn inventions, a top-voted board in the post | Creating is cheap because it ships a 10,000-sticker library. The top entries are shown in the post, "to quickly see and have a chuckle" |
+| Reddictionary (Best Retention): suggestions in comments, upvotes pick the winner, winners become permanent searchable entries | This is our naming system. It won because the results pile up into a visible collection |
+| Guess By (Honorable Mention): tricksters and sleuths | Creating is a role with its own leaderboard |
+
+**Design.** It is one step on the result card, replacing "Name today's colour". No new end screen.
+
+1. **Spin (short animation).** The hue wheel spins and lands on one of today's colours that has no crowned name yet: the featured colour, or a match goal or harmony answer from the run. That adds up to about 12 nameable colours a day instead of 1.
+2. **Hand.** You get 5 word cards, half adjectives and half nouns, from a curated deck of about 150 each. Tap two to make the name ("Feral Pistachio", "Cursed Tuesday"). One redraw. The jokes come from the deck: internet-flavoured, cosy and absurd, nothing edgy, and no Reddit words (karma, upvote, Snoo). A **blank card** keeps the typed path, with today's validation, for people who want it.
+3. **Post.** The name is posted as a comment, as you (app-account fallback as today, §9.33), so upvotes still count. Card names can't contain banned words, because we wrote the deck.
+4. **Court (instant reward).** You judge three duels: one colour, two names, "Which fits?" After each tap: "68% agreed with you". Your own name enters other players' duels right away. On quiet days, crowned and palette names fill in as opponents, so a duel is always available.
+5. **Crown.** At rollover each colour's winner is the best of duel win rate (minimum 5 duels) and comment score. The exact formula is to be decided with real data. Default: duel win rate, with comment score breaking ties. Moderators keep crown and disqualify.
+
+**Where names show up.**
+- **In play:** the next plates use crowned names ("Match this colour", and in the reveal from §9.41: "Feral Pistachio, named by u/x").
+- **Colour Atlas** (new header menu item): every crowned colour with its name, its namer and the date. It grows daily, and it is the "this community made this" proof for a judge who visits once.
+- **Start screen:** yesterday's line as now, plus "Your *Cursed Tuesday* won 9 of 12 duels" when you have one.
+- **Namers board:** a fourth leaderboard tab (crowned names, then duel wins), plus a Namer flair tier (M10).
+
+**Data (Redis).** `names:{plate}:{colourId}` (zset of names to entry ids), `name:{id}` (hash: text, cards, user, comment id, wins, duels), `duel:{user}:{plate}` (the 3 duels served, so a reload can't farm them), `atlas` (zset by date of crowned entries), `namers` (zset). The deck lives in `shared/deck.ts` and is versioned like the generator. The duel percentage comes from the pair's counters. No realtime: the board refetches the way the leaderboard does (§2.6).
+
+**Journeys (taps only, `JOURNEY_MAP.md`).** `name_spin`, `name_submit` (details `cards` / `typed`), `duel_vote`, `atlas_open`.
+
+**Rules check before building.** Card names are assembled from app text, but they are still posted as comments by the user, which keeps them inside "submitted as the user". The duel is a vote inside the app, like the palette vote (M9), and is not a Reddit vote.
+
+**Schedule (submission 8 Dec, judging 9–16 Dec).** Judges play during Square week (7–13 Dec) and the start of Fan week (14 Dec). **Arrow, Stair and Crossing are never seen during judging.** Proposal:
+
+| Milestone | Change |
+|---|---|
+| **M8** (25–27 Nov) | Trim to Fan, S3/S4 rendering, prologue and week view. Arrow, Stair, Crossing, remixes and practice move after judging |
+| **M8b Name Court** (new, 28–30 Nov) | Steps 1–5, Colour Atlas, Namers tab. Tests for duel serving, anti-farming, crowning, deck validation |
+| M9 (palette vote) | Moves to 1–2 Dec. The crowned-name pool now grows by up to 12 a day |
+| M10–M13 | Unchanged dates, M11 and M12 squeezed by a day each |
+
+**Decided 17 Nov.** (1) Votes: duels plus comments, with crowning by duel win rate and comment score breaking ties. (2) Deck tone: cosy and absurd. (3) M8 trimmed as above, M8b added, M9 moved to 1–2 Dec.

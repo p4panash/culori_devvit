@@ -75,6 +75,10 @@ Proposals, to discuss before building (**owner's call**):
 
 Recommendation: A and the caption half of B in one session, behind the layout check. They also add a little feedback time that players enjoy.
 
+### 1b. Name Court (decided 17 Nov)
+
+Naming is redesigned as Name Court: spin, a hand of word cards, duels with an instant agreement percentage, Colour Atlas, Namers tab. New milestone **M8b** (28–30 Nov); M8 trimmed to Fan, S3/S4, prologue and week view; M9 moved to 1–2 Dec. Design, data model and schedule in `PLAN.md` §9.42.
+
 ### 2. Richer animations (16 Nov: "could be more enhanced")
 
 Built so far: a pulse plus a colour ring on a right chip, and a shake on a wrong one (`game.css`, `.chip.is-right` / `.is-wrong`). Next, from `ANIMATIONS.md`, each with a reduced-motion version and checked with `layout:check`:

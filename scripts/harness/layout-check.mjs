@@ -51,7 +51,11 @@ const audit = (page) =>
         (n) => n.nodeType === 3 && n.textContent.trim() !== ''
       );
       if (!own || !visible(el)) continue;
-      const size = parseFloat(getComputedStyle(el).fontSize);
+      // SVG text is sized in viewBox units: measure it as drawn.
+      const scale =
+        el instanceof SVGGraphicsElement ? (el.getScreenCTM()?.a ?? 1) : 1;
+      const size =
+        Math.round(parseFloat(getComputedStyle(el).fontSize) * scale * 10) / 10;
       if (size < 14)
         out.push(`text ${size}px: "${el.textContent.trim().slice(0, 30)}"`);
     }
@@ -111,16 +115,25 @@ for (const size of SIZES) {
         await chips[round % chips.length].click();
         await wait(motion === 'reduce' ? 80 : 250);
         await check(`r${round}-feedback`, round <= 3);
-        // Close a tip card if one shows.
+        // The first-miss caption, if this miss has one (no card since 16 Nov).
         await wait(900);
-        const tip = await page.$('.tip button, .tip-card button');
-        if (tip) {
-          await check(`r${round}-tip`, true);
-          await tip.click().catch(() => {});
-        }
+        if ((await page.$('.caption, .stage-label.is-rule')) !== null)
+          await check(`r${round}-caption`, round <= 6);
+        if ((await page.$('.tip')) !== null)
+          failures.push(`${tag} r${round}: a tip card showed during the run`);
       }
       await wait(2500);
       await check('result', true);
+      // Today's colours, from the windows (HANDOFF §1A).
+      await page.click('.windows');
+      await wait(400);
+      await check('colours', true);
+      const list = await page.$('.colours-list');
+      if (list === null) failures.push(`${tag}: today's colours did not open`);
+      await page.click('.colours .hd-btn');
+      await wait(300);
+      if ((await page.$('.sticker')) === null)
+        failures.push(`${tag}: closing today's colours did not bring the card back`);
       for (const e of errors) failures.push(`${tag}: page error ${e}`);
       await ctx.close();
     }

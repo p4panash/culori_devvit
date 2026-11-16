@@ -2,8 +2,10 @@
  * Motion (PLAN §5.2): Web Animations API and CSS only. Under
  * `prefers-reduced-motion` movement becomes a fade or nothing.
  *
- * Timings from the tap (PLAN §5.2, §9.9): match 700 ms right / 1,400 wrong,
- * harmony 1,200 / 2,200. The round clock is stopped through all of it.
+ * Timings from the tap (PLAN §5.2, §9.9): match 1,100 ms right / 1,400
+ * wrong, harmony 1,200 / 2,200. Match right was 700 until 16 Nov; it grew
+ * so the colour's name stays up long enough to read (HANDOFF §1A). The
+ * round clock is stopped through all of it.
  */
 
 export const TIMING = {
@@ -15,12 +17,10 @@ export const TIMING = {
   fly: 300,
   /** A harmony miss shows the lopsided shape this long. */
   lopsided: 380,
-  match: { right: 700, wrong: 1400 },
+  match: { right: 1100, wrong: 1400 },
   harmony: { right: 1200, wrong: 2200 },
-  /** A miss tip comes up this long after the reveal. */
-  tipDelay: { match: 500, harmony: 700 },
-  /** After a tip is closed, the reveal stays this long. */
-  afterTip: 500,
+  /** A first-miss caption holds the reveal this much longer. */
+  captionHold: 1200,
 };
 
 export const reducedMotion = (): boolean => {

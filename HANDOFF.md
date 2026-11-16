@@ -49,6 +49,8 @@ The checks need Playwright. Locally, run `npm i -g playwright && npx playwright 
 
 ### 1. New feedback (16 Nov): players skip the colour names and the tutorials
 
+**Done (16 Nov, CLI): A, the captions of B, and C within the journey map's tap-only rule. See `PLAN.md` §9.41.** Left: the guided prologue (M8). What follows is the original brief.
+
 Testers mostly didn't read the colour names, and skipped the tips. Here is why, from the code:
 
 - **Names:** the name is a small tag in the goal's corner (`.goal-name`, `MatchStage.tsx:109`), shown during the round. That's exactly when the player is judging colour, so it's noise they learn to ignore. Nothing after the round brings it back.

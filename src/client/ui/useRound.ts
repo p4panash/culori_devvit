@@ -1,24 +1,25 @@
 /**
  * What every round view shares: the entry (the clock starts when it ends,
  * PLAN §9.8), cancellation if the view unmounts mid-feedback, the first-miss
- * tip (PLAN §9.11), and feedback timing measured from the tap with the tip's
- * time left out.
+ * caption (PLAN §9.11; a caption, not a card, since 16 Nov), and feedback
+ * timing measured from the tap, held longer while a caption is up.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PickResponse, TipKind } from '../../shared/api';
 import type { GameActions } from '../state/useGame';
-import { TIPS, type Tip } from './copy';
+import { CAPTIONS } from './copy';
 import { TIMING, reducedMotion, wait } from './motion';
 
-/** Give the server this long to say whether the tip is ours. */
+/** Give the server this long to say whether the caption is ours. */
 const TIP_REPLY_MS = 900;
 
 export const useRound = (actions: GameActions, onEnter: () => void) => {
   const alive = useRef(true);
   const [live, setLive] = useState(false);
-  const [tip, setTip] = useState<Tip | null>(null);
-  const closeTip = useRef<(() => void) | null>(null);
-  const tipMs = useRef(0);
+  /** The first-miss caption, while this round shows it. */
+  const [caption, setCaption] = useState<string | null>(null);
+  /** Extra feedback time, so the caption can be read. */
+  const extraMs = useRef(0);
   const enterRef = useRef(onEnter);
   /** Picked but not yet ended: an unmount must still finish the round. */
   const pending = useRef(false);
@@ -50,7 +51,6 @@ export const useRound = (actions: GameActions, onEnter: () => void) => {
       // the round so the next one comes up when the panel closes.
       if (pending.current) {
         pending.current = false;
-        closeTip.current?.();
         actionsRef.current.reveal();
         actionsRef.current.next();
       }
@@ -66,48 +66,35 @@ export const useRound = (actions: GameActions, onEnter: () => void) => {
   }, []);
 
   /**
-   * After a miss: show the tip if this account hasn't had it. The server's
-   * reply decides when it comes in time; otherwise local knowledge does.
+   * After a miss: caption it if this account hasn't had the caption for
+   * `kind`. The server's reply decides when it comes in time; otherwise
+   * local knowledge does. Nothing to close: the feedback just holds longer.
    */
-  const maybeTip = useCallback(
-    async (
-      kind: TipKind,
-      reply: Promise<PickResponse | null>,
-      delay: number
-    ): Promise<boolean> => {
-      const card = TIPS[kind];
+  const firstMiss = useCallback(
+    async (kind: TipKind, reply: Promise<PickResponse | null>): Promise<boolean> => {
+      const line = CAPTIONS[kind];
       const seen = actions.tipSeen(kind);
       actions.markTip(kind);
-      if (card === undefined || seen) return alive.current;
-      const t0 = performance.now();
+      if (line === undefined || seen) return alive.current;
       const r = await Promise.race([
         reply,
         wait(TIP_REPLY_MS).then(() => undefined),
       ]);
+      if (!alive.current) return false;
       const show = r === undefined || r === null ? true : r.tip === kind;
-      if (!(await pause(delay - (performance.now() - t0)))) return false;
-      if (!show) return true;
-      const opened = performance.now();
-      await new Promise<void>((resolve) => {
-        closeTip.current = resolve;
-        setTip(card);
-      });
-      setTip(null);
-      tipMs.current += performance.now() - opened;
-      return pause(TIMING.afterTip);
+      if (show) {
+        extraMs.current += TIMING.captionHold;
+        setCaption(line);
+      }
+      return true;
     },
-    [actions, pause]
+    [actions]
   );
 
-  const onTipClose = useCallback(() => {
-    closeTip.current?.();
-    closeTip.current = null;
-  }, []);
-
-  /** Waits out the rest of `total` ms from `t0`, not counting the tip. */
+  /** Waits out the rest of `total` ms from `t0`, plus any caption time. */
   const restUntil = useCallback(
     (t0: number, total: number): Promise<boolean> =>
-      pause(total - (performance.now() - t0 - tipMs.current)),
+      pause(total + extraMs.current - (performance.now() - t0)),
     [pause]
   );
 
@@ -126,10 +113,9 @@ export const useRound = (actions: GameActions, onEnter: () => void) => {
     live,
     setLive,
     picked,
-    tip,
-    onTipClose,
+    caption,
     pause,
-    maybeTip,
+    firstMiss,
     restUntil,
     end,
   };

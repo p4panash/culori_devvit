@@ -1,6 +1,6 @@
 /**
  * Every word the run shows (PLAN §5.2 Voice: labels only, plus the tips of
- * §5.1). Tip lines are from S1 round four and five (PLAN §9.9, §9.10).
+ * §5.1). Captions replaced the tip cards on 16 Nov (HANDOFF §1).
  */
 import type { TipKind } from '../../shared/api';
 import type { Plate, Shape } from '../../shared/types';
@@ -24,31 +24,16 @@ export const MATCH_LABEL = 'Match this colour';
 export type Tip = { title: string; lines: string[] };
 
 /**
- * Shown on the first miss of each kind: what the idea is, in a line or
- * two, without explaining the tap (§9.29). Fan, Arrow, Stair and Crossing
- * are written in M8.
+ * The first-miss captions (16 Nov, HANDOFF §1B): one short line on the
+ * reveal, no card, no button, no stop. Harmony shows its line on every miss,
+ * in the stage label's place; match shows it under the miss phrase on the
+ * first miss only. Fan, Arrow, Stair and Crossing are written in M8.
  */
-export const TIPS: Partial<Record<TipKind, Tip>> = {
-  match: {
-    title: 'Colour and shade',
-    lines: [
-      'The match has the same hue and the same shade. The others are a touch off in one: lighter, darker, duller or a step round the wheel.',
-    ],
-  },
-  bridge: {
-    title: 'Complementary colours',
-    lines: [
-      'Opposite each other on the wheel, half a turn apart. Side by side, each makes the other look stronger.',
-    ],
-  },
-  triangle: {
-    title: 'A triad',
-    lines: ['Three colours evenly spaced round the wheel, a third of a turn apart.'],
-  },
-  square: {
-    title: 'A tetrad',
-    lines: ['Four colours a quarter turn apart: two pairs of complements.'],
-  },
+export const CAPTIONS: Partial<Record<TipKind, string>> = {
+  match: 'Same hue, same shade',
+  bridge: 'Opposite: half a turn apart',
+  triangle: 'A triad: a third of a turn apart',
+  square: 'A tetrad: a quarter turn apart',
 };
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

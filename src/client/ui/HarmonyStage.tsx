@@ -25,7 +25,7 @@ import {
   shapeOutline,
   trayOrder,
 } from '../../shared/wheel';
-import { STAGE_LABEL } from './copy';
+import { CAPTIONS, STAGE_LABEL } from './copy';
 import {
   Dot,
   PickDisc,
@@ -48,7 +48,6 @@ import {
   scoreBox,
   type Box,
 } from './motion';
-import { TipCard } from './TipCard';
 import { Tray } from './Tray';
 import { useRound } from './useRound';
 
@@ -70,6 +69,7 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
   const name = useMemo(() => nearestName(answerHex), [answerHex]);
   const cornerHues = useMemo(() => round.corners.map((c) => c.h), [round.corners]);
   const s = round.scaffold;
+  const rule = CAPTIONS[round.shape];
   const fog = s === 1 ? { socket: round.socket, half: fogHalfWidth(round) } : null;
 
   const [picked, setPicked] = useState<number | null>(null);
@@ -204,7 +204,7 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
     setLopsided(false);
     setTrued(true);
     setDisc({ kind: 'split', answer: answerHex, pick: pick.hex });
-    if (!(await r.maybeTip(round.shape, out.reply, TIMING.tipDelay.harmony))) return;
+    if (!(await r.firstMiss(round.shape, out.reply))) return;
     if (!(await r.restUntil(t0, TIMING.harmony.wrong))) return;
     r.end();
   };
@@ -250,8 +250,9 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
             </g>
           </RingSvg>
         </div>
-        <span ref={labelRef} className="stage-label">
-          {STAGE_LABEL[round.shape]}
+        {/* On a miss the label gives way to the shape's rule (HANDOFF §1B). */}
+        <span ref={labelRef} className={`stage-label${trued && rule !== undefined ? ' is-rule' : ''}`}>
+          {trued && rule !== undefined ? rule : STAGE_LABEL[round.shape]}
         </span>
         {right ? <span className="ripple" /> : null}
         {landed && name !== null ? (
@@ -267,11 +268,9 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
         picked={picked}
         verdict={verdict}
         answer={answerShown}
-        dim={r.tip !== null}
         chipRefs={chipRefs}
         onPick={(c, el) => void onPick(c, el)}
       />
-      {r.tip === null ? null : <TipCard tip={r.tip} onClose={r.onTipClose} />}
     </main>
   );
 };

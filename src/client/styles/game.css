@@ -400,10 +400,6 @@ button:focus-visible {
     opacity: 0;
   }
 }
-.tray.has-tip > .chips {
-  opacity: 0.25;
-  transition: opacity 200ms;
-}
 
 /* The flying copy of a picked chip, and the points rising into the score. */
 .fly {
@@ -427,7 +423,6 @@ button:focus-visible {
   inset: 0;
   background: var(--c);
 }
-.goal-name,
 .name-tag {
   position: absolute;
   z-index: 3;
@@ -476,10 +471,62 @@ button:focus-visible {
   position: absolute;
   top: calc(var(--pad) + 36px);
   left: 50%;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  text-align: center;
   transform: translateX(-50%);
   color: var(--on-colour);
   font-size: 14px;
   font-weight: 700;
+}
+/* The colour's name and the points, in the goal after a right pick
+   (HANDOFF §1A): where the eye is when the round is won. */
+.goal-say {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: calc(100% - 2 * var(--pad));
+  padding: 10px 20px;
+  border-radius: 24px;
+  background: var(--ground);
+  color: var(--ink);
+  text-align: center;
+  translate: -50% -50%;
+  animation: say-in 320ms cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+.goal-say-name {
+  font-size: clamp(17px, 5.2cqw, 22px);
+  font-weight: 800;
+  text-wrap: balance;
+}
+.goal-say-pts {
+  color: var(--ink-2);
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.reveal-name {
+  display: block;
+  margin-top: 2px;
+  font-size: clamp(15px, 4.4cqw, 18px);
+  font-weight: 800;
+  text-wrap: balance;
+}
+.reveal-diff .caption {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 700;
+  animation: tag-in 240ms ease-out;
+}
+.stage-label.is-rule {
+  animation: tag-in 240ms ease-out;
 }
 .reveal-diff {
   position: absolute;
@@ -810,8 +857,17 @@ button:focus-visible {
   gap: 3px;
   width: 100px;
   padding: 3px;
+  border: 0;
   border-radius: 3px;
   background: var(--mullion);
+  cursor: pointer;
+}
+.windows:active {
+  scale: 0.97;
+}
+.windows:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
 .app[data-mode='expanded'] .windows {
   width: min(42cqw, 168px);
@@ -896,6 +952,77 @@ button:focus-visible {
   font-size: clamp(15px, 4.2cqw, 17px);
   text-wrap: balance;
 }
+/* Today's colours (HANDOFF §1A): in the card's place, opened from the
+   windows. */
+.colours {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  place-items: stretch;
+  padding-top: 8px;
+  animation: half-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.colours-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 4px var(--pad);
+}
+.colours-list {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--pad) var(--pad);
+  overflow-y: auto;
+  list-style: none;
+}
+.colours-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  animation: tag-in 240ms ease-out backwards;
+  animation-delay: calc(var(--j) * 25ms);
+}
+.colours-swatch {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 6px;
+  background: var(--c);
+  box-shadow: 0 0 8px -2px var(--c);
+}
+.colours-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.colours-none,
+.colours-mark {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+.colours-row[data-lit='0'] .colours-swatch {
+  box-shadow: none;
+}
+.colours-act {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* The Leaderboard row (§9.32): a hairline pill with the top three, your
    rank and a chevron. */
 .standing {
@@ -1513,6 +1640,10 @@ button:focus-visible {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes say-in {
+  from { opacity: 0; translate: -50% calc(-50% + 10px); scale: 0.92; }
+  to { opacity: 1; translate: -50% -50%; scale: 1; }
+}
 @keyframes reveal-open {
   from { clip-path: inset(0 50% 0 50%); }
   to { clip-path: inset(0 0 0 0); }
@@ -1749,6 +1880,9 @@ button:focus-visible {
   .pip.is-new,
   .score-n.is-new,
   .name-tag,
+  .goal-say,
+  .reveal-diff .caption,
+  .stage-label.is-rule,
   .reveal,
   .pick-disc,
   .disc-half-in,
@@ -1783,8 +1917,12 @@ button:focus-visible {
   }
   .panel,
   .lb-panel,
+  .colours,
   .menu {
     animation: just-fade 200ms ease-out;
+  }
+  .colours-row {
+    animation: none;
   }
   .lb-thumb {
     transition-duration: 1ms;

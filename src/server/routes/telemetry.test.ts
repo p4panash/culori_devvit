@@ -1,5 +1,6 @@
 import { expect, vi } from 'vitest';
 import { createDevvitTest } from '@devvit/test/server/vitest';
+import { tipClosedDetail } from '../../shared/journeys';
 import { journeys } from './telemetry';
 
 const test = createDevvitTest();
@@ -77,6 +78,20 @@ test('interactions and app ready pass through with their receipts', async ({ moc
   const ready = await post('app-ready');
   expect(ready.status).toBe(200);
   expect(mocks.telemetry.getAppReadyEvents()).toHaveLength(1);
+});
+
+test('the 16 Nov actions pass: tip_closed with its seconds, colours_open', async ({ mocks }) => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  const journeyId = await journeyIdOf(await post('start'));
+  const detail = tipClosedDetail('how', 12_400);
+  expect(detail).toBe('how|s12');
+  expect((await post('interaction', { journeyId, action: 'tip_closed', actionDetails: detail })).status).toBe(200);
+  expect((await post('interaction', { journeyId, action: 'colours_open' })).status).toBe(200);
+  expect(mocks.telemetry.getJourney(journeyId)?.interactionEvents).toMatchObject([
+    { action: 'tip_closed', actionDetails: 'how|s12' },
+    { action: 'colours_open' },
+  ]);
+  expect(tipClosedDetail('how', 600_000)).toBe('how|s99');
 });
 
 test('unknown actions and free text are refused before they reach Reddit', async ({ mocks }) => {

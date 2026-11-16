@@ -15,13 +15,12 @@ export type TrayProps = {
   answer: number | null;
   /** The feedback beat on the picked chip (ANIMATIONS.md items 1–2). */
   verdict: 'right' | 'wrong' | null;
-  dim: boolean;
   chipRefs: RefObject<(HTMLButtonElement | null)[]>;
   onPick: (choice: number, el: HTMLButtonElement) => void;
 };
 
 export const Tray = (p: TrayProps) => (
-  <section className={`tray${p.dim ? ' has-tip' : ''}`}>
+  <section className="tray">
     <div className="chips" data-n={p.choices.length}>
       {p.order.map((choice, pos) => {
         const c = p.choices[choice];

@@ -1325,3 +1325,18 @@ Built on `remote/16-nov`: same-family distractors (`MATCH_CONES`, `GREY_GOAL` in
 | **Players don't read the colour names** | The name is a small corner tag on the goal *during* the round, when attention is on judging colour; nothing brings it back after | Move the name into the feedback beat (it rises with the points), name both colours in the miss reveal, list today's colours by name on the result card with "Name this colour" |
 | **Players skip the tutorials** | Tips are text cards with "Got it" that interrupt at the moment the player wants to move on; How to play is optional | Captions on the reveal instead of cards (no button, no clock stop); full card only in How to play; the M8 prologue as a guided round. Add `tip_shown`/`tip_closed`/`name_seen` journeys to measure |
 | **Animations could be richer** | Only the feedback beat is ported so far (§9.39) | Burst, multiplier pulse, staggered entrance, pulsing reveal, result confetti on 12/12 or boss, Android haptics; each with reduced motion and the layout check |
+
+### 9.41 Names and captions (16 Nov 2026, HANDOFF §1)
+
+Built: proposal A, the caption half of B, and the part of C that the journey map allows.
+
+| Item | What was built |
+|---|---|
+| Name off the goal | `.goal-name` is gone from match rounds (replaces §9.16's tab). The goal is just the colour while the player judges it |
+| Name on a right pick | A pill in the goal's centre, "Avocado / +100", while the feedback lasts. `TIMING.match.right` 700 → 1,100 ms so the name stays up about 650 ms. That adds about 0.4 s per right match round. The server's 3 s floor allowance still covers it |
+| Names on a miss | The reveal's halves read "Target / Sage Tone 3" and "Yours / ≈ Tidal Pool". Yours gets the nearest named colour (ΔE ≤ 0.05) only when there is one and it differs from the goal's name |
+| Captions, not cards | The first-miss tip card is gone from rounds (`useRound.firstMiss`, `CAPTIONS` in `ui/copy.ts`). Match: the caption ("Same hue, same shade") sits under the miss phrase, first miss only. Harmony: the stage label becomes the shape's rule ("Opposite: half a turn apart") on every miss. No button and no stop: a first-miss caption holds the reveal 1.2 s longer (`TIMING.captionHold`), within the server's 20 s tip allowance. The server's `tip:{kind}` claim is unchanged. `TipCard` is used only by How to play |
+| Today's colours | The result card's windows are a button. It opens a list in the card's place: the twelve answers, named (match goals by their own name, harmony answers by ≈ nearest, or "Unnamed"), Right or Missed. The finale's row has "Name it" (the name sheet). Only the featured colour can be named today, so "Name this colour" per swatch would need free rounds (§9.36) |
+| Measuring | New journeys: `tip_closed` (`how|s12`, the How to play card) and `colours_open`. **`tip_shown` and `name_seen` were not added**: they are views, and `JOURNEY_MAP.md` (sent for Devvit review) says events fire only on taps. The server already records each first-miss caption as `user:{id}.tip:{kind}` with its time. Read `names_open`, `name_submit` and `colours_open` rates against runs |
+| Not built | The M8 prologue as a guided round (B, second half). It belongs to M8 |
+| Tools | The harness server now claims first-miss tips like the real server, so `layout:check` reaches the captions. The check fails if a tip card shows during a run, opens and closes Today's colours, and measures SVG text as drawn (viewBox units × scale) |

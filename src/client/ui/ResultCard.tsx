@@ -1,6 +1,6 @@
 /**
  * The result card (PLAN §2.8, §9.13, §9.15): today's twelve windows lighting
- * in order, then the score as a sticker with `10/12 in 1:48` and the streak
+ * in order (a button: Today's colours by name, HANDOFF §1A), then the score as a sticker with `10/12 in 1:48` and the streak
  * (and, on a won Sunday, the week's trophy as its last line). One result
  * line, the Leaderboard row (top three avatars, your rank; §9.32), the
  * finale share and countdown, then Comment your score (Reddit's form,
@@ -19,6 +19,7 @@ import { askLogin, openPermalink } from '../state/devvit';
 import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
 import { Avatar, ChevronIcon, ShapeGlyph, ShareIcon } from './bits';
+import { Colours } from './Colours';
 import { commentScore, shareScore } from './commentScore';
 import { SHAPE_NAME, clockText, countdownText, fmt, ordinal } from './copy';
 
@@ -88,6 +89,7 @@ export const ResultCard = ({
   onShared: (permalink: string) => void;
 }) => {
   const [busy, setBusy] = useState(false);
+  const [colours, setColours] = useState(false);
   const { plate } = info;
   const loggedIn = info.user !== null;
   const today = useToday();
@@ -114,7 +116,15 @@ export const ResultCard = ({
 
   const card = (
     <section className="stage stage-result">
-      <div className="windows" aria-label={`${run.lit} of ${ROUND_COUNT} lit`}>
+      <button
+        className="windows"
+        type="button"
+        aria-label={`${run.lit} of ${ROUND_COUNT} lit. Today’s colours`}
+        onClick={() => {
+          journeyTap('colours_open');
+          setColours(true);
+        }}
+      >
         {run.results.map((res, i) => (
           <span
             key={i}
@@ -123,7 +133,7 @@ export const ResultCard = ({
             style={{ '--c': answerHex(plate, i), '--i': i }}
           />
         ))}
-      </div>
+      </button>
       <div className="sticker">
         <span className="big">{fmt(run.score)}</span>
         <span className="sub">
@@ -170,7 +180,19 @@ export const ResultCard = ({
 
   return (
     <main className="body body-result">
-      {boardOpen ? board : card}
+      {boardOpen ? (
+        board
+      ) : colours ? (
+        <Colours
+          plate={plate}
+          run={run}
+          canName={loggedIn}
+          onName={onName}
+          onClose={() => setColours(false)}
+        />
+      ) : (
+        card
+      )}
       <section className="tray tray-result">
         {loggedIn ? (
           <div className="actions">

@@ -1,11 +1,13 @@
 /**
- * A colour-match round (PLAN §2.3). The target fills the stage, its name on
- * a tab at the foot (shown during the round, decided 13 Nov, §9.16). A right
- * pick flies into the target and merges; a miss splits the stage into
- * Target and Yours with one phrase saying how they differ (§9.10).
+ * A colour-match round (PLAN §2.3). The target fills the stage. Its name is
+ * not shown while the player judges the colour (16 Nov, HANDOFF §1A, which
+ * replaces §9.16's tab): a right pick flies into the target and merges, and
+ * the name comes up with the points; a miss splits the stage into Target
+ * and Yours, each named where it can be, with one phrase saying how they
+ * differ (§9.10) and, on the first miss, the caption under it.
  */
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
-import { describeMiss } from '../../shared/color/describe';
+import { describeMiss, nearestName } from '../../shared/color/describe';
 import type { MatchRound } from '../../shared/types';
 import type { GameActions } from '../state/useGame';
 import { MATCH_LABEL } from './copy';
@@ -19,7 +21,6 @@ import {
   reducedMotion,
   scoreBox,
 } from './motion';
-import { TipCard } from './TipCard';
 import { Tray } from './Tray';
 import { useRound } from './useRound';
 
@@ -35,6 +36,7 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
   const [phase, setPhase] = useState<Phase>('play');
   const [picked, setPicked] = useState<number | null>(null);
   const [verdict, setVerdict] = useState<'right' | 'wrong' | null>(null);
+  const [points, setPoints] = useState(0);
   const goalRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
   const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -71,6 +73,7 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
     r.picked();
     setPicked(choice);
     setVerdict(out.result.correct ? 'right' : 'wrong');
+    setPoints(out.result.points);
     setPhase('picked');
     if (!(await r.pause(TIMING.pick))) return;
     const layer = fx.current;
@@ -94,35 +97,55 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
     } else {
       setPhase('wrong');
       actions.reveal();
-      if (!(await r.maybeTip('match', out.reply, TIMING.tipDelay.match))) return;
+      if (!(await r.firstMiss('match', out.reply))) return;
       if (!(await r.restUntil(t0, TIMING.match.wrong))) return;
     }
     r.end();
   };
 
   const pickHex = picked === null ? null : (round.choices[picked]?.hex ?? null);
+  // A distractor has no name of its own; the nearest one stands in when it
+  // is close and says something the goal's name doesn't.
+  const pickName = useMemo(() => {
+    if (pickHex === null) return null;
+    const n = nearestName(pickHex)?.name ?? null;
+    return n === round.goalName ? null : n;
+  }, [pickHex, round.goalName]);
 
   return (
     <main className="body">
       <section className={`stage stage-match is-${phase}`}>
-        <div ref={goalRef} className="goal" style={{ '--c': round.goal.hex }}>
-          {round.goalName === null ? null : (
-            <span className="goal-name">{round.goalName}</span>
-          )}
-        </div>
+        <div ref={goalRef} className="goal" style={{ '--c': round.goal.hex }} />
         <span ref={labelRef} className="stage-label">
           {MATCH_LABEL}
         </span>
         {phase === 'right' ? <span className="ripple" /> : null}
+        {phase === 'right' && round.goalName !== null ? (
+          <span className="goal-say">
+            <span className="goal-say-name">{round.goalName}</span>
+            <span className="goal-say-pts">+{points.toLocaleString('en-US')}</span>
+          </span>
+        ) : null}
         {phase === 'wrong' && pickHex !== null ? (
           <div className="reveal">
             <div className="reveal-half" style={{ '--c': round.goal.hex }}>
-              <span className="reveal-tag">Target</span>
+              <span className="reveal-tag">
+                Target
+                {round.goalName === null ? null : (
+                  <span className="reveal-name">{round.goalName}</span>
+                )}
+              </span>
             </div>
             <div className="reveal-half" style={{ '--c': pickHex }}>
-              <span className="reveal-tag">Yours</span>
+              <span className="reveal-tag">
+                Yours
+                {pickName === null ? null : <span className="reveal-name">≈ {pickName}</span>}
+              </span>
             </div>
-            <span className="reveal-diff">{describeMiss(round.goal.hex, pickHex)}</span>
+            <span className="reveal-diff">
+              {describeMiss(round.goal.hex, pickHex)}
+              {r.caption === null ? null : <span className="caption">{r.caption}</span>}
+            </span>
           </div>
         ) : null}
       </section>
@@ -133,11 +156,9 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
         picked={picked}
         verdict={verdict}
         answer={null}
-        dim={r.tip !== null}
         chipRefs={chipRefs}
         onPick={(c, el) => void onPick(c, el)}
       />
-      {r.tip === null ? null : <TipCard tip={r.tip} onClose={r.onTipClose} />}
     </main>
   );
 };

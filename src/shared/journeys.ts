@@ -23,6 +23,13 @@ export const JOURNEY_ACTIONS = [
   'menu_open',
   /** "How to play" on the start screen. */
   'how_open',
+  /**
+   * A tip card's "Got it". Details `how|s12`: which card and whole seconds
+   * on screen, capped at 99. Only How to play is a card since 16 Nov.
+   */
+  'tip_closed',
+  /** The result card's windows: Today's colours by name. */
+  'colours_open',
   /** Join r/…: the subscribe worked. */
   'join',
   /** Hide me on the leaderboard. Details `on` / `off`. */
@@ -48,6 +55,10 @@ export const isJourneyAction = (s: string): s is JourneyAction => ACTIONS.has(s)
 const DETAIL = /^[a-z0-9_|]{1,40}$/;
 
 export const isJourneyDetail = (s: string): boolean => DETAIL.test(s);
+
+/** `how|s12`: a tip card and its whole seconds on screen, at most 99. */
+export const tipClosedDetail = (card: 'how', ms: number): string =>
+  `${card}|s${Math.min(99, Math.max(0, Math.floor(ms / 1000)))}`;
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 

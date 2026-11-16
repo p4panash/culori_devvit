@@ -49,6 +49,8 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `leaderboard_open` | The Leaderboard row on the result card, or Leaderboard in the header menu | `card` or `menu` |
 | `menu_open` | The header menu button (opening only) | none |
 | `how_open` | **How to play** on the start screen | none |
+| `tip_closed` | **Got it** on the How to play card | `how|s12`: the card and whole seconds it was open, capped at 99 |
+| `colours_open` | The result card's windows, which open Today's colours | none |
 | `join` | **Join r/Culori** in the menu, once subscribed | none |
 | `hide_toggle` | **Hide me** / **Show me** on the leaderboard | `on` (hidden) or `off` |
 | `expand` | The header's full-screen button | none |

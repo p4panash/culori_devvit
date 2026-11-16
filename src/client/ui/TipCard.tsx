@@ -1,7 +1,7 @@
 /**
- * The first-miss tip (PLAN §5.1, §9.8–§9.11): one flat card over the tray,
- * never modal over the stage. The clock is stopped while it is up (the run
- * is in feedback) and it closes on "Got it".
+ * A flat card over the tray, never modal over the stage, closed on "Got it"
+ * (PLAN §5.1, §9.8–§9.11). Only How to play uses it since 16 Nov: the
+ * first-miss tips became captions on the reveal (HANDOFF §1B).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Tip } from './copy';

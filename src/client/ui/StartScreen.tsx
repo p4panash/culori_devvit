@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GAME_NAME } from '../../shared/config';
+import { tipClosedDetail } from '../../shared/journeys';
 import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
 import { HowArtPic } from './bits';
@@ -60,6 +61,7 @@ export const StartScreen = ({
   const entered = useRef(false);
   const [busy, setBusy] = useState(false);
   const [how, setHow] = useState(false);
+  const howAt = useRef(0);
   const stage = useRef<HTMLElement>(null);
   const blobEls = useRef<(HTMLSpanElement | null)[]>([]);
   const word = useRef<HTMLHeadingElement>(null);
@@ -231,6 +233,7 @@ export const StartScreen = ({
         ) : null}
         <button className="how" type="button" disabled={busy} onClick={() => {
           journeyTap('how_open');
+          howAt.current = performance.now();
           setHow(true);
         }}>
           How to play
@@ -242,7 +245,10 @@ export const StartScreen = ({
           arts={HOW_TO.lines.map((l) => (
             <HowArtPic key={l.art} kind={l.art} ring={ring} />
           ))}
-          onClose={() => setHow(false)}
+          onClose={() => {
+            journeyTap('tip_closed', tipClosedDetail('how', performance.now() - howAt.current));
+            setHow(false);
+          }}
         />
       ) : null}
     </main>

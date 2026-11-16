@@ -18,7 +18,7 @@ import {
 } from '../../src/shared/engine/calendar';
 import { generatePlate } from '../../src/shared/engine/plate';
 import { scoreRun } from '../../src/shared/engine/scoring';
-import type { RunView, StoredPick } from '../../src/shared/api';
+import { tipKindFor, type RunView, type StoredPick } from '../../src/shared/api';
 import type { Plate } from '../../src/shared/types';
 
 const ROOT = resolve('dist/client');
@@ -34,6 +34,8 @@ const TYPES: Record<string, string> = {
 const calendar = withBuiltShapes(SHAPE_CALENDAR);
 let plate: Plate = generatePlate(EPOCH, { calendar });
 let picks: StoredPick[] = [];
+/** First-miss captions claimed, as the server's `tip:{kind}` fields. */
+let tips = new Set<string>();
 let started = false;
 
 const view = (): RunView => {
@@ -103,14 +105,18 @@ const api = (path: string, body: unknown): unknown => {
       choice,
       ms,
     };
+    const correct = stored.choice === r.answer;
+    const kind = tipKindFor(r);
+    const tip = !duplicate && !correct && !tips.has(kind) ? kind : null;
+    if (tip !== null) tips.add(kind);
     return {
       type: 'pick',
       duplicate,
       round,
-      correct: stored.choice === r.answer,
+      correct,
       pick: stored,
       run: view(),
-      tip: null,
+      tip,
     };
   }
   if (path.startsWith('/api/leaderboard'))
@@ -136,6 +142,7 @@ createServer((req, res) => {
     const date = url.searchParams.get('date') ?? EPOCH;
     plate = generatePlate(date, { calendar });
     picks = [];
+    tips = new Set();
     started = false;
     res.end('ok');
     return;

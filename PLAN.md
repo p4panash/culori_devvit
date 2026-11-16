@@ -1303,3 +1303,17 @@ Built on `remote/16-nov`: same-family distractors (`MATCH_CONES`, `GREY_GOAL` in
 | Played-plate check | Runs can't be listed, so `startRun` now writes `plate:started` (plate → first start). For runs from before that, a board entry or counted stats also count as "played" |
 | Grey rule | Goals under C 0.03: distractors stay under C 0.05; true greys (C < 0.012) move in lightness only; tinted greys only along their own tint, within 30° of it |
 | Version bump order | `GENERATOR_VERSION` 2 and the new golden SHA went in with the first engine change, because the golden test must stay green on every commit |
+
+### 9.39 Decided 16 Nov (after the remote session)
+
+| Item | Decision and what was built |
+|---|---|
+| Weekday ramp | −2 points a day, floor 66%, as built. Judge by playing on r/Culori_dev |
+| Colour family through the week | "Mondays can be easy, then tighten gradually": `coneFor(tier, weekday)` narrows the hue weight and limit by 8% a day, so Sunday allows about half of Monday's hue drift |
+| Round times | Both a server floor and client timing. A reported time may be at most `FLOOR_ALLOWANCE_MS` (3 s) under the wall-clock gap between picks, plus 20 s after a miss that showed a tip. Picks carry the client's `sentAt`, trusted when at most 15 s old on arrival, so picks flushed after a short drop-out keep their timing. **Trade-off:** a round left in a background tab is no longer exempt: its time counts and it loses the bonus |
+| Rehearsal plates | Used only on r/Culori_dev; no change to totals |
+| Regenerate | A one-off after generator changes, not routine; the menu item exists |
+| TypeScript 7 | Adopted for type-check (`@typescript/native`); `typescript` stays aliased to TS 6 for typescript-eslint, which refuses TS 7 (side-by-side setup from the TS 7.0 notes). Supersedes Dependabot #7 |
+| `@devvit/test` | Pinned to 0.15.3 |
+| Layout harness | `npm run harness` (fake server, real plate) with `npm run layout:check` and `npm run panel:check`. Use it for every UI change |
+| Animations | Feedback beat built (items 1–2 of `ANIMATIONS.md`). Next: the multiplier pulse (item 3) and the staggered entrance (item 4) |

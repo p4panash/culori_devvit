@@ -127,3 +127,21 @@ The top two are a **correct beat** (pulse, ring, small colour burst) and a **mis
 - **Open review findings**: not fixed because they're design questions, UI changes that need the layout check, or restructures (S2) better done deliberately than in a sweep. S2, S5 and S6 are small and are the next server fixes.
 - **Simulated run time before/after**: no time model exists in the engine.
 - **Tidying `b6d1ad3`'s stray formatting** with a force-push: refused by the session's safety check, so it's reverted in `6d77629` instead. Net diff is clean.
+
+## Follow-up, 16 Nov (after your answers)
+
+| Commit | What |
+|---|---|
+| `TypeScript 7…` | TS 7.0.2 runs type-check. TS 6 is kept, under the name `typescript`, for typescript-eslint, which refuses TS 7. This supersedes Dependabot #7: merging #7 as-is breaks lint, which is why its CI is red. `@devvit/test` pinned to 0.15.3 |
+| `Engine: match cones narrow…` | The hue limit shrinks 8% a day: Monday as before, Sunday about half. Mean hue spread for 7–13 Dec is now r01 17.6°, r03 9.6°, r07 5.2°, r10 1.6° (was 23.0°, 14.5°, 7.6°, 2.3°). Monday plates are unchanged |
+| `Round times: floor…` | Server floor (gap − 3 s, +20 s after a tipped miss) plus client `sentAt` (trusted ≤ 15 s old). Four new server tests. **Trade-off:** a round left in a background tab now counts its hidden time |
+| `Layout harness…` | `npm run build`, then `npm run harness`, then `npm run layout:check`: a full plate at all five sizes × light/dark × motion/reduced, checking scroll, 14 px text and wrapped buttons. Clean before and after the UI changes. Playwright comes from the machine (`npm i -g playwright` locally) |
+| `Feedback beat…; fix the run freezing…` | Picked chip pulses with a colour ring (right) or shakes (wrong); the reduced-motion version fades or dims. **REVIEW C1 fixed**: a panel opened mid-feedback no longer freezes the run. `npm run panel:check` failed before (stuck on round 1) and passes now |
+
+Tests: 271 → 277.
+
+**For you:**
+
+1. On r/Culori_dev: run `npm run dev` (it registers the new menu item and form), then the menu's **Regenerate unposted plates**.
+2. Play Monday to Sunday plates. Judge the ramp and the colour families, and check that the feedback beat feels good on a phone.
+3. Then run Regenerate on r/Culori before 23 Nov.

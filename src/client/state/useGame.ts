@@ -195,7 +195,8 @@ export const useGame = (
       // refetch on focus doesn't look like a new plate to the screens (the
       // start screen would replay its entry, §9.21).
       const same = plateRef.current?.number === d.plate.number;
-      const plate = same && plateRef.current !== null ? plateRef.current : d.plate;
+      const plate =
+        same && plateRef.current !== null ? plateRef.current : d.plate;
       setServerRun(d.run);
       plateRef.current = plate;
       onlineRef.current = d.user !== null;
@@ -335,7 +336,7 @@ export const useGame = (
       busyRef.current = true;
       apply(next);
       clearClock();
-      const reply = send({ round: s.round, choice, ms });
+      const reply = send({ round: s.round, choice, ms, sentAt: Date.now() });
       const round = plateRef.current?.rounds[s.round];
       if (round !== undefined) journeyRound(s.round, round, result.correct);
       if (next.results.length === ROUND_COUNT) {
@@ -395,7 +396,9 @@ export const useGame = (
     (event: MouseEvent) => {
       bankClock();
       awayRef.current = true;
-      apply(runReducer(runRef.current, { type: 'pause', at: performance.now() }));
+      apply(
+        runReducer(runRef.current, { type: 'pause', at: performance.now() })
+      );
       if (!expandView(event)) {
         awayRef.current = false;
         apply(
@@ -437,7 +440,10 @@ export const useGame = (
         void load(true).then(() => {
           if (holdRef.current) return;
           apply(
-            runReducer(runRef.current, { type: 'resume', at: performance.now() })
+            runReducer(runRef.current, {
+              type: 'resume',
+              at: performance.now(),
+            })
           );
         });
         return;
@@ -458,7 +464,10 @@ export const useGame = (
         awayRef.current = false;
         if (!holdRef.current) {
           apply(
-            runReducer(runRef.current, { type: 'resume', at: performance.now() })
+            runReducer(runRef.current, {
+              type: 'resume',
+              at: performance.now(),
+            })
           );
         }
       }

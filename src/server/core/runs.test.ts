@@ -9,6 +9,9 @@ import { boardScore, getStanding, topOfBoard } from './leaderboard';
 import { ensurePlate } from './plates';
 import {
   CLAMP_SLACK_MS,
+  FLOOR_ALLOWANCE_MS,
+  SENT_AT_WINDOW_MS,
+  pickTime,
   RunError,
   finishRun,
   getRun,
@@ -123,14 +126,14 @@ test('round times are clamped to the server clock', async () => {
   });
   expect(slow.pick.ms).toBe(2000 + CLAMP_SLACK_MS);
   // A negative claim becomes 0, which earns no quick bonus (< 400 ms).
-  const neg = await recordPick(plate, 't2_a', 'a', OPEN + 9000, {
+  const neg = await recordPick(plate, 't2_a', 'a', OPEN + 4500, {
     round: 1,
     choice: choiceFor(plate, 1, true),
     ms: -50,
   });
   expect(neg.pick.ms).toBe(0);
   // An honest claim under the wall clock is kept as sent.
-  const ok = await recordPick(plate, 't2_a', 'a', OPEN + 14_000, {
+  const ok = await recordPick(plate, 't2_a', 'a', OPEN + 10_500, {
     round: 2,
     choice: choiceFor(plate, 2, true),
     ms: 4200,
@@ -358,4 +361,67 @@ test('a retry of round 12 finishes a run whose first finish failed (REVIEW S1)',
   expect(retry.duplicate).toBe(true);
   expect(retry.run.done).toBe(true);
   expect(await getStanding(plate.number, 't2_crash')).not.toBeNull();
+});
+
+test('a round can be reported at most FLOOR_ALLOWANCE_MS under the wall clock', async () => {
+  const plate = await ensurePlate(DAY1);
+  await startRun(plate, 't2_slow', OPEN);
+  // Took 30 s, claims 0.4 s for the full quick bonus.
+  const r = await recordPick(plate, 't2_slow', 't2_slow', OPEN + 30_000, {
+    round: 0,
+    choice: choiceFor(plate, 0, true),
+    ms: 400,
+  });
+  expect(r.pick.ms).toBe(30_000 - FLOOR_ALLOWANCE_MS);
+});
+
+test('picks queued offline keep their own timing through sentAt', async () => {
+  const plate = await ensurePlate(DAY1);
+  await startRun(plate, 't2_off', OPEN);
+  // Twelve honest 2 s rounds, 2.7 s apart with feedback. The last four are
+  // made during a drop-out and delivered together, 100 ms apart, once the
+  // connection is back.
+  const back = OPEN + 12 * 2700 + 500;
+  let last;
+  for (let k = 0; k < ROUND_COUNT; k++) {
+    const sentAt = OPEN + (k + 1) * 2700;
+    const arrives = k < 8 ? sentAt + 50 : back + (k - 8) * 100;
+    last = await recordPick(plate, 't2_off', 't2_off', arrives, {
+      round: k,
+      choice: choiceFor(plate, k, true),
+      ms: 2000,
+      sentAt,
+    });
+  }
+  expect(last?.run.picks.every((p) => p.ms === 2000)).toBe(true);
+  expect(last?.run.score).toBe(MAX_SCORE);
+});
+
+test('a sentAt older than the window, or in the future, is ignored', async () => {
+  const plate = await ensurePlate(DAY1);
+  await startRun(plate, 't2_old', OPEN);
+  const now = OPEN + 60_000;
+  expect(pickTime(now - SENT_AT_WINDOW_MS - 1, OPEN, now)).toBe(now);
+  expect(pickTime(now + 5, OPEN, now)).toBe(now);
+  expect(pickTime(OPEN - 1, OPEN, now)).toBe(now);
+  expect(pickTime(now - 1000, OPEN, now)).toBe(now - 1000);
+  expect(pickTime(undefined, OPEN, now)).toBe(now);
+});
+
+test('the round after a tipped miss allows for reading the tip', async () => {
+  const plate = await ensurePlate(DAY1);
+  await startRun(plate, 't2_tip2', OPEN);
+  const miss = await recordPick(plate, 't2_tip2', 't2_tip2', OPEN + 3000, {
+    round: 0,
+    choice: choiceFor(plate, 0, false),
+    ms: 2500,
+  });
+  expect(miss.tip).not.toBeNull();
+  // 15 s reading the tip, then a 2 s round: kept as reported.
+  const next = await recordPick(plate, 't2_tip2', 't2_tip2', OPEN + 20_000, {
+    round: 1,
+    choice: choiceFor(plate, 1, true),
+    ms: 2000,
+  });
+  expect(next.pick.ms).toBe(2000);
 });

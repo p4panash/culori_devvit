@@ -151,6 +151,23 @@ export const MATCH_CONES: Readonly<Record<MatchTier, MatchCone>> = {
 };
 
 /**
+ * Cones narrow through the week (PLAN §9.36, decided 16 Nov: "Mondays can be
+ * easy, then tighten gradually"): the hue weight and the hue limit shrink by
+ * `MATCH_CONE_TIGHTEN` a day, so Sunday allows about half of Monday's.
+ */
+export const MATCH_CONE_TIGHTEN = 0.08;
+
+export const coneFor = (tier: MatchTier, weekday: Weekday): MatchCone => {
+  const base = MATCH_CONES[tier];
+  const k = 1 - MATCH_CONE_TIGHTEN * weekday;
+  return {
+    chromaWeight: base.chromaWeight,
+    hueWeight: base.hueWeight * k,
+    maxHueDeg: base.maxHueDeg * k,
+  };
+};
+
+/**
  * Goals under `chroma` are greys and near-greys: distractors move in lightness
  * and along the goal's own faint tint only (`chromaWeight`), never in a new
  * hue. Every distractor stays under `maxChroma`, and where both are tinted

@@ -8,7 +8,7 @@
 import {
   GREY_GOAL,
   matchBand,
-  MATCH_CONES,
+  coneFor,
   type MatchCone,
   MATCH_SPREAD,
   OBSERVER,
@@ -29,7 +29,7 @@ import {
 import { NAMED_COLORS, type NamedColor } from '../../palette';
 import { createGaussian, predictRound, simulateMatch } from '../observer';
 import { createRng, pick, randRange, shuffle, type Rng } from '../../rng';
-import type { MatchRound, MatchTier, Swatch } from '../../types';
+import type { MatchRound, MatchTier, Swatch, Weekday } from '../../types';
 import { solveContinuous } from '../solve';
 import { makeSwatch, round4 } from '../swatch';
 
@@ -41,6 +41,8 @@ export type MatchParams = {
   plateSeed: string;
   /** Answer hexes already on the plate: steers variety, avoids repeats. */
   usedAnswers: readonly string[];
+  /** 0 Monday … 6 Sunday: the cone narrows through the week. */
+  weekday?: Weekday;
 };
 
 /** Margin kept inside the band so hex quantisation cannot push ΔE outside it. */
@@ -83,13 +85,13 @@ const familyVector = (
 };
 
 /** Distractors stay in the goal's family (PLAN §9.36), checked on the hexes. */
-export const inFamily = (goal: Oklch, tier: MatchTier, d: Oklch): boolean => {
+export const inFamily = (goal: Oklch, cone: MatchCone, d: Oklch): boolean => {
   if (goal.c < GREY_GOAL.chroma) {
     if (d.c > GREY_GOAL.maxChroma) return false;
     if (goal.c < GREY_GOAL.tinted || d.c < GREY_GOAL.tinted) return true;
     return hueDistance(goal.h, d.h) <= GREY_GOAL.maxHueDeg;
   }
-  return hueDistance(goal.h, d.h) <= MATCH_CONES[tier].maxHueDeg;
+  return hueDistance(goal.h, d.h) <= cone.maxHueDeg;
 };
 
 const place = (goal: Oklab, s: Structure, d: number): Oklab[] =>
@@ -133,6 +135,7 @@ export const generateMatchRound = (
   const nDistractors = p.chipCount - 1;
   const gauss = createGaussian(rng);
   const tuneSeed = `${p.plateSeed}:tune:${p.slot}`;
+  const cone = coneFor(p.tier, p.weekday ?? 0);
 
   for (let g = 0; g < GOAL_TRIES; g++) {
     const named = pick(rng, goalPool(p.usedAnswers));
@@ -140,7 +143,7 @@ export const generateMatchRound = (
     if (goal === null || p.usedAnswers.includes(goal.hex)) continue;
     const goalLab = hexToOklab(goal.hex);
     const goalLch = hexToOklch(goal.hex);
-    const frame = frameFor(goalLch, MATCH_CONES[p.tier]);
+    const frame = frameFor(goalLch, cone);
 
     // The answer should be the "middle" chip (the medoid) no more often than
     // chance. Drawn once per goal: redrawing per try would bias towards the
@@ -186,9 +189,7 @@ export const generateMatchRound = (
         distractors.push(s);
       }
       if (distractors.length !== nDistractors) continue;
-      if (
-        !distractors.every((s) => inFamily(goalLch, p.tier, hexToOklch(s.hex)))
-      )
+      if (!distractors.every((s) => inFamily(goalLch, cone, hexToOklch(s.hex))))
         continue;
 
       const nearest = Math.min(

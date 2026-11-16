@@ -1317,3 +1317,11 @@ Built on `remote/16-nov`: same-family distractors (`MATCH_CONES`, `GREY_GOAL` in
 | `@devvit/test` | Pinned to 0.15.3 |
 | Layout harness | `npm run harness` (fake server, real plate) with `npm run layout:check` and `npm run panel:check`. Use it for every UI change |
 | Animations | Feedback beat built (items 1–2 of `ANIMATIONS.md`). Next: the multiplier pulse (item 3) and the staggered entrance (item 4) |
+
+### 9.40 Play-test feedback, round 2 (16 Nov 2026)
+
+| Feedback | Why (from the code) | Proposal (your call; detail in `HANDOFF.md` §1–2) |
+|---|---|---|
+| **Players don't read the colour names** | The name is a small corner tag on the goal *during* the round, when attention is on judging colour; nothing brings it back after | Move the name into the feedback beat (it rises with the points), name both colours in the miss reveal, list today's colours by name on the result card with "Name this colour" |
+| **Players skip the tutorials** | Tips are text cards with "Got it" that interrupt at the moment the player wants to move on; How to play is optional | Captions on the reveal instead of cards (no button, no clock stop); full card only in How to play; the M8 prologue as a guided round. Add `tip_shown`/`tip_closed`/`name_seen` journeys to measure |
+| **Animations could be richer** | Only the feedback beat is ported so far (§9.39) | Burst, multiplier pulse, staggered entrance, pulsing reveal, result confetti on 12/12 or boss, Android haptics; each with reduced motion and the layout check |

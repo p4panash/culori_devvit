@@ -17,7 +17,9 @@
     "test:types": "node node_modules/@typescript/native/bin/tsc --build",
     "type-check": "node node_modules/@typescript/native/bin/tsc --build",
     "design:data": "node --import ./scripts/ts-resolve.mjs scripts/design-data.ts",
-    "match:stats": "node --import ./scripts/ts-resolve.mjs scripts/match-stats.ts"
+    "match:stats": "node --import ./scripts/ts-resolve.mjs scripts/match-stats.ts",
+    "harness": "node --import ./scripts/ts-resolve.mjs scripts/harness/server.ts",
+    "layout:check": "node scripts/harness/layout-check.mjs"
   },
   "engines": {
     "node": ">=24.0.0"

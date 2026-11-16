@@ -20,6 +20,13 @@ export const useRound = (actions: GameActions, onEnter: () => void) => {
   const closeTip = useRef<(() => void) | null>(null);
   const tipMs = useRef(0);
   const enterRef = useRef(onEnter);
+  /** Picked but not yet ended: an unmount must still finish the round. */
+  const pending = useRef(false);
+  const actionsRef = useRef(actions);
+
+  useEffect(() => {
+    actionsRef.current = actions;
+  }, [actions]);
 
   useEffect(() => {
     enterRef.current = onEnter;
@@ -39,6 +46,14 @@ export const useRound = (actions: GameActions, onEnter: () => void) => {
     return () => {
       alive.current = false;
       clearTimeout(id);
+      // A panel opened during feedback unmounts this view (REVIEW C1): finish
+      // the round so the next one comes up when the panel closes.
+      if (pending.current) {
+        pending.current = false;
+        closeTip.current?.();
+        actionsRef.current.reveal();
+        actionsRef.current.next();
+      }
     };
     // Once per mount: the parent keys each round view by round and epoch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,9 +111,26 @@ export const useRound = (actions: GameActions, onEnter: () => void) => {
     [pause]
   );
 
+  /** Call right after a pick is accepted. */
+  const picked = useCallback(() => {
+    pending.current = true;
+  }, []);
+
   const end = useCallback(() => {
-    if (alive.current) actions.next();
+    if (!alive.current) return;
+    pending.current = false;
+    actions.next();
   }, [actions]);
 
-  return { live, setLive, tip, onTipClose, pause, maybeTip, restUntil, end };
+  return {
+    live,
+    setLive,
+    picked,
+    tip,
+    onTipClose,
+    pause,
+    maybeTip,
+    restUntil,
+    end,
+  };
 };

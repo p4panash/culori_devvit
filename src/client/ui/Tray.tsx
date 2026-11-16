@@ -13,6 +13,8 @@ export type TrayProps = {
   picked: number | null;
   /** The right chip, outlined while it glides in after a harmony miss. */
   answer: number | null;
+  /** The feedback beat on the picked chip (ANIMATIONS.md items 1–2). */
+  verdict: 'right' | 'wrong' | null;
   dim: boolean;
   chipRefs: RefObject<(HTMLButtonElement | null)[]>;
   onPick: (choice: number, el: HTMLButtonElement) => void;
@@ -27,6 +29,7 @@ export const Tray = (p: TrayProps) => (
         const cls = [
           'chip',
           p.picked === choice ? 'is-picked' : '',
+          p.picked === choice && p.verdict !== null ? `is-${p.verdict}` : '',
           p.answer === choice ? 'is-answer' : '',
         ]
           .filter(Boolean)

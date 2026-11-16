@@ -151,6 +151,12 @@ export type PickRequest = {
   choice: number;
   /** Client clock for the round (pauses while hidden, stops in feedback). */
   ms: number;
+  /**
+   * Wall-clock time of the tap (`Date.now()`), so picks queued offline and
+   * delivered together are timed when they were made. The server trusts it
+   * only within a short window before arrival.
+   */
+  sentAt?: number;
 };
 
 export type PickResponse = {
@@ -225,7 +231,12 @@ export type NameResponse =
 export type ShareRequest = { message: string };
 
 export type ShareResponse =
-  | { type: 'share'; status: 'posted' | 'already'; permalink: string; asApp: boolean }
+  | {
+      type: 'share';
+      status: 'posted' | 'already';
+      permalink: string;
+      asApp: boolean;
+    }
   | { type: 'share'; status: 'rejected'; message: string };
 
 export type ErrorResponse = { type: 'error'; message: string };

@@ -27,7 +27,7 @@ export type RunScore = {
   nextMultiplierTenths: number;
 };
 
-/** +50 within 3 s, straight down to 0 at 12 s; none under 400 ms. */
+/** +50 within 5 s, straight down to 0 at 15 s; none under 400 ms. */
 export const quickBonus = (ms: number): number => {
   const { quickBonus: max, quickFullMs, quickZeroMs, minBonusMs } = SCORING;
   if (!Number.isFinite(ms) || ms < minBonusMs || ms >= quickZeroMs) return 0;
@@ -85,7 +85,7 @@ export const scoreRun = (picks: readonly RoundPick[]): RunScore => {
   };
 };
 
-/** 3,075: every round correct within 3 s. */
+/** 3,075: every round correct within 5 s. */
 export const MAX_SCORE = scoreRun(
   Array.from({ length: ROUND_COUNT }, () => ({
     correct: true,

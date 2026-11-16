@@ -163,14 +163,14 @@ describe('run reducer: restore', () => {
     const picks = [
       { choice: answerOf(0), ms: 2000 },
       { choice: wrongOf(1), ms: 4000 },
-      { choice: answerOf(2), ms: 12000 },
+      { choice: answerOf(2), ms: 15000 },
     ];
     const s = runReducer(createRun(plate), { type: 'restore', picks });
     expect(s.status).toBe('playing');
     expect(s.round).toBe(3);
     expect(s.lit).toBe(2);
     expect(s.score).toBe(150 + 0 + 100);
-    expect(s.ms).toBe(18000);
+    expect(s.ms).toBe(21000);
   });
 
   it('a full restore is done', () => {
@@ -216,8 +216,11 @@ describe('run reducer: restore', () => {
       ms: 1000,
     }));
     expect(
-      runReducer(createRun(plate), { type: 'restore', picks: all, roundMs: 900 })
-        .roundMs
+      runReducer(createRun(plate), {
+        type: 'restore',
+        picks: all,
+        roundMs: 900,
+      }).roundMs
     ).toBe(0);
   });
 });

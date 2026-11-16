@@ -9,7 +9,7 @@ import type { MatchTier, Scaffold, Shape, Weekday } from './types';
 export const GAME_NAME = 'Culori';
 
 /** Part of the seed:`plate:v{GENERATOR_VERSION}:{date}:{attempt}` (PLAN §3.3). */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
 
 /** Date of Plate № 1, a Monday (PLAN §2.4, first public week). */
 export const EPOCH = '2026-11-23';
@@ -83,6 +83,44 @@ export const MATCH_BANDS: Readonly<
 };
 
 /**
+ * Weekday ramp on match targets (PLAN §9.36): Monday as the slot table, then
+ * `stepPerDay` lower each day to Sunday, never below `floor`. `floor` is about
+ * what the hardest band's low end (ΔE 0.03) reaches with four chips against
+ * the simulated player, so the solver can still hit every ramped target.
+ */
+export const MATCH_RAMP = { stepPerDay: 0.02, floor: 0.66 };
+
+/** The Monday target of each tier: a slot below it has been ramped. */
+export const MATCH_BASE_TARGET: Readonly<Record<MatchTier, number>> = {
+  easy: 0.95,
+  medium: 0.88,
+  hard: 0.775,
+  hardest: 0.675,
+};
+
+/** A match slot's target on `weekday` (0 Monday … 6 Sunday). */
+export const rampedTarget = (target: number, weekday: Weekday): number =>
+  Math.max(
+    Math.min(target, MATCH_RAMP.floor),
+    Math.round((target - MATCH_RAMP.stepPerDay * weekday) * 1000) / 1000
+  );
+
+/**
+ * The ΔE band a match round may use. A ramped slot keeps its tier's upper end
+ * but may go down to the hardest band's low end, so a Sunday easy round can be
+ * harder than a Monday one (PLAN §9.36).
+ */
+export const matchBand = (
+  tier: MatchTier,
+  target: number
+): readonly [number, number] => {
+  const band = MATCH_BANDS[tier];
+  return target < MATCH_BASE_TARGET[tier]
+    ? [MATCH_BANDS.hardest[0], band[1]]
+    : band;
+};
+
+/**
  * Further distractors sit at these multiples of the nearest one's ΔE, drawn
  * uniformly in each range: the 2nd and 3rd distractor.
  */
@@ -90,6 +128,58 @@ export const MATCH_SPREAD: readonly (readonly [number, number])[] = [
   [1.25, 1.6],
   [1.6, 2.2],
 ];
+
+/**
+ * Same-family distractors (PLAN §9.36). Each distractor's direction from the
+ * goal is drawn in the goal's own frame: lightness (L), chroma (radial, at the
+ * goal's hue) and hue (tangential). `hueWeight` scales the tangential part of
+ * the draw, and `maxHueDeg` is the largest hue offset any distractor may show
+ * (checked on the final hexes), so easy tiers can wander a little and the
+ * hardest stays in the goal's hue.
+ */
+export type MatchCone = {
+  chromaWeight: number;
+  hueWeight: number;
+  maxHueDeg: number;
+};
+
+export const MATCH_CONES: Readonly<Record<MatchTier, MatchCone>> = {
+  easy: { chromaWeight: 1, hueWeight: 0.5, maxHueDeg: 40 },
+  medium: { chromaWeight: 1, hueWeight: 0.3, maxHueDeg: 25 },
+  hard: { chromaWeight: 1, hueWeight: 0.15, maxHueDeg: 12 },
+  hardest: { chromaWeight: 1, hueWeight: 0.04, maxHueDeg: 5 },
+};
+
+/**
+ * Cones narrow through the week (PLAN §9.36, decided 16 Nov: "Mondays can be
+ * easy, then tighten gradually"): the hue weight and the hue limit shrink by
+ * `MATCH_CONE_TIGHTEN` a day, so Sunday allows about half of Monday's.
+ */
+export const MATCH_CONE_TIGHTEN = 0.08;
+
+export const coneFor = (tier: MatchTier, weekday: Weekday): MatchCone => {
+  const base = MATCH_CONES[tier];
+  const k = 1 - MATCH_CONE_TIGHTEN * weekday;
+  return {
+    chromaWeight: base.chromaWeight,
+    hueWeight: base.hueWeight * k,
+    maxHueDeg: base.maxHueDeg * k,
+  };
+};
+
+/**
+ * Goals under `chroma` are greys and near-greys: distractors move in lightness
+ * and along the goal's own faint tint only (`chromaWeight`), never in a new
+ * hue. Every distractor stays under `maxChroma`, and where both are tinted
+ * (above `tinted`) within `maxHueDeg` of the goal's tint.
+ */
+export const GREY_GOAL = {
+  chroma: 0.03,
+  chromaWeight: 0.35,
+  maxChroma: 0.05,
+  tinted: 0.012,
+  maxHueDeg: 30,
+};
 
 /** Hue gap δ between neighbouring harmony chips, degrees (PLAN §2.3). */
 export const HUE_GAP: { min: number; max: number } = { min: 20, max: 60 };
@@ -158,7 +248,7 @@ export const slotSpecs = (
     kind: 'match',
     slot,
     tier,
-    target,
+    target: rampedTarget(target, weekday),
   });
   const harmony = (
     slot: number,
@@ -222,9 +312,9 @@ export const SCORING = {
   base: 100,
   quickBonus: 50,
   /** Full bonus at or under this. */
-  quickFullMs: 3000,
+  quickFullMs: 5000,
   /** Bonus reaches zero here, linearly from `quickFullMs`. */
-  quickZeroMs: 12000,
+  quickZeroMs: 15000,
   /** Rounds faster than this get no bonus (PLAN §2.6, cheating). */
   minBonusMs: 400,
   multiplierStartTenths: 10,

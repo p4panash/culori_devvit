@@ -14,9 +14,13 @@
     "plates:preview": "node --import ./scripts/ts-resolve.mjs scripts/plates-preview.ts",
     "prettier": "prettier --write .",
     "test": "vitest run",
-    "test:types": "tsc --build",
-    "type-check": "tsc --build",
-    "design:data": "node --import ./scripts/ts-resolve.mjs scripts/design-data.ts"
+    "test:types": "node node_modules/@typescript/native/bin/tsc --build",
+    "type-check": "node node_modules/@typescript/native/bin/tsc --build",
+    "design:data": "node --import ./scripts/ts-resolve.mjs scripts/design-data.ts",
+    "match:stats": "node --import ./scripts/ts-resolve.mjs scripts/match-stats.ts",
+    "harness": "node --import ./scripts/ts-resolve.mjs scripts/harness/server.ts",
+    "layout:check": "node scripts/harness/layout-check.mjs",
+    "panel:check": "node scripts/harness/panel-check.mjs"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -33,20 +37,33 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@devvit/test": "^0.15.3",
+    "@devvit/test": "0.15.3",
     "@eslint/js": "10.0.1",
     "@types/node": "^24.13.3",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "6.3.0",
     "eslint": "10.14.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.7",
     "globals": "17.14.0",
     "prettier": "3.9.10",
-    "typescript": "6.0.3",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "8.72.2",
     "vite": "8.3.7",
     "vitest": "5.0.5"
+  },
+  "overrides": {
+    "external-editor": {
+      "tmp": "^0.2.7"
+    },
+    "eslint": {
+      "minimatch": "^11.0.8"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.8"
+    },
+    "isomorphic-git": "^1.44.14"
   }
 }

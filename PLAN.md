@@ -184,10 +184,10 @@ The day-of-week band shift (Mon +20%, Sun −15%) is dropped: slot targets are f
 | Part | Rule |
 |---|---|
 | Base | 100 for a correct round, 0 for a miss |
-| Quick bonus | Up to +50 on a correct round: full within 3 s, falling in a straight line to zero at 12 s, measured from when the round is fully drawn |
+| Quick bonus | Up to +50 on a correct round: full within 5 s, falling in a straight line to zero at 15 s (changed 16 Nov from 3 s and 12 s, §9.36), measured from when the round is fully drawn |
 | Run multiplier | Starts at ×1.0 and rises by 0.1 with each consecutive correct answer, capped at ×2.0. A miss resets it to ×1.0. This is what a miss costs beyond its own round, in place of lives |
 | Finale | Round 12 counts double |
-| Maximum | 3,075 (twelve correct, all within 3 s) |
+| Maximum | 3,075 (twelve correct, all within 5 s) |
 
 The running score and the current multiplier sit in the header next to the clock. On a correct answer the points earned rise from the chip into the score. The clock counts up, is always visible, pauses when the page is hidden and has no limit.
 
@@ -580,7 +580,7 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M5 | Start, result, streak | **Built 13 Nov** (§9.18); your play-test, the result lines and three calls are pending | Inline start and played states. Result card with sticker, result line, standing, Share and Name buttons, the Leaderboard link, and the header menu (§9.13). The leaderboard: Today, This week and All time tabs, avatars, streaks, your pinned row, fastest line, 15 s refresh, Hide me (§9.12). Result lines drafted for your approval. Streak and best streak persist across days. Trophy shelf from the header menu; a correct Sunday finale awards the week's trophy (once, idempotent) and shows it on the result card. r/Culori set up (description, sidebar, flair) and made public; Plate № 1 queued for Monday. **Core complete** |
 | M6 | Community | **Done 14 Nov** (§9.28; play-test feedback §9.29–§9.33) | Share-as-comment under the stickied Results comment. Name sheet (colour, leading names, Suggest a name; §9.13) and name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
 | M7 | Telemetry and stats | **Done 14 Nov** (§9.34); the receipt check on Reddit is yours | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
-| M7b | Harder and longer | Proposed 15 Nov (§9.36) | Same-family match distractors; weekday ramp on match targets; quick bonus full at ≤5 s, zero at 15 s; `GENERATOR_VERSION` 2; mod action "Regenerate unposted plates"; a feedback beat after each pick and the first Chromatic Valley animations, each with a reduced-motion path. Acceptance: the contact sheet shows greys with grey distractors and blues with blue ones; simulated run time and success per slot reported before and after; layout rules hold. Not in it: more rounds, observer refit (your calls) |
+| M7b | Harder and longer | **Engine part done 16 Nov** (§9.38, remote session); feedback beat and animations written up in `ANIMATIONS.md`, not built | Same-family match distractors; weekday ramp on match targets; quick bonus full at ≤5 s, zero at 15 s; `GENERATOR_VERSION` 2; mod action "Regenerate unposted plates"; a feedback beat after each pick and the first Chromatic Valley animations, each with a reduced-motion path. Acceptance: the contact sheet shows greys with grey distractors and blues with blue ones; simulated run time and success per slot reported before and after; layout rules hold. Not in it: more rounds, observer refit (your calls) |
 | M8 | Full harmony arc | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
 | M9 | Palette vote and weekly lock | Sat–Sun 28–29 Nov | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
 | M10 | Flair | Mon 30 Nov | Opt-in prompt on first trophy or first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
@@ -1274,3 +1274,46 @@ You gave the game to a few people other than yourself. What they said, what the 
 **Stored plates.** Plates through 13 Dec are already generated and stored in Redis (M3's queue), in r/Culori too. A generator change only reaches them if they are regenerated. Nobody has played r/Culori yet (Plate № 1 is Mon 23 Nov), so regenerating the unposted queue there is safe, but **it is your call and your action**: a new moderator menu item "Regenerate unposted plates" (refuses any plate that already has a post), which you run on r/Culori_dev first and then on r/Culori before 23 Nov.
 
 **Order.** A new milestone **M7b, "Harder and longer"**, before M8: same-family distractors, the weekday match ramp, the quick-bonus window, the regenerate action, the feedback beat and the first animations. The more-rounds question and the observer refit wait for your call and for real data. `REMOTE_SESSION.md` is the brief for an unattended session to start it.
+
+### 9.37 Dependencies (16 Nov 2026)
+
+`npm audit` before: 14 (2 low, 10 moderate, 2 high), all in tooling. After: **0**, with three `overrides` in `package.json` and no direct dependency changed. Type-check, lint, 259 tests, build and `npx devvit --version` (`@devvit/cli/0.15.3`) all pass.
+
+| Advisory | Path | Fix |
+|---|---|---|
+| `tmp` ≤ 0.2.5 (high) | `devvit` → `@devvit/cli` → `inquirer` → `external-editor` → `tmp@0.0.33` | Override `external-editor > tmp` to `^0.2.7` (same API: `tmpNameSync`). Dedupes with `@devvit/test`'s copy |
+| `isomorphic-git` ≤ 1.38.5 (high) | `@devvit/cli` → `isomorphic-git@1.33.1` | Override to `^1.44.14`: a minor bump within 1.x, so allowed. The CLI only uses it for `devvit new`-style template cloning; `devvit --version` starts. Check `npm run dev` once on your machine |
+| `minimatch` 7.0.0–11.0.0 (moderate) | `eslint@10.14.0` and `@typescript-eslint/typescript-estree@8.72.2` → `minimatch@10.2.6` | Override both to `^11.0.8`. A major for minimatch itself, but only its named `minimatch` export is used by those two, and lint passes. Alternative without an override: `eslint` 10.15.0 (minor) once `typescript-eslint` ships a release on minimatch 11 |
+| `minimatch` 3.1.5 and 5.1.9 | `@devvit/protos` → `glob@7`, `@oclif/core` → `filelist` | Not flagged (outside the advisory range) |
+
+**`devvit@1.0.0` is not Devvit 1.0.** `npm audit` offers it only because it is the highest version number on the registry: it was published on 15 Feb 2022, is 202 bytes unpacked, has no dependencies and no description. It is a name-reservation placeholder. `latest` is `0.15.3` (9 Nov 2026), `next` is `0.15.4-next-…`, and `@devvit/web@1.0.0` does not exist. The Devvit changelog (developers.reddit.com/docs/changelog.md) tops out at 0.15.3 and mentions no 1.0. **Never run `npm audit fix --force`**: it would install that placeholder and break the CLI.
+
+The CI workflow now runs `npm audit --audit-level=high` with `continue-on-error: true`, so the count shows on every push without failing it.
+
+### 9.38 M7b engine work (16 Nov 2026, remote session)
+
+Built on `remote/16-nov`: same-family distractors (`MATCH_CONES`, `GREY_GOAL` in `config.ts`, `frameFor`/`inFamily` in `match.ts`), the weekday ramp (`MATCH_RAMP`, `rampedTarget`, `matchBand`), the 5 s / 15 s quick bonus (§2.6 updated), `GENERATOR_VERSION` 2, the "Regenerate unposted plates" menu item (`core/regenerate.ts`, form `regenerateConfirm`), and `npm run match:stats`. Numbers are in `REMOTE_REPORT.md`.
+
+**Plan corrections.**
+
+| Item | Result |
+|---|---|
+| Weekday ramp vs tier bands | **The bands, not the targets, set the difficulty floor.** Measured at each band's low end, the simulated player still gets easy 98%, medium 87%, hard 76% and hardest 62% (4 chips), so a lower target on an easy slot changed nothing: the solver was already pinned at ΔE 0.08. A ramped slot (target below its tier's Monday target) now keeps its tier's upper end but may go down to the hardest band's 0.03 (`matchBand`). The clamp is a target floor of 66%, roughly what ΔE 0.03 reaches. Monday plates are unchanged |
+| "Predicted success" after same-family | **The simulated player is isotropic in OKLab**, so it finds a same-family distractor exactly as easy as an off-hue one at the same ΔE. The solver therefore picks almost the same ΔE as before, and the predictions don't show the new difficulty. Real players will find these rounds harder than predicted. The observer refit (§9.36, your call) is what will capture it |
+| Played-plate check | Runs can't be listed, so `startRun` now writes `plate:started` (plate → first start). For runs from before that, a board entry or counted stats also count as "played" |
+| Grey rule | Goals under C 0.03: distractors stay under C 0.05; true greys (C < 0.012) move in lightness only; tinted greys only along their own tint, within 30° of it |
+| Version bump order | `GENERATOR_VERSION` 2 and the new golden SHA went in with the first engine change, because the golden test must stay green on every commit |
+
+### 9.39 Decided 16 Nov (after the remote session)
+
+| Item | Decision and what was built |
+|---|---|
+| Weekday ramp | −2 points a day, floor 66%, as built. Judge by playing on r/Culori_dev |
+| Colour family through the week | "Mondays can be easy, then tighten gradually": `coneFor(tier, weekday)` narrows the hue weight and limit by 8% a day, so Sunday allows about half of Monday's hue drift |
+| Round times | Both a server floor and client timing. A reported time may be at most `FLOOR_ALLOWANCE_MS` (3 s) under the wall-clock gap between picks, plus 20 s after a miss that showed a tip. Picks carry the client's `sentAt`, trusted when at most 15 s old on arrival, so picks flushed after a short drop-out keep their timing. **Trade-off:** a round left in a background tab is no longer exempt: its time counts and it loses the bonus |
+| Rehearsal plates | Used only on r/Culori_dev; no change to totals |
+| Regenerate | A one-off after generator changes, not routine; the menu item exists |
+| TypeScript 7 | Adopted for type-check (`@typescript/native`); `typescript` stays aliased to TS 6 for typescript-eslint, which refuses TS 7 (side-by-side setup from the TS 7.0 notes). Supersedes Dependabot #7 |
+| `@devvit/test` | Pinned to 0.15.3 |
+| Layout harness | `npm run harness` (fake server, real plate) with `npm run layout:check` and `npm run panel:check`. Use it for every UI change |
+| Animations | Feedback beat built (items 1–2 of `ANIMATIONS.md`). Next: the multiplier pulse (item 3) and the staggered entrance (item 4) |

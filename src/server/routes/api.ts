@@ -48,7 +48,10 @@ const platePost = async (): Promise<{
 } | null> => {
   const { postId } = context;
   if (postId === undefined) return null;
-  return { postId, plate: await plateForPost(postId, hintOf(context.postData)) };
+  return {
+    postId,
+    plate: await plateForPost(postId, hintOf(context.postData)),
+  };
 };
 
 const player = (): { userId: string; username: string } | null => {
@@ -103,7 +106,9 @@ api.get('/init', (c) =>
             redis
               .hGet(keys.user(user.userId), 'subscribed')
               .then((v) => v !== undefined),
-            getShared(plate.number, user.userId).then((r) => r?.permalink ?? null),
+            getShared(plate.number, user.userId).then(
+              (r) => r?.permalink ?? null
+            ),
           ]);
     const [played, yesterday] = await Promise.all([playedP, yesterdayP]);
     return c.json<InitResponse>({
@@ -164,6 +169,7 @@ api.post('/run/pick', (c) =>
         round: numberField(body, 'round'),
         choice: numberField(body, 'choice'),
         ms: numberField(body, 'ms'),
+        sentAt: numberField(body, 'sentAt'),
       }
     );
     return c.json<PickResponse>({ type: 'pick', ...result });
@@ -247,7 +253,12 @@ api.get('/names', (c) =>
     const found = await platePost();
     if (found?.plate == null) return fail(c, 404, 'This post has no plate');
     return c.json<NamesResponse>(
-      await readNames(redditComments, found.plate, player()?.userId ?? null, Date.now())
+      await readNames(
+        redditComments,
+        found.plate,
+        player()?.userId ?? null,
+        Date.now()
+      )
     );
   })
 );
@@ -256,7 +267,10 @@ api.get('/names', (c) =>
 api.post('/names', (c) =>
   withRun(c, async (plate, user, postId) => {
     const body: unknown = await c.req.json().catch(() => null);
-    const raw = typeof body === 'object' && body !== null ? Reflect.get(body, 'name') : null;
+    const raw =
+      typeof body === 'object' && body !== null
+        ? Reflect.get(body, 'name')
+        : null;
     const result = await suggestName(
       redditComments,
       plate,
@@ -273,7 +287,10 @@ api.post('/names', (c) =>
 api.post('/share', (c) =>
   withRun(c, async (plate, user, postId) => {
     const body: unknown = await c.req.json().catch(() => null);
-    const raw = typeof body === 'object' && body !== null ? Reflect.get(body, 'message') : null;
+    const raw =
+      typeof body === 'object' && body !== null
+        ? Reflect.get(body, 'message')
+        : null;
     const result = await shareRun(
       redditComments,
       plate,
@@ -285,7 +302,11 @@ api.post('/share', (c) =>
       case 'not-done':
         return fail(c, 409, 'Finish the plate first');
       case 'busy':
-        return fail(c, 409, 'Setting up the Results comment; try again in a moment');
+        return fail(
+          c,
+          409,
+          'Setting up the Results comment; try again in a moment'
+        );
       default:
         return c.json<ShareResponse>({ type: 'share', ...result });
     }

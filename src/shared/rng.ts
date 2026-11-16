@@ -51,7 +51,7 @@ export const sfc32 = (a: number, b: number, c: number, d: number): Rng => {
   };
 };
 
-/** Creates a generator from a string seed, e.g. `plate:v1:2026-11-23:0`. */
+/** Creates a generator from a string seed, e.g. `plate:v2:2026-11-23:0`. */
 export const createRng = (seed: string): Rng => {
   const [a, b, c, d] = cyrb128(seed);
   return sfc32(a, b, c, d);

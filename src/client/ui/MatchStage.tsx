@@ -34,6 +34,7 @@ export type StageProps<R> = {
 export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
   const [phase, setPhase] = useState<Phase>('play');
   const [picked, setPicked] = useState<number | null>(null);
+  const [verdict, setVerdict] = useState<'right' | 'wrong' | null>(null);
   const goalRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
   const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -67,7 +68,9 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
     const out = actions.pick(choice);
     if (out === null) return;
     r.setLive(false);
+    r.picked();
     setPicked(choice);
+    setVerdict(out.result.correct ? 'right' : 'wrong');
     setPhase('picked');
     if (!(await r.pause(TIMING.pick))) return;
     const layer = fx.current;
@@ -128,6 +131,7 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
         order={order}
         live={r.live}
         picked={picked}
+        verdict={verdict}
         answer={null}
         dim={r.tip !== null}
         chipRefs={chipRefs}

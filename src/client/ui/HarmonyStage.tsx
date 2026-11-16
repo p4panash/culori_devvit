@@ -73,6 +73,7 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
   const fog = s === 1 ? { socket: round.socket, half: fogHalfWidth(round) } : null;
 
   const [picked, setPicked] = useState<number | null>(null);
+  const [verdict, setVerdict] = useState<'right' | 'wrong' | null>(null);
   const [answerShown, setAnswerShown] = useState<number | null>(null);
   /** The hue drawn in place of the socket, once something is placed. */
   const [through, setThrough] = useState<number | null>(null);
@@ -153,7 +154,9 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
     const pick = round.choices[choice];
     if (pick === undefined) return;
     r.setLive(false);
+    r.picked();
     setPicked(choice);
+    setVerdict(out.result.correct ? 'right' : 'wrong');
     if (!(await r.pause(TIMING.pick))) return;
 
     const layer = fx.current;
@@ -262,6 +265,7 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
         order={order}
         live={r.live}
         picked={picked}
+        verdict={verdict}
         answer={answerShown}
         dim={r.tip !== null}
         chipRefs={chipRefs}

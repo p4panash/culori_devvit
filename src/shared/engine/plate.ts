@@ -84,6 +84,7 @@ export const buildPlate = (
       chipCount,
       plateSeed: seed,
       usedAnswers: answers,
+      weekday,
     });
     if (r === null) return null;
     bySlot.set(spec.slot, r);

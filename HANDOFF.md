@@ -2,10 +2,8 @@
 
 ## Where things stand
 
-- `main` is at `fbc55d2`, and CI is green. It includes PR #8 (all of the 16 Nov remote session) and Dependabot #1.
-- **Open Dependabot PRs:**
-  - #2–#6 are safe patch/minor bumps, not merged. #3 (vite) may conflict on `package-lock.json`, so rebase it first.
-  - #7 (TypeScript 7) is superseded by the side-by-side setup on `main` and can be closed.
+- `main` has PR #8 (the 16 Nov remote session), #9 (this handoff) and every Dependabot bump (#1–#6). CI was green after the #8 merge; I didn't watch it after the later merges, but type-check, lint, tests and build pass locally on today's `main`.
+- **No open PRs.** #7 (TypeScript 7) was closed as superseded by the side-by-side setup.
 - **Tests: 277.** `npm run type-check`, `npm run lint`, `npm test` and `npm run build` are all green.
 - **Read first:**
   - `REMOTE_REPORT.md`: what was done, with before/after numbers.

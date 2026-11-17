@@ -22,8 +22,6 @@ export const JOURNEY_ACTIONS = [
   'names_open',
   /** Name Court's Spin tap. */
   'name_spin',
-  /** A duel judged ("Which fits?"). Details `d1` … `d3`. */
-  'duel_vote',
   /** The Colour Atlas opened from the header menu. */
   'atlas_open',
   /** The leaderboard opened. Details `card` (the row) / `menu`. */

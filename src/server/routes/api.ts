@@ -34,7 +34,7 @@ import { shelf } from '../core/trophies';
 import { redditComments } from '../core/comments';
 import { getCrowned, myEntry, myNameOf } from '../core/names';
 import { getPlate } from '../core/plates';
-import { nameColour, readAtlas, readCourt, redraw, spin, voteDuel } from '../core/court';
+import { nameColour, readAtlas, readCourt, redraw, spin } from '../core/court';
 import { getShared, shareRun } from '../core/results';
 
 export const api = new Hono();
@@ -136,7 +136,7 @@ api.get('/init', (c) =>
   })
 );
 
-/** The player's name on plate `n` with its duels, for "Your X won N of M duels". */
+/** The player's name on plate `n`, for "Your X was crowned" on the start screen. */
 const lastNameOf = async (n: number, userId: string) => {
   const [entry, plate] = await Promise.all([myEntry(n, userId), getPlate(n)]);
   return entry === null || plate === null ? null : myNameOf(entry, plate);
@@ -260,7 +260,7 @@ api.post('/subscribe', (c) =>
 
 const jsonBody = (c: HonoContext): Promise<unknown> => c.req.json().catch(() => null);
 
-/** Name Court for this player: spin, hand, their name, the duels (§9.42). */
+/** Name Court for this player: spin, hand, their name (§9.42, §9.44). */
 api.get('/court', (c) =>
   withRun(c, async (plate, user) =>
     c.json<CourtView>(await readCourt(plate, user.userId, Date.now()))
@@ -292,14 +292,6 @@ api.post('/court/name', (c) =>
     );
     return c.json<CourtNameResponse>({ type: 'court-name', ...result });
   })
-);
-
-api.post('/court/vote', (c) =>
-  withRun(c, async (plate, user) =>
-    c.json<CourtView>(
-      await voteDuel(plate, user.userId, await jsonBody(c), Date.now())
-    )
-  )
 );
 
 /** The Colour Atlas: open to everyone, logged in or not. */

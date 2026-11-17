@@ -1,6 +1,6 @@
 /**
  * The leaderboard (PLAN §2.6, §9.12, §9.15): Today / This week / All time /
- * Namers (M8b: crowned names, then duel wins),
+ * Namers (M8b: crowned names, then names posted),
  * avatar, u/name, streak, points, your row pinned at the foot, the Fastest
  * line, refetched every 15 s while open, and Hide me. Narrow frames give it
  * the whole post; on a wide result card it takes only the card's half.
@@ -26,14 +26,14 @@ const TABS: { key: BoardTab; label: string; short: string }[] = [
   { key: 'namers', label: 'Namers', short: 'Namers' },
 ];
 
-/** Namers rows carry crowns in `points` and duel wins in `plays` (M8b). */
+/** Namers rows carry crowns in `points` and names posted in `plays` (M8b). */
 const sub = (b: BoardResponse, r: { ms: number; plays: number }): string =>
   b.tab === 'today'
     ? clockText(r.ms)
     : b.tab === 'week'
       ? `${r.plays} of ${b.weekPlates}`
       : b.tab === 'namers'
-        ? `${fmt(r.plays)} duel ${r.plays === 1 ? 'win' : 'wins'}`
+        ? `${fmt(r.plays)} ${r.plays === 1 ? 'name' : 'names'}`
         : `${fmt(r.plays)} ${r.plays === 1 ? 'plate' : 'plates'}`;
 
 const points = (b: BoardResponse, n: number): string =>
@@ -45,7 +45,7 @@ const caption = (b: BoardResponse, plate: Plate): string =>
     : b.tab === 'week'
       ? weekRange(b.monday, addDays(b.monday, 6))
       : b.tab === 'namers'
-        ? 'Crowned names, then duel wins'
+        ? 'Crowned names, then names posted'
         : 'Since Plate № 1';
 
 const place = (b: BoardResponse): string => {

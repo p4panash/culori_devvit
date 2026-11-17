@@ -10,7 +10,6 @@ import { keys } from './keys';
 import { getPlate, ensurePlate } from './plates';
 import {
   CROWN_WEIGHT,
-  countDuel,
   crownByMod,
   crownFor,
   crownsOn,
@@ -46,9 +45,6 @@ const name = async (
   return r.entry;
 };
 
-/** Sets an entry's duel record directly. */
-const record = (id: string, wins: number, duels: number) =>
-  redis.hSet(keys.name(id), { wins: String(wins), duels: String(duels) });
 
 test('a name posts as a top-level comment by the player, for one colour', async () => {
   const plate = await ensurePlate(DAY1);
@@ -57,7 +53,7 @@ test('a name posts as a top-level comment by the player, for one colour', async 
   const r = await suggestName(port, plate, POST, ann, '  feral   Pistachio ', hex, 'cards', OPEN);
   if (r.status !== 'posted') throw new Error('rejected');
   expect(r.asApp).toBe(false);
-  expect(r.entry).toMatchObject({ text: 'feral Pistachio', hex, source: 'cards', duels: 0, wins: 0 });
+  expect(r.entry).toMatchObject({ text: 'feral Pistachio', hex, source: 'cards' });
   expect(port.byId(r.entry.commentId)).toMatchObject({
     parentId: POST,
     as: 'USER',
@@ -139,44 +135,31 @@ test('a failed post releases the reservations', async () => {
   expect(await redis.hGet(keys.nameNorm(1, colourId(plate.featured)), 'dustyplum')).toBeUndefined();
 });
 
-test('the tally crowns each named colour: win rate first (5 duels or more), then comment score', async () => {
+test('the tally crowns each named colour: most upvoted, earliest on ties', async () => {
   const plate = await ensurePlate(DAY1);
-  const [h0 = '', h1 = '', h2 = ''] = plateColours(plate);
+  const [h0 = '', h1 = ''] = plateColours(plate);
   const port = fakeComments({ username: 'x' });
-  // Colour 0: a 4-of-5 name beats a 2-of-5 name with far more upvotes, and
-  // a 3-of-3 name doesn't qualify.
-  const best = await name(port, plate, user(1), 'Feral Pistachio', h0);
+  await name(port, plate, user(1), 'Feral Pistachio', h0);
   const loud = await name(port, plate, user(2), 'Cursed Tuesday', h0, OPEN + 1);
-  const few = await name(port, plate, user(3), 'Soggy Toast', h0, OPEN + 2);
-  await record(best.commentId, 4, 5);
-  await record(loud.commentId, 2, 5);
-  await record(few.commentId, 3, 3);
   port.vote(loud.commentId, 40);
-  // Colour 1: equal win rates; comment score breaks the tie.
-  const tieA = await name(port, plate, user(4), 'Damp Sock', h1);
-  const tieB = await name(port, plate, user(5), 'Lonely Owl', h1, OPEN + 1);
-  await record(tieA.commentId, 3, 6);
-  await record(tieB.commentId, 3, 6);
-  port.vote(tieB.commentId, 5);
-  // Colour 2: nobody has 5 duels: the most upvoted, earliest on ties.
-  const earlyC = await name(port, plate, user(6), 'Smug Kettle', h2);
-  await name(port, plate, user(7), 'Tiny Crisis', h2, OPEN + 1);
-  port.vote(earlyC.commentId, 2);
+  const early = await name(port, plate, user(4), 'Damp Sock', h1);
+  const late = await name(port, plate, user(5), 'Lonely Owl', h1, OPEN + 1);
+  port.vote(early.commentId, 5);
+  port.vote(late.commentId, 5);
 
   const r = await tallyNames(port, plate);
   expect(r.already).toBe(0);
   const crowned = Object.fromEntries(r.crowned.map((c) => [c.hex, c.name]));
-  expect(crowned).toEqual({ [h0]: 'Feral Pistachio', [h1]: 'Lonely Owl', [h2]: 'Smug Kettle' });
-  expect(await crownFor(h0)).toMatchObject({ by: 'u1', plate: 1, date: DAY1, byMod: false });
+  expect(crowned).toEqual({ [h0]: 'Cursed Tuesday', [h1]: 'Damp Sock' });
+  expect(await crownFor(h0)).toMatchObject({ by: 'u2', plate: 1, date: DAY1, byMod: false });
   expect(await redis.zScore(keys.atlas, colourId(h0))).toBe(1);
-  expect(await redis.zScore(keys.namers, 't2_u1')).toBe(CROWN_WEIGHT);
-  expect((await crownsOn(plate)).length).toBe(3);
+  expect(await redis.zScore(keys.namers, 't2_u2')).toBe(CROWN_WEIGHT + 1);
+  expect((await crownsOn(plate)).length).toBe(2);
 
   // Idempotent: a second tally changes nothing.
-  port.vote(loud.commentId, 400);
-  await record(loud.commentId, 5, 5);
-  expect(await tallyNames(port, plate)).toEqual({ crowned: [], already: 3 });
-  expect((await crownFor(h0))?.name).toBe('Feral Pistachio');
+  port.vote(late.commentId, 400);
+  expect(await tallyNames(port, plate)).toEqual({ crowned: [], already: 2 });
+  expect((await crownFor(h1))?.name).toBe('Damp Sock');
 });
 
 test('the tally skips removed and disqualified names', async () => {
@@ -225,8 +208,8 @@ test('a moderator crown replaces the tally’s; disqualifying it withdraws it', 
   await tallyNames(port, plate);
   expect(await crownByMod(b.commentId, getPlate)).toEqual({ status: 'done', name: 'Old Brass', plate: 1 });
   expect(await getCrowned(1)).toMatchObject({ name: 'Old Brass', by: 'bob', byMod: true });
-  expect(await redis.zScore(keys.namers, ann.userId)).toBeUndefined();
-  expect(await redis.zScore(keys.namers, bob.userId)).toBe(CROWN_WEIGHT);
+  expect(await redis.zScore(keys.namers, ann.userId)).toBe(1);
+  expect(await redis.zScore(keys.namers, bob.userId)).toBe(CROWN_WEIGHT + 1);
   await disqualify(b.commentId);
   expect(await getCrowned(1)).toBeNull();
   expect(await redis.zScore(keys.atlas, colourId(plate.featured))).toBeUndefined();
@@ -235,28 +218,21 @@ test('a moderator crown replaces the tally’s; disqualifying it withdraws it', 
   expect(await disqualify('t1_nothing')).toEqual({ status: 'not-a-name' });
 });
 
-test('duel counts: both sides judged, the winner’s namer gains a win', async () => {
+test('the Namers board counts names posted; disqualifying one takes it off', async () => {
   const plate = await ensurePlate(DAY1);
   const port = fakeComments({ username: 'x' });
   const a = await name(port, plate, ann, 'Dusty Plum', plate.featured);
-  const b = await name(port, plate, bob, 'Old Brass', plate.featured);
-  await countDuel(a.commentId, b.commentId);
-  await countDuel(a.commentId, 'pool:3');
-  expect(await redis.hMGet(keys.name(a.commentId), ['wins', 'duels'])).toEqual(['2', '2']);
-  expect(await redis.hMGet(keys.name(b.commentId), ['wins', 'duels'])).toEqual(['0', '1']);
-  expect(await redis.zScore(keys.namers, ann.userId)).toBe(2);
-  // A disqualified name's wins leave the board and stop counting there.
+  expect(await redis.zScore(keys.namers, ann.userId)).toBe(1);
   await disqualify(a.commentId);
   expect(await redis.zScore(keys.namers, ann.userId)).toBeUndefined();
-  await countDuel(a.commentId, b.commentId);
-  expect(await redis.zScore(keys.namers, ann.userId)).toBeUndefined();
+  await crownByMod(a.commentId, getPlate);
+  expect(await redis.zScore(keys.namers, ann.userId)).toBe(CROWN_WEIGHT + 1);
 });
 
-test('a deleted comment removes the entry and its text, its crown and its wins', async () => {
+test('a deleted comment removes the entry and its text, its crown and its count', async () => {
   const plate = await ensurePlate(DAY1);
   const port = fakeComments({ username: 'ann' });
   const a = await name(port, plate, ann, 'Dusty Plum', plate.featured);
-  await countDuel(a.commentId, 'pool:1');
   await crownByMod(a.commentId, getPlate);
   expect(await redis.zScore(keys.namers, ann.userId)).toBe(CROWN_WEIGHT + 1);
   expect(await removeName(a.commentId)).toBe(true);

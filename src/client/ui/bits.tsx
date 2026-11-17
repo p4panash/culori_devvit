@@ -80,8 +80,8 @@ export const ChevronIcon = () => (
   </svg>
 );
 
-const CrownIcon = () => (
-  <svg className="av-crown" viewBox="0 0 24 16" aria-hidden="true">
+export const CrownIcon = ({ className = 'av-crown' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 16" aria-hidden="true">
     <path d="M2 14 1 3l6 5 5-7 5 7 6-5-1 11z" />
   </svg>
 );

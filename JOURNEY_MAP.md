@@ -4,7 +4,7 @@ For review by the Devvit team before Journeys telemetry is turned on for `culori
 
 ## The game
 
-Culori is a daily colour game. Everyone gets the same plate of 12 rounds each day: match a colour by eye, or complete a colour harmony drawn as a shape on a hue wheel. A visible clock counts up; there are no lives or time limit. After the run the player can comment their score, name one of the day's colours in Name Court (a short spin picks the colour, two word cards make the name, posted as their comment) and judge three duels between names, look at the leaderboard, and browse the Colour Atlas of names the community has crowned.
+Culori is a daily colour game. Everyone gets the same plate of 12 rounds each day: match a colour by eye, or complete a colour harmony drawn as a shape on a hue wheel. A visible clock counts up; there are no lives or time limit. After the run the player can comment their score, name one of the day's colours in Name Court (a short spin picks the colour, two word cards make the name, posted as their comment), look at the leaderboard, and browse the Colour Atlas of names the community has crowned.
 
 ## One journey = one plate run
 
@@ -47,7 +47,6 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `names_open` | **Name a colour** on the result card opens Name Court | none |
 | `name_spin` | **Spin** in Name Court | none |
 | `name_submit` | **Comment as u/…** in Name Court, once Reddit has posted the name as the player's comment | `cards` (two word cards) or `typed` (the blank card, Reddit's form) |
-| `duel_vote` | One of the two names in a Name Court duel ("Which fits?") | `d1`, `d2` or `d3`: which of the player's three duels |
 | `atlas_open` | **Colour Atlas** in the header menu | none |
 | `leaderboard_open` | The Leaderboard row on the result card, or Leaderboard in the header menu | `card` or `menu` |
 | `menu_open` | The header menu button (opening only) | none |
@@ -70,7 +69,7 @@ Planned with later updates, same rules: `vote` (weekly palette vote), `practice_
 
 ## Volume
 
-About 15 to 25 events per player per day: App.Ready (1 or 2), Start (1), Progress (12), End (1) and a handful of interactions (Name Court adds at most six: open, spin, submit and three duels).
+About 15 to 25 events per player per day: App.Ready (1 or 2), Start (1), Progress (12), End (1) and a handful of interactions (Name Court adds at most three: open, spin, submit).
 
 ## Receipts
 

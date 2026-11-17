@@ -67,7 +67,7 @@ export const keys = {
   nameNorm: (n: number, colour: string) => `names:${n}:${colour}:norm`,
   /**
    * Hash: `userId`, `username`, `text`, `norm`, `plate`, `colour`, `source`
-   * (`cards` / `typed`), `permalink`, `createdAt`, `duels`, `wins`,
+   * (`cards` / `typed`), `permalink`, `createdAt`,
    * `disqualified`. Deleted with its comment.
    */
   name: (commentId: string) => `name:${commentId}`,
@@ -77,16 +77,13 @@ export const keys = {
   crowned: 'crowned',
   /** Sorted set: colour id → plate number it was crowned on. The Colour Atlas. */
   atlas: 'atlas',
-  /** Sorted set: userId → crowns × 10⁶ + duel wins. The Namers board. */
+  /** Sorted set: userId → crowns × 10⁶ + names posted. The Namers board. */
   namers: 'namers',
   /**
-   * Hash: `colour` (spin), `redrawn`, `d{k}` (duel k: `idA,idB,colourId`),
-   * `v{k}` (side picked), `a{k}` (`agreed,others` at the vote). One per
-   * player per plate, so a reload serves the same spin, hand and duels.
+   * Hash: `colour` (spin), `redrawn`. One per player per plate, so a
+   * reload gets the same spin and hand.
    */
   court: (n: number, userId: string) => `court:${n}:${userId}`,
-  /** Hash: side id → votes, one per pair of names judged on a plate. */
-  pair: (n: number, a: string, b: string) => `pair:${n}:${a < b ? `${a}|${b}` : `${b}|${a}`}`,
 
   // ---------------------------------------------------------------- M7
   /** Hash, per slot s = 1–12: `r{s}:n`, `r{s}:c`, `r{s}:pick{k}`, `r{s}:ms`. */

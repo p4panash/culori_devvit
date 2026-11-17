@@ -2,19 +2,17 @@
  * Colour names (PLAN §2.7, §9.42). A name is a top-level comment by the
  * player, so Reddit's report and removal tools apply; the app keeps an
  * index of them per plate and per colour. Since M8b any of today's colours
- * can be named (the spin picks one), names come from cards or are typed,
- * and Name Court's duels rank them.
+ * can be named (the spin picks one), and names come from cards or are
+ * typed. Votes are the comments' upvotes (duels were dropped, §9.44).
  *
- * At rollover the tally crowns each colour of the plate that just closed:
- * the best duel win rate among names with at least `CROWN_MIN_DUELS`
- * duels, comment score breaking ties; if none has enough duels, the
- * highest comment score (earliest wins ties), as before M8b. Moderators
+ * At rollover the tally crowns each named colour of the plate that just
+ * closed: the highest comment score, earliest on ties. Moderators
  * can crown or disqualify by hand, and a deleted comment takes its entry,
  * its text and any crown with it (`onCommentDelete`).
  */
 import { redis } from '@devvit/web/server';
 import type { CrownedName, MyName, NameSource } from '../../shared/api';
-import { CROWN_MIN_DUELS, colourId, plateColours } from '../../shared/court';
+import { colourId, plateColours } from '../../shared/court';
 import { addDays, dateInfo, plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
 import { EPOCH } from '../../shared/config';
 import { NAME_ERRORS, checkName, nameCommentText, suggestedBy } from '../../shared/names';
@@ -30,7 +28,7 @@ import { postAsUser } from './results';
 const TALLY_BATCH = 20;
 /** Comfortably inside the 30 s request limit at hackathon scale (§9.28). */
 export const TALLY_MAX = 400;
-/** Namers board: crowns × this + duel wins. */
+/** Namers board: crowns × this + names posted. */
 export const CROWN_WEIGHT = 1_000_000;
 
 export type Entry = {
@@ -44,8 +42,6 @@ export type Entry = {
   source: NameSource;
   permalink: string;
   createdAt: number;
-  duels: number;
-  wins: number;
   disqualified: boolean;
 };
 
@@ -62,22 +58,20 @@ export const readEntry = async (commentId: string): Promise<Entry | null> => {
     source: h.source === 'cards' ? 'cards' : 'typed',
     permalink: h.permalink ?? '',
     createdAt: Number(h.createdAt ?? 0),
-    duels: Number(h.duels ?? 0),
-    wins: Number(h.wins ?? 0),
     disqualified: h.disqualified === '1',
   };
 };
 
 const entryHex = (e: Entry, plate: Plate): string => e.hex ?? plate.featured.toUpperCase();
 
-export const myNameOf = (e: Entry, plate: Plate): MyName => ({
+/** Your name, and whether it holds its colour's crown. */
+export const myNameOf = async (e: Entry, plate: Plate): Promise<MyName> => ({
   name: e.text,
   hex: entryHex(e, plate),
   permalink: e.permalink,
   source: e.source,
-  wins: e.wins,
-  duels: e.duels,
-});
+  crowned: (await crownFor(entryHex(e, plate)))?.commentId === e.commentId,
+})
 
 /** The player's name on a plate, or null. */
 export const myEntry = async (n: number, userId: string): Promise<Entry | null> => {
@@ -121,7 +115,7 @@ const publicCrown = (c: CrownRecord): CrownedName => ({
 export const crownFor = async (hex: string): Promise<CrownRecord | null> =>
   parseCrown(await redis.hGet(keys.crowned, colourId(hex)));
 
-/** Every crown, for the duels' fill-in names. */
+/** Every crown. */
 export const allCrowns = async (): Promise<CrownRecord[]> =>
   Object.values(await redis.hGetAll(keys.crowned))
     .map(parseCrown)
@@ -285,13 +279,12 @@ export const suggestName = async (
     source,
     permalink: comment.permalink,
     createdAt: String(createdAt),
-    duels: '0',
-    wins: '0',
   });
   await redis.zAdd(keys.names(n), { member: comment.id, score: createdAt });
   await redis.zAdd(keys.namesFor(n, colour), { member: comment.id, score: createdAt });
   await redis.hSet(keys.nameUsers(n), { [user.userId]: comment.id });
   await redis.hSet(keys.nameNorm(n, colour), { [check.norm]: comment.id });
+  await bumpNamer(user.userId, 1);
   const entry = await readEntry(comment.id);
   if (entry === null) throw new Error(`Name ${comment.id} vanished`);
   return { status: 'posted', asApp: posted.asApp, entry };
@@ -320,23 +313,9 @@ const scoreEntries = async (port: CommentPort, ids: readonly string[]): Promise<
   return out;
 };
 
-const winRate = (e: Entry): number => (e.duels === 0 ? 0 : e.wins / e.duels);
-
-/**
- * The crowning order (PLAN §9.42, decided 17 Nov): names with at least
- * `CROWN_MIN_DUELS` duels first, by win rate, comment score breaking ties;
- * then the rest by comment score. Earliest wins any tie left.
- */
-export const crownOrder = (a: Scored, b: Scored): number => {
-  const qa = a.duels >= CROWN_MIN_DUELS;
-  const qb = b.duels >= CROWN_MIN_DUELS;
-  if (qa !== qb) return qa ? -1 : 1;
-  if (qa) {
-    const byRate = winRate(b) - winRate(a);
-    if (byRate !== 0) return byRate;
-  }
-  return b.votes - a.votes || a.createdAt - b.createdAt;
-};
+/** The crowning order: most upvoted first, earliest on ties. */
+export const crownOrder = (a: Scored, b: Scored): number =>
+  b.votes - a.votes || a.createdAt - b.createdAt;
 
 export type TallyResult = { crowned: CrownedName[]; already: number };
 
@@ -377,26 +356,6 @@ export const tallyClosed = async (
   return { ...(await tallyNames(port, plate)), plate: n };
 };
 
-// ---------------------------------------------------------------- duels
-
-/** One duel judged: both sides' counts, and the winner's namer's board. */
-export const countDuel = async (winnerId: string, loserId: string): Promise<void> => {
-  const sides: [string, boolean][] = [
-    [winnerId, true],
-    [loserId, false],
-  ];
-  for (const [id, won] of sides) {
-    if (!id.startsWith('t1_')) continue;
-    const e = await readEntry(id);
-    if (e === null) continue;
-    await redis.hIncrBy(keys.name(id), 'duels', 1);
-    if (won) {
-      await redis.hIncrBy(keys.name(id), 'wins', 1);
-      if (!e.disqualified) await bumpNamer(e.userId, 1);
-    }
-  }
-};
-
 // ---------------------------------------------------------------- moderation
 
 export type ModResult = { status: 'done'; name: string; plate: number } | { status: 'not-a-name' };
@@ -411,7 +370,7 @@ export const crownByMod = async (
   if (e === null || plate === null) return { status: 'not-a-name' };
   if (e.disqualified) {
     await redis.hDel(keys.name(commentId), ['disqualified']);
-    await bumpNamer(e.userId, e.wins);
+    await bumpNamer(e.userId, 1);
   }
   await writeCrown(plate, { ...e, disqualified: false }, true);
   return { status: 'done', name: e.text, plate: plate.number };
@@ -424,8 +383,8 @@ const hexOf = async (e: Entry): Promise<string> => {
 };
 
 /**
- * "Disqualify this colour name": out of the duels and the tally, its duel
- * wins off the Namers board, and its crown, if it had one, withdrawn. The
+ * "Disqualify this colour name": out of the tally and off the Namers
+ * board, and its crown, if it had one, withdrawn. The
  * comment itself stays on Reddit (removing it is the moderator's ordinary
  * tool). The player's one name for the plate stays used.
  */
@@ -434,7 +393,7 @@ export const disqualify = async (commentId: string): Promise<ModResult> => {
   if (e === null || !Number.isInteger(e.plate)) return { status: 'not-a-name' };
   if (!e.disqualified) {
     await redis.hSet(keys.name(commentId), { disqualified: '1' });
-    await bumpNamer(e.userId, -e.wins);
+    await bumpNamer(e.userId, -1);
   }
   await uncrown(await hexOf(e), commentId);
   return { status: 'done', name: e.text, plate: e.plate };
@@ -443,9 +402,7 @@ export const disqualify = async (commentId: string): Promise<ModResult> => {
 /**
  * `onCommentDelete`: the author deleted it, or a moderator removed it. The
  * entry goes entirely, text included (Devvit rules: delete the content,
- * ids may stay), so the player may name again and the name is free. Pair
- * counters keep only ids, and duels resolve names at read time, so a
- * deleted name drops out of them too.
+ * ids may stay), so the player may name again and the name is free.
  */
 export const removeName = async (commentId: string): Promise<boolean> => {
   const e = await readEntry(commentId);
@@ -464,7 +421,7 @@ export const removeName = async (commentId: string): Promise<boolean> => {
       if ((await redis.hGet(key, norm)) === commentId) await redis.hDel(key, [norm]);
     }
   }
-  if (!e.disqualified) await bumpNamer(e.userId, -e.wins);
+  if (!e.disqualified) await bumpNamer(e.userId, -1);
   await uncrown(hex, commentId);
   const legacy = await legacyCrown(n);
   if (legacy?.commentId === commentId) await redis.hDel(keys.named, [String(n)]);

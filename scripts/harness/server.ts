@@ -22,12 +22,11 @@ import {
   tipKindFor,
   type AtlasResponse,
   type CourtView,
-  type DuelView,
   type MyName,
   type RunView,
   type StoredPick,
 } from '../../src/shared/api';
-import { DUELS_PER_PLATE, plateColours } from '../../src/shared/court';
+import { plateColours } from '../../src/shared/court';
 import { cardName, drawHand } from '../../src/shared/deck';
 import type { Plate } from '../../src/shared/types';
 
@@ -48,35 +47,13 @@ let picks: StoredPick[] = [];
 let tips = new Set<string>();
 let started = false;
 
-// Name Court (M8b): one fake player's spin, hand, name and duels.
+// Name Court (M8b): one fake player's spin, hand and name.
 const USER = 't2_harness';
 let colour: string | null = null;
 let redrawn = false;
 let mine: MyName | null = null;
-let votes: (0 | 1)[] = [];
-/** Long names on purpose: the duel buttons must keep them on one line. */
-const DUEL_NAMES: [string, string | null, string, string | null][] = [
-  ['Questionable Screensaver', 'gouache_gal', 'Sage Mist', null],
-  ['Cursed Tuesday', 'teal_deer', 'Feral Pistachio', 'pistachio_enjoyer'],
-  ['Damp Sock', 'moss_and_moths', 'Lukewarm Toast', 'sleepy_owl'],
-];
-
 const court = (): CourtView => {
   const colours = plateColours(plate);
-  const duels: DuelView[] = [];
-  for (let k = 0; k < Math.min(DUELS_PER_PLATE, votes.length + 1); k++) {
-    const [a, by, b, byB] = DUEL_NAMES[k] ?? ['Cosy Moth', null, 'Sage Mist', null];
-    const vote = votes[k] ?? null;
-    duels.push({
-      hex: colours[(k * 4 + 1) % colours.length] ?? plate.featured,
-      sides: [
-        { name: a, by },
-        { name: b, by: byB },
-      ],
-      vote,
-      agreement: vote === null ? null : k === 0 ? { agreed: 0, others: 0 } : { agreed: 7, others: 11 },
-    });
-  }
   return {
     type: 'court',
     plate: plate.number,
@@ -86,8 +63,6 @@ const court = (): CourtView => {
     draw: redrawn ? 1 : 0,
     hand: colour === null ? [] : drawHand(plate.number, USER, redrawn ? 1 : 0),
     mine,
-    duels,
-    duelsMax: DUELS_PER_PLATE,
   };
 };
 
@@ -163,8 +138,7 @@ const api = (path: string, body: unknown): unknown => {
         hex: '#B5A0C8',
         permalink: '/r/Culori_dev/comments/x/_/y/',
         source: 'cards',
-        wins: 9,
-        duels: 12,
+        crowned: true,
       },
     };
   if (path === '/api/court') return court();
@@ -187,16 +161,9 @@ const api = (path: string, body: unknown): unknown => {
       hex: colour ?? plate.featured,
       permalink: '/r/Culori_dev/comments/x/_/z/',
       source: field(body, 'source') === 'typed' ? 'typed' : 'cards',
-      wins: 0,
-      duels: 0,
+      crowned: false,
     };
     return { type: 'court-name', status: 'posted', asApp: false, court: court() };
-  }
-  if (path === '/api/court/vote') {
-    const k = field(body, 'duel');
-    const pick = field(body, 'pick');
-    if (k === votes.length && (pick === 0 || pick === 1)) votes = [...votes, pick];
-    return court();
   }
   if (path === '/api/atlas') return atlas();
   if (path === '/api/run/start') {
@@ -246,8 +213,8 @@ const api = (path: string, body: unknown): unknown => {
       weekPlates: 1,
       of: 3,
       rows: [
-        { name: 'gouache_gal', avatar: null, disc: '#C58A6B', streak: 4, rank: 1, points: 3, ms: 0, plays: 41 },
-        { name: 'a_very_long_username_indeed', avatar: null, disc: '#6B9AC5', streak: 0, rank: 2, points: 1, ms: 0, plays: 17 },
+        { name: 'gouache_gal', avatar: null, disc: '#C58A6B', streak: 4, rank: 1, points: 3, ms: 0, plays: 11 },
+        { name: 'a_very_long_username_indeed', avatar: null, disc: '#6B9AC5', streak: 0, rank: 2, points: 1, ms: 0, plays: 7 },
         { name: 'teal_deer', avatar: null, disc: '#7BC5A0', streak: 12, rank: 3, points: 0, ms: 0, plays: 1 },
       ],
       fastest: null,
@@ -282,7 +249,6 @@ createServer((req, res) => {
     colour = null;
     redrawn = false;
     mine = null;
-    votes = [];
     res.end('ok');
     return;
   }

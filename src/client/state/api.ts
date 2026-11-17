@@ -86,8 +86,6 @@ export const api = {
   redraw: () => call<CourtView>('/api/court/redraw', {}),
   nameColour: (req: CourtNameRequest) =>
     call<CourtNameResponse>('/api/court/name', req),
-  vote: (duel: number, pick: 0 | 1) =>
-    call<CourtView>('/api/court/vote', { duel, pick }),
   atlas: () => call<AtlasResponse>('/api/atlas'),
   share: (message: string) => call<ShareResponse>('/api/share', { message }),
 };

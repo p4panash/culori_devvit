@@ -3,8 +3,8 @@
 // For every size, theme and motion setting it plays a whole plate and checks,
 // at the start screen, each round, each feedback beat and the result card:
 // no page scroll, text at least 14 px, button labels on one line. Then
-// Name Court (spin, hand, two cards picked, each duel before and after the
-// vote, the summary), the Colour Atlas and the Namers tab (M8b).
+// Name Court (spin, landed, hand, two cards picked, posted), the Colour
+// Atlas and the Namers tab (M8b).
 // Screenshots go to dist/layout/. Exit code 1 on any failure.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -144,13 +144,16 @@ for (const size of SIZES) {
         return true;
       };
 
-      // Name Court (M8b): spin, hand, post, three duels, summary.
+      // Name Court (M8b): spin, landed, hand, two cards picked, posted.
       await page.click('.act-name');
       await wait(400);
       if (await need('.ct-spin', 'Name Court did not open on the spin')) {
         await check('court-spin', true);
         await page.click('.ct-spin .ct-go');
-        await wait(motion === 'reduce' ? 300 : 1700);
+        // Landed: the marker on the dot, the centre filled, before the hand.
+        await wait(motion === 'reduce' ? 120 : 1450);
+        await check('court-landed', true);
+        await wait(motion === 'reduce' ? 400 : 700);
       }
       if (await need('.ct-hand', 'the spin did not deal a hand')) {
         await check('court-hand', true);
@@ -165,18 +168,7 @@ for (const size of SIZES) {
         await page.click('.ct-hand .ct-go');
         await wait(600);
       }
-      for (let k = 1; k <= 3; k++) {
-        if (!(await need('.ct-duel', `duel ${k} did not show`))) break;
-        await check(`duel${k}`, k === 1);
-        await page.click('.ct-side');
-        await wait(400);
-        await check(`duel${k}-voted`, k <= 2);
-        if ((await page.$eval('.ct-agree', (e) => e.textContent.trim())) === '')
-          failures.push(`${tag}: duel ${k} showed no agreement`);
-        await page.click('.ct-duel .ct-go');
-        await wait(400);
-      }
-      if (await need('.ct-done', 'no summary after three duels')) await check('court-done', true);
+      if (await need('.ct-done', 'no posted screen after Comment')) await check('court-posted', true);
       await page.click('[aria-label="Close Name Court"]');
       await wait(300);
 

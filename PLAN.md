@@ -1439,3 +1439,13 @@ Built, in four commits: the deck (`shared/deck.ts`, 150 adjectives and 150 nouns
 | Comment as u/you | Reddit's consent prompt appears on the first post; the comment is yours (or credited, before approval) and names the hex |
 | Duels with two accounts | Your name appears in the other account's duels right away; the second judge of a pair sees a percentage |
 | Rollover | After 09:00 UTC the colours you named appear in the Atlas, and the start screen shows "Your … won N of M duels" |
+
+### 9.44 Play-test feedback on Name Court (17 Nov 2026)
+
+| Feedback | Decision and what was built |
+|---|---|
+| The spin's wheel should look like the ring in a round's reveal | The spin is now the game's own hue ring: the painted band (`RingBand`, L 0.74, C 0.12), today's unnamed colours as glowing dots at their own hues, and a marker that runs about two turns round the band and stops on the chosen dot; the centre then fills with that colour like the pick disc. Reduced motion: the marker jumps |
+| On desktop the wheel was a little oval | The old wheel was a CSS box sized by `height: 100%` plus `aspect-ratio`, which some engines stretch. The new one is an SVG with a square viewBox, sized with container units to the smaller side of its box, so it is a circle in every frame |
+| "Why so complicated" (naming started from a friend saying this) | **Duels dropped.** Naming is spin, two cards, Comment as u/you: four taps. Crowning goes back to comment upvotes (most upvoted per colour, earliest on ties). Gone: `pair:*` keys, the duel fields on `name:{id}`, `/api/court/vote`, the `duel_vote` journey, "N% agreed with you", "Your X won N of M duels". The spin, cards, per-colour crowns, Atlas and Namers tab stay. Namers ranks by crowns, then names posted. §9.42's step 4 and step 5's formula are superseded |
+| Naming isn't incentivised: a player doesn't know they'll be rewarded | The result card button says the prize: a gold crown and **Name a colour, win a crown** ("Name it, win a crown" on posts 340 px wide and under). After posting: "The most upvoted name for this colour is crowned at 09:00 UTC and goes in the Colour Atlas with your name". Next day, if crowned, the start screen says "Your *X* was crowned" |
+| At least 15 rounds | **16 rounds: +2 match, +2 harmony**, a 4×4 grid. See §9.45 |

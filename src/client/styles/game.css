@@ -1781,11 +1781,13 @@ button:focus-visible {
 }
 
 /* ---------------------------------------------------------------- M8b:
-   Name Court (spin, hand, duels), the Colour Atlas (PLAN §9.42, §9.43).
+   Name Court (spin, hand, posted), the Colour Atlas (PLAN §9.42–§9.44).
    Every button label stays on one line. */
-.act-wheel {
-  background: var(--w);
-  box-shadow: none;
+.act-crown {
+  width: 20px;
+  height: 14px;
+  flex: none;
+  fill: var(--medal-1);
 }
 .hello-record {
   margin-top: -2px;
@@ -1831,42 +1833,36 @@ button:focus-visible {
   font-size: 14px;
 }
 
-/* Spin: a ring of today's unnamed colours under a pointer. */
+/* Spin: today's unnamed colours on the hue ring (as in a round's reveal),
+   and a marker that runs round to one of them. */
 .ct-spin {
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   align-content: stretch;
 }
-.ct-wheel-box {
-  position: relative;
+.ct-ring-box {
+  display: grid;
+  place-items: center;
+  width: 100%;
   height: 100%;
-  min-height: 96px;
-  max-height: 240px;
-  aspect-ratio: 1;
+  min-height: 120px;
+  max-height: 260px;
+  container-type: size;
 }
-.ct-wheel {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  -webkit-mask: radial-gradient(circle, transparent 46%, #000 47%);
-  mask: radial-gradient(circle, transparent 46%, #000 47%);
-  transition: transform 1200ms cubic-bezier(0.15, 0.75, 0.2, 1);
+/* The smaller side of the box, minus room for the dots' halos. */
+.ct-ring-box .ring {
+  width: calc(min(100cqw, 100cqh) - 12px);
+  height: calc(min(100cqw, 100cqh) - 12px);
 }
-.ct-pointer {
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  z-index: 1;
-  width: 0;
-  height: 0;
-  border-inline: 9px solid transparent;
-  border-top: 14px solid var(--ink);
-  translate: -50% 0;
+.ct-marker {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
 }
 .ct-hub {
-  position: absolute;
-  inset: 30%;
-  border: 1px dashed var(--hairline);
-  border-radius: 50%;
+  fill: none;
+  stroke: var(--hairline);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
 }
 
 /* Hand: the colour, the name so far, five cards and the blank. */
@@ -1969,17 +1965,7 @@ button:focus-visible {
 .lb-tab-short {
   display: none;
 }
-.ct-links {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-}
-.ct-links .more {
-  min-height: 32px;
-  padding: 0 10px;
-  font-size: 14px;
-}
-.ct-links .more:disabled {
+.ct-skip:disabled {
   opacity: 0.45;
 }
 @container app (max-width: 340px) {
@@ -1997,104 +1983,14 @@ button:focus-visible {
   }
 }
 
-/* Duels: the colour, two names, the agreement. */
-.ct-duel {
-  grid-template-rows: auto minmax(40px, 1fr) auto auto auto auto;
-  align-content: stretch;
-  justify-items: stretch;
-}
-.ct-step {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 14px;
-  font-weight: 700;
-}
-.ct-swatch {
-  min-height: 0;
-  border-radius: 14px;
-  background: var(--c);
-  box-shadow: 0 0 24px -6px var(--c);
-  animation: ct-pop 360ms cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
-}
-.ct-ask {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-}
-.ct-sides {
-  display: grid;
-  gap: 8px;
-}
-.ct-side {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-  min-height: 54px;
-  padding: 6px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  background: var(--ground-tray);
-  color: var(--ink);
-  transition:
-    opacity 200ms,
-    border-color 200ms;
-}
-.ct-side:disabled {
-  cursor: default;
-}
-.ct-side[aria-pressed='true'] {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
-}
-.ct-side[data-other='1'] {
-  opacity: 0.5;
-}
-.ct-side-name {
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: 18px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ct-side-by {
-  overflow: hidden;
-  color: var(--ink-2);
-  font-size: 14px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ct-agree {
-  min-height: 1.4em;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  animation: ct-pop 300ms ease-out;
-}
 .ct-big {
   margin: 0;
   font-family: var(--font-display);
   font-size: 26px;
 }
-@container app (min-width: 600px) {
-  /* Wide: the colour on the left, the duel centred on the right. */
-  .ct-duel {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr repeat(5, auto) 1fr;
-    column-gap: 20px;
-    width: min(100%, 720px);
-  }
-  .ct-duel > * {
-    grid-column: 2;
-  }
-  .ct-duel > .ct-swatch {
-    grid-column: 1;
-    grid-row: 1 / -1;
-  }
-  .ct-duel > .ct-step { grid-row: 2; }
-  .ct-duel > .ct-ask { grid-row: 3; }
-  .ct-duel > .ct-sides { grid-row: 4; }
-  .ct-duel > .ct-agree { grid-row: 5; }
-  .ct-duel > .ct-go { grid-row: 6; }
+.ct-dot-big {
+  width: 64px;
+  height: 64px;
 }
 @keyframes ct-pop {
   from { opacity: 0; scale: 0.9; }
@@ -2171,13 +2067,8 @@ button:focus-visible {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-wheel {
-    transition: none;
-  }
   .ct-card,
   .ct-dot,
-  .ct-swatch,
-  .ct-agree,
   .atlas-row {
     animation: just-fade 200ms ease-out;
   }

@@ -66,8 +66,8 @@ export type TrophySlot = {
 export type TrophiesResponse = { type: 'trophies'; slots: TrophySlot[] };
 
 /**
- * `namers` (M8b): ranked by crowned names, then duel wins. Its rows carry
- * crowns in `points` and duel wins in `plays`; `ms` is 0.
+ * `namers` (M8b): ranked by crowned names, then names posted. Its rows
+ * carry crowns in `points` and names posted in `plays`; `ms` is 0.
  */
 export type BoardTab = 'today' | 'week' | 'all' | 'namers';
 
@@ -145,7 +145,7 @@ export type InitResponse =
       yesterday: CrownedName | null;
       /** This player's share comment on this plate, if already shared. */
       shared: string | null;
-      /** This player's name on the previous plate and its duels (M8b). */
+      /** This player's name on the previous plate (M8b). */
       lastName: MyName | null;
     }
   | { type: 'init'; status: 'no-plate'; postId: string };
@@ -205,40 +205,19 @@ export type CrownedName = {
 
 // ---------------------------------------------------------------- M8b
 
-/** One side of a duel: a player's name, or a palette or crowned name. */
-export type DuelSide = {
-  name: string;
-  /** The namer, or null for a palette name. */
-  by: string | null;
-};
-
-/**
- * Others who judged the same pair before you: how many, and how many of
- * them picked what you picked ("68% agreed with you", PLAN §9.42).
- */
-export type Agreement = { agreed: number; others: number };
-
-export type DuelView = {
-  hex: string;
-  sides: [DuelSide, DuelSide];
-  /** The side you picked, once voted. */
-  vote: 0 | 1 | null;
-  agreement: Agreement | null;
-};
-
-/** Your name on a plate, with its duel record so far. */
+/** Your name on a plate. */
 export type MyName = {
   name: string;
   hex: string;
   permalink: string;
   source: NameSource;
-  wins: number;
-  duels: number;
+  /** It holds its colour's crown. */
+  crowned: boolean;
 };
 
 export type NameSource = 'cards' | 'typed';
 
-/** Name Court on this plate, for this player (PLAN §9.42). */
+/** Name Court on this plate, for this player (PLAN §9.42, §9.44). */
 export type CourtView = {
   type: 'court';
   plate: number;
@@ -253,10 +232,6 @@ export type CourtView = {
   /** Five cards once spun, empty before. */
   hand: Card[];
   mine: MyName | null;
-  /** Duels served so far, oldest first; the last may wait for your vote. */
-  duels: DuelView[];
-  /** Duels per player per plate. */
-  duelsMax: number;
 };
 
 export type CourtNameRequest =
@@ -266,8 +241,6 @@ export type CourtNameRequest =
 export type CourtNameResponse =
   | { type: 'court-name'; status: 'posted'; court: CourtView; asApp: boolean }
   | { type: 'court-name'; status: 'rejected'; message: string };
-
-export type DuelVoteRequest = { duel: number; pick: 0 | 1 };
 
 export type AtlasEntry = {
   hex: string;

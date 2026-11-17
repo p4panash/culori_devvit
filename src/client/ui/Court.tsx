@@ -1,51 +1,66 @@
 /**
- * Name Court (PLAN §9.42, §9.43): the one naming step on the result card.
+ * Name Court (PLAN §9.42–§9.44): the one naming step on the result card.
  *
- * 1. Spin: the wheel of today's colours with no crowned name turns and
- *    lands on one (reduced motion: it is simply there).
+ * 1. Spin: today's colours with no crowned name sit on the hue ring; a
+ *    marker runs round it and stops on one (reduced motion: it jumps).
  * 2. Hand: five word cards; tap two to make the name, adjective first. One
  *    redraw. The blank card types a name in Reddit's own form instead.
  * 3. Comment as u/you: the name posts as a comment by the player. The
- *    label and the line above it say so before anything is posted.
- * 4. Three duels, "Which fits?", each answered with the share of earlier
- *    judges who agreed. Open to everyone who finished: "Skip to duels"
- *    leaves naming out (Devvit's rules: commenting never gates anything).
+ *    label and the line above it say so before anything is posted. The
+ *    most upvoted name per colour is crowned at 09:00 UTC.
  */
-import { useEffect, useRef, useState } from 'react';
-import type { CourtView, DuelView } from '../../shared/api';
-import { agreementText } from '../../shared/court';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CourtView } from '../../shared/api';
+import { hexToOklch } from '../../shared/color/oklab';
+import { CENTRE, DISC_R, DOT_R, ringPoint } from '../../shared/wheel';
 import { cardName, type Card } from '../../shared/deck';
 import { NAME_ERRORS, NAME_MAX, checkName } from '../../shared/names';
 import { api } from '../state/api';
-import { askText, askToPostAsUser, toast } from '../state/devvit';
+import { askText, askToPostAsUser, openPermalink, toast } from '../state/devvit';
 import { journeyTap } from '../state/journeys';
 import { reducedMotion, wait } from './motion';
+import { Dot, PickDisc, RingBand, RingSvg } from './HueRing';
 import { CloseIcon } from './RunHeader';
+import { ringSegments } from './segments';
 
-/** The spin's turn, short (§9.42). */
+/** The spin's travel, short (§9.42). */
 const SPIN_MS = 1200;
-const TURNS = 3;
+/** Whole turns the marker makes before it settles. */
+const TURNS = 2;
+/** The ring the colours sit on: mid lightness and chroma, like a round's. */
+const SPIN_RING = { l: 0.74, c: 0.12 };
+const GLOW = 'ct-glow';
 
-const wheelOf = (hexes: readonly string[]): string => {
-  const step = 360 / Math.max(1, hexes.length);
-  return `conic-gradient(${hexes.map((h, i) => `${h} ${i * step}deg ${(i + 1) * step}deg`).join(', ')})`;
-};
+const hueOf = (hex: string): number => hexToOklch(hex).h;
 
-/** The rotation that brings colour `i` of `n` under the pointer at the top. */
-const landing = (i: number, n: number): number => TURNS * 360 + 360 - ((i + 0.5) * 360) / n;
-
-const Spin = ({
-  court,
-  onLanded,
-  onSkip,
-}: {
-  court: CourtView;
-  onLanded: (c: CourtView) => void;
-  onSkip: () => void;
-}) => {
-  const [turn, setTurn] = useState(0);
+/**
+ * Today's unnamed colours as dots on the hue ring, at their own hues, as in
+ * a harmony round's reveal. The spin is a marker travelling clockwise
+ * (falling hue) round the band and stopping on the chosen dot; the centre
+ * then fills with that colour. An SVG with a square viewBox, so it stays a
+ * circle in every frame.
+ */
+const Spin = ({ court, onLanded }: { court: CourtView; onLanded: (c: CourtView) => void }) => {
+  const [marker, setMarker] = useState<number | null>(null);
+  const [landed, setLanded] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const segments = useMemo(() => ringSegments(SPIN_RING), []);
   const stops = court.nameable;
+
+  const travel = (to: number) =>
+    new Promise<void>((done) => {
+      const from = to + TURNS * 360 + 120;
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / SPIN_MS);
+        const ease = 1 - (1 - t) ** 3;
+        setMarker(from + (to - from) * ease);
+        if (t < 1) requestAnimationFrame(step);
+        else done();
+      };
+      requestAnimationFrame(step);
+    });
+
   const spin = async () => {
     journeyTap('name_spin');
     setBusy(true);
@@ -55,30 +70,46 @@ const Spin = ({
       toast(res.status === 0 ? 'Could not reach Reddit; try again' : res.message);
       return;
     }
-    const i = res.data.colour === null ? -1 : stops.indexOf(res.data.colour);
-    if (i >= 0 && !reducedMotion()) {
-      setTurn(landing(i, stops.length));
-      await wait(SPIN_MS + 150);
+    const hex = res.data.colour;
+    if (hex !== null) {
+      if (!reducedMotion()) await travel(hueOf(hex));
+      else setMarker(hueOf(hex));
+      setLanded(hex);
+      await wait(reducedMotion() ? 300 : 650);
     }
     onLanded(res.data);
   };
+
+  const at = marker === null ? null : ringPoint(marker);
   return (
     <div className="ct-body ct-spin">
       <p className="ct-lede">Spin for one of today’s colours that has no name yet.</p>
-      <div className="ct-wheel-box">
-        <span className="ct-pointer" aria-hidden="true" />
-        <div
-          className="ct-wheel"
-          aria-hidden="true"
-          style={{ background: wheelOf(stops), transform: `rotate(${turn}deg)` }}
-        />
-        <span className="ct-hub" aria-hidden="true" />
+      <div className="ct-ring-box">
+        <RingSvg ref={null} glow={GLOW} label="Today’s colours with no name yet">
+          <RingBand segments={segments} fog={null} lit />
+          <g className="dots">
+            {stops.map((hex) => (
+              <Dot
+                key={hex}
+                hue={hueOf(hex)}
+                hex={hex}
+                glow={GLOW}
+                {...(landed === hex ? { className: 'is-placed' } : {})}
+              />
+            ))}
+          </g>
+          {at === null ? null : (
+            <circle className="ct-marker" cx={at.x} cy={at.y} r={DOT_R + 5} />
+          )}
+          {landed === null ? (
+            <circle className="ct-hub" cx={CENTRE} cy={CENTRE} r={DISC_R} />
+          ) : (
+            <PickDisc disc={{ kind: 'one', hex: landed }} labelSize={14} />
+          )}
+        </RingSvg>
       </div>
       <button className="act act-primary ct-go" type="button" disabled={busy} onClick={() => void spin()}>
         Spin
-      </button>
-      <button className="more ct-skip" type="button" disabled={busy} onClick={onSkip}>
-        Skip to the duels
       </button>
     </div>
   );
@@ -88,12 +119,10 @@ const Hand = ({
   court,
   username,
   onChange,
-  onSkip,
 }: {
   court: CourtView;
   username: string;
   onChange: (c: CourtView) => void;
-  onSkip: () => void;
 }) => {
   const [picked, setPicked] = useState<Card[]>([]);
   const [busy, setBusy] = useState(false);
@@ -220,100 +249,41 @@ const Hand = ({
       >
         Comment as u/{username}
       </button>
-      <div className="ct-links">
-        <button className="more" type="button" disabled={busy || court.draw > 0} onClick={() => void redraw()}>
-          {court.draw > 0 ? 'Redrawn' : 'Redraw once'}
-        </button>
-        <button className="more" type="button" onClick={onSkip}>
-          Skip to the duels
-        </button>
-      </div>
+      <button className="more ct-skip" type="button" disabled={busy || court.draw > 0} onClick={() => void redraw()}>
+        {court.draw > 0 ? 'Redrawn' : 'Redraw once'}
+      </button>
     </div>
   );
 };
 
-const DuelCard = ({ d, busy, onVote }: { d: DuelView; busy: boolean; onVote: (pick: 0 | 1) => void }) => (
-  <>
-    <div className="ct-swatch" style={{ '--c': d.hex }} aria-label={`The colour ${d.hex}`} />
-    <p className="ct-ask">Which fits?</p>
-    <div className="ct-sides">
-      {d.sides.map((s, i) => (
-        <button
-          key={i}
-          className="ct-side"
-          type="button"
-          aria-pressed={d.vote === i}
-          data-other={d.vote !== null && d.vote !== i ? '1' : '0'}
-          disabled={busy || d.vote !== null}
-          onClick={() => onVote(i === 0 ? 0 : 1)}
-        >
-          <span className="ct-side-name">{s.name}</span>
-          <span className="ct-side-by">{s.by === null ? 'Palette name' : `u/${s.by}`}</span>
-        </button>
-      ))}
-    </div>
-  </>
-);
-
-const Duels = ({ court, onChange, onClose }: { court: CourtView; onChange: (c: CourtView) => void; onClose: () => void }) => {
-  const firstOpen = court.duels.findIndex((d) => d.vote === null);
-  const [pos, setPos] = useState(firstOpen === -1 ? court.duels.length : firstOpen);
-  const [busy, setBusy] = useState(false);
-  const d = court.duels[pos];
+/** After posting, or when there is nothing left to name. */
+const Done = ({ court, onClose }: { court: CourtView; onClose: () => void }) => {
   const mine = court.mine;
-
-  const vote = async (pick: 0 | 1) => {
-    journeyTap('duel_vote', `d${pos + 1}`);
-    setBusy(true);
-    const res = await api.vote(pos, pick);
-    setBusy(false);
-    if (res.ok) onChange(res.data);
-    else toast(res.status === 0 ? 'Could not reach Reddit; try again' : res.message);
-  };
-
-  if (d !== undefined) {
-    const last = pos + 1 >= court.duelsMax;
+  if (mine === null) {
     return (
-      <div className="ct-body ct-duel">
-        <p className="ct-step">
-          Duel {pos + 1} of {court.duelsMax}
+      <div className="ct-body ct-done">
+        <p className="ct-lede">
+          {!court.open ? NAME_ERRORS.closed : 'Every colour today already has a name. See them in the Colour Atlas.'}
         </p>
-        <DuelCard d={d} busy={busy} onVote={(p) => void vote(p)} />
-        <p className="ct-agree" aria-live="polite">
-          {d.agreement === null ? ' ' : agreementText(d.agreement)}
-        </p>
-        <button
-          className="act act-primary ct-go"
-          type="button"
-          disabled={d.vote === null}
-          onClick={() => setPos(pos + 1)}
-        >
-          {last ? 'Done' : 'Next duel'}
+        <button className="act ct-go" type="button" onClick={onClose}>
+          Close
         </button>
       </div>
     );
   }
-
-  const judged = court.duels.filter((x) => x.vote !== null).length;
-  const done = judged >= court.duelsMax;
   return (
     <div className="ct-body ct-done">
-      <p className="ct-big">{done ? 'Duels judged' : court.open ? 'No duels yet' : 'Closed'}</p>
+      <span className="ct-dot ct-dot-big" style={{ '--c': mine.hex }} aria-hidden="true" />
+      <p className="ct-big">{mine.name}</p>
       <p className="ct-lede">
-        {!done && court.open ? (
-          'Nobody else has a name in yet. Try again later.'
-        ) : !done ? (
-          NAME_ERRORS.closed
-        ) : mine === null ? (
-          'Thanks. Names are crowned at 09:00 UTC; see them in the Colour Atlas.'
-        ) : (
-          <>
-            Your <em>{mine.name}</em> is in other players’ duels now. Its record shows on
-            tomorrow’s start screen.
-          </>
-        )}
+        {mine.crowned
+          ? 'Crowned. It is in the Colour Atlas with your name.'
+          : 'Posted as your comment. The most upvoted name for this colour is crowned at 09:00 UTC and goes in the Colour Atlas with your name.'}
       </p>
-      <button className="act ct-go" type="button" onClick={onClose}>
+      <button className="act act-primary ct-go" type="button" onClick={() => openPermalink(mine.permalink)}>
+        See your comment
+      </button>
+      <button className="more ct-skip" type="button" onClick={onClose}>
         Close
       </button>
     </div>
@@ -323,7 +293,6 @@ const Duels = ({ court, onChange, onClose }: { court: CourtView; onChange: (c: C
 export const Court = ({ username, onClose }: { username: string; onClose: () => void }) => {
   const [court, setCourt] = useState<CourtView | null>(null);
   const [failed, setFailed] = useState(false);
-  const [skipped, setSkipped] = useState(false);
   const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -338,9 +307,8 @@ export const Court = ({ username, onClose }: { username: string; onClose: () => 
     };
   }, []);
 
-  const naming =
-    court !== null && court.open && court.mine === null && !skipped && court.nameable.length > 0;
-  const phase = court === null ? 'loading' : !naming ? 'duels' : court.colour === null ? 'spin' : 'hand';
+  const naming = court !== null && court.open && court.mine === null && court.nameable.length > 0;
+  const phase = court === null ? 'loading' : !naming ? 'done' : court.colour === null ? 'spin' : 'hand';
 
   useEffect(() => {
     if (reducedMotion() || phase === 'loading') return;
@@ -366,11 +334,11 @@ export const Court = ({ username, onClose }: { username: string; onClose: () => 
         {court === null ? (
           <p className="ct-lede ct-body">{failed ? 'Could not open Name Court' : 'Loading…'}</p>
         ) : phase === 'spin' ? (
-          <Spin court={court} onLanded={setCourt} onSkip={() => setSkipped(true)} />
+          <Spin court={court} onLanded={setCourt} />
         ) : phase === 'hand' ? (
-          <Hand court={court} username={username} onChange={setCourt} onSkip={() => setSkipped(true)} />
+          <Hand court={court} username={username} onChange={setCourt} />
         ) : (
-          <Duels court={court} onChange={setCourt} onClose={onClose} />
+          <Done court={court} onClose={onClose} />
         )}
       </div>
     </div>

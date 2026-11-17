@@ -3,6 +3,7 @@
  * the whole plate, answers included, so feedback is instant; the server keeps
  * its own copy and re-scores every run from it.
  */
+import type { Card } from './deck';
 import type { Plate, Round, Shape } from './types';
 
 /**
@@ -64,7 +65,11 @@ export type TrophySlot = {
 
 export type TrophiesResponse = { type: 'trophies'; slots: TrophySlot[] };
 
-export type BoardTab = 'today' | 'week' | 'all';
+/**
+ * `namers` (M8b): ranked by crowned names, then duel wins. Its rows carry
+ * crowns in `points` and duel wins in `plays`; `ms` is 0.
+ */
+export type BoardTab = 'today' | 'week' | 'all' | 'namers';
 
 export type BoardPlayer = {
   name: string;
@@ -140,6 +145,8 @@ export type InitResponse =
       yesterday: CrownedName | null;
       /** This player's share comment on this plate, if already shared. */
       shared: string | null;
+      /** This player's name on the previous plate and its duels (M8b). */
+      lastName: MyName | null;
     }
   | { type: 'init'; status: 'no-plate'; postId: string };
 
@@ -192,41 +199,86 @@ export type CrownedName = {
   commentId: string;
   /** Set by a moderator's "Crown this colour name" rather than the tally. */
   byMod: boolean;
+  /** The plate's date, `YYYY-MM-DD`. */
+  date: string;
 };
 
-export type LeadingName = {
-  commentId: string;
+// ---------------------------------------------------------------- M8b
+
+/** One side of a duel: a player's name, or a palette or crowned name. */
+export type DuelSide = {
+  name: string;
+  /** The namer, or null for a palette name. */
+  by: string | null;
+};
+
+/**
+ * Others who judged the same pair before you: how many, and how many of
+ * them picked what you picked ("68% agreed with you", PLAN §9.42).
+ */
+export type Agreement = { agreed: number; others: number };
+
+export type DuelView = {
+  hex: string;
+  sides: [DuelSide, DuelSide];
+  /** The side you picked, once voted. */
+  vote: 0 | 1 | null;
+  agreement: Agreement | null;
+};
+
+/** Your name on a plate, with its duel record so far. */
+export type MyName = {
+  name: string;
+  hex: string;
+  permalink: string;
+  source: NameSource;
+  wins: number;
+  duels: number;
+};
+
+export type NameSource = 'cards' | 'typed';
+
+/** Name Court on this plate, for this player (PLAN §9.42). */
+export type CourtView = {
+  type: 'court';
+  plate: number;
+  /** Until the plate closes, and only after the run is finished. */
+  open: boolean;
+  /** Today's colours with no crowned name yet: where the spin can land. */
+  nameable: string[];
+  /** Where your spin landed, or null before the spin. */
+  colour: string | null;
+  /** 0, or 1 after the one redraw. */
+  draw: number;
+  /** Five cards once spun, empty before. */
+  hand: Card[];
+  mine: MyName | null;
+  /** Duels served so far, oldest first; the last may wait for your vote. */
+  duels: DuelView[];
+  /** Duels per player per plate. */
+  duelsMax: number;
+};
+
+export type CourtNameRequest =
+  | { source: 'cards'; cards: [string, string] }
+  | { source: 'typed'; name: string };
+
+export type CourtNameResponse =
+  | { type: 'court-name'; status: 'posted'; court: CourtView; asApp: boolean }
+  | { type: 'court-name'; status: 'rejected'; message: string };
+
+export type DuelVoteRequest = { duel: number; pick: 0 | 1 };
+
+export type AtlasEntry = {
+  hex: string;
   name: string;
   by: string;
-  /** The suggester's cached avatar, or null for the disc (as on the boards). */
-  avatar: string | null;
-  disc: string;
-  votes: number;
-  /** Path on reddit.com, for `navigateTo`. */
-  permalink: string;
-  mine: boolean;
-};
-
-export type NamesResponse = {
-  type: 'names';
   plate: number;
-  hex: string;
-  /** Top three by votes, earliest first on ties; your own is added if lower. */
-  leading: LeadingName[];
-  /** Total names suggested for this plate. */
-  count: number;
-  crowned: CrownedName | null;
-  /** Whether this player has suggested a name for this plate. */
-  mine: boolean;
-  /** False once the plate closes or a name is crowned. */
-  open: boolean;
+  date: string;
 };
 
-export type NameRequest = { name: string };
-
-export type NameResponse =
-  | { type: 'name'; status: 'posted'; name: LeadingName; asApp: boolean }
-  | { type: 'name'; status: 'rejected'; message: string };
+/** The Colour Atlas: every crowned colour, newest first (PLAN §9.42). */
+export type AtlasResponse = { type: 'atlas'; entries: AtlasEntry[]; count: number };
 
 export type ShareRequest = { message: string };
 

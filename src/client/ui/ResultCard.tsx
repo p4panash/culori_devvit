@@ -73,7 +73,6 @@ export const ResultCard = ({
   boardOpen,
   board,
   onBoard,
-  onName,
   onShared,
 }: {
   info: Info;
@@ -84,8 +83,6 @@ export const ResultCard = ({
   /** The wide board, drawn in the card's place when open. */
   board: ReactNode;
   onBoard: () => void;
-  /** Opens the name sheet (PLAN §9.13). */
-  onName: () => void;
   onShared: (permalink: string) => void;
 }) => {
   const [busy, setBusy] = useState(false);
@@ -186,8 +183,8 @@ export const ResultCard = ({
         <Colours
           plate={plate}
           run={run}
-          canName={loggedIn}
-          onName={onName}
+          canName={false}
+          onName={() => undefined}
           onClose={() => setColours(false)}
         />
       ) : (
@@ -219,10 +216,6 @@ export const ResultCard = ({
                 <ShareIcon />
               </button>
             </div>
-            <button className="act" type="button" onClick={onName}>
-              <span className="act-swatch" style={{ '--c': plate.featured }} />
-              Name today’s colour
-            </button>
           </div>
         ) : (
           <div className="actions actions-one">

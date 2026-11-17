@@ -28,7 +28,6 @@ import { Menu, type MenuItem } from './Menu';
 import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
 import { Trophies } from './Trophies';
-import { NameSheet } from './NameSheet';
 import { HarmonyStage } from './HarmonyStage';
 import { MatchStage } from './MatchStage';
 import { HeaderControls, RunHeader, type Pip } from './RunHeader';
@@ -48,7 +47,7 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
     return { state: now ? 'now' : 'todo', hex };
   });
 
-type Panel = 'board' | 'trophies' | 'names' | null;
+type Panel = 'board' | 'trophies' | null;
 
 /** Stage and tray side by side from 600 px (PLAN §5.2, §9.15). */
 const WIDE = '(min-width: 600px)';
@@ -251,15 +250,6 @@ export const App = ({
       </>
     );
   }
-  if (panel === 'names' && run.status === 'done') {
-    return frame(
-      <>
-        {top}
-        <NameSheet plate={plate} username={boot.user?.username ?? null} onClose={closePanel} />
-      </>
-    );
-  }
-
   if (run.status === 'ready') {
     return frame(
       <>
@@ -284,10 +274,6 @@ export const App = ({
           onBoard={() => {
             if (!halfBoard) journeyTap('leaderboard_open', 'card');
             setPanel(halfBoard ? null : 'board');
-          }}
-          onName={() => {
-            journeyTap('names_open');
-            setPanel('names');
           }}
           onShared={actions.markShared}
         />

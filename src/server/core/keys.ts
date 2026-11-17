@@ -57,18 +57,36 @@ export const keys = {
   resultsLock: (postId: string) => `lock:results:${postId}`,
   /** Hash: userId → the share comment, one per player per plate. */
   shared: (n: number) => `shared:${n}`,
-  /** Sorted set: commentId → createdAt ms, every suggested name. */
+  /** Sorted set: commentId → createdAt ms, every name on the plate. */
   names: (n: number) => `names:${n}`,
-  /** Hash: userId → commentId (`hSetNX`: one name per player). */
+  /** Sorted set: commentId → createdAt ms, the names for one colour (M8b). */
+  namesFor: (n: number, colour: string) => `names:${n}:${colour}`,
+  /** Hash: userId → commentId (`hSetNX`: one name per player per plate). */
   nameUsers: (n: number) => `names:${n}:users`,
-  /** Hash: normalised name → commentId (duplicate check). */
-  nameNorm: (n: number) => `names:${n}:norm`,
-  /** String with 60 s expiry: the leading names with their votes. */
-  namesTop: (n: number) => `names:${n}:top`,
-  /** Hash: `userId`, `username`, `text`, `plate`, `createdAt`, `disqualified`. */
+  /** Hash: normalised name → commentId, per colour (duplicate check). */
+  nameNorm: (n: number, colour: string) => `names:${n}:${colour}:norm`,
+  /**
+   * Hash: `userId`, `username`, `text`, `norm`, `plate`, `colour`, `source`
+   * (`cards` / `typed`), `permalink`, `createdAt`, `duels`, `wins`,
+   * `disqualified`. Deleted with its comment.
+   */
   name: (commentId: string) => `name:${commentId}`,
-  /** Hash: plate number → crowned name JSON (`CrownedName`). */
+  /** Hash, before M8b: plate number → the featured colour's crown JSON. Read only. */
   named: 'named',
+  /** Hash: colour id → crown JSON (`CrownedName` plus the namer's userId). */
+  crowned: 'crowned',
+  /** Sorted set: colour id → plate number it was crowned on. The Colour Atlas. */
+  atlas: 'atlas',
+  /** Sorted set: userId → crowns × 10⁶ + duel wins. The Namers board. */
+  namers: 'namers',
+  /**
+   * Hash: `colour` (spin), `redrawn`, `d{k}` (duel k: `idA,idB,colourId`),
+   * `v{k}` (side picked), `a{k}` (`agreed,others` at the vote). One per
+   * player per plate, so a reload serves the same spin, hand and duels.
+   */
+  court: (n: number, userId: string) => `court:${n}:${userId}`,
+  /** Hash: side id → votes, one per pair of names judged on a plate. */
+  pair: (n: number, a: string, b: string) => `pair:${n}:${a < b ? `${a}|${b}` : `${b}|${a}`}`,
 
   // ---------------------------------------------------------------- M7
   /** Hash, per slot s = 1–12: `r{s}:n`, `r{s}:c`, `r{s}:pick{k}`, `r{s}:ms`. */

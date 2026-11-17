@@ -4,8 +4,10 @@
  * to retry.
  */
 import type {
-  NameResponse,
-  NamesResponse,
+  AtlasResponse,
+  CourtNameRequest,
+  CourtNameResponse,
+  CourtView,
   ShareResponse,
   BoardResponse,
   BoardTab,
@@ -79,7 +81,13 @@ export const api = {
     call<HideResponse>('/api/leaderboard/hide', { hidden }),
   trophies: () => call<TrophiesResponse>('/api/trophies'),
   subscribe: () => call<SubscribeResponse>('/api/subscribe', {}),
-  names: () => call<NamesResponse>('/api/names'),
-  suggest: (name: string) => call<NameResponse>('/api/names', { name }),
+  court: () => call<CourtView>('/api/court'),
+  spin: () => call<CourtView>('/api/court/spin', {}),
+  redraw: () => call<CourtView>('/api/court/redraw', {}),
+  nameColour: (req: CourtNameRequest) =>
+    call<CourtNameResponse>('/api/court/name', req),
+  vote: (duel: number, pick: 0 | 1) =>
+    call<CourtView>('/api/court/vote', { duel, pick }),
+  atlas: () => call<AtlasResponse>('/api/atlas'),
   share: (message: string) => call<ShareResponse>('/api/share', { message }),
 };

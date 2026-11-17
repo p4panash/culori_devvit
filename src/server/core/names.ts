@@ -1,48 +1,55 @@
 /**
- * Naming the day's colour (PLAN §2.7, §9.13). A suggestion is a top-level
- * comment by the player, so Reddit's report and removal tools apply; the app
- * only keeps an index of them. Votes are the comments' scores. At rollover
- * the tally crowns the highest-scored live comment (earliest wins ties);
- * moderators can crown or disqualify by hand, and a deleted comment drops
- * out (`onCommentDelete`).
+ * Colour names (PLAN §2.7, §9.42). A name is a top-level comment by the
+ * player, so Reddit's report and removal tools apply; the app keeps an
+ * index of them per plate and per colour. Since M8b any of today's colours
+ * can be named (the spin picks one), names come from cards or are typed,
+ * and Name Court's duels rank them.
+ *
+ * At rollover the tally crowns each colour of the plate that just closed:
+ * the best duel win rate among names with at least `CROWN_MIN_DUELS`
+ * duels, comment score breaking ties; if none has enough duels, the
+ * highest comment score (earliest wins ties), as before M8b. Moderators
+ * can crown or disqualify by hand, and a deleted comment takes its entry,
+ * its text and any crown with it (`onCommentDelete`).
  */
 import { redis } from '@devvit/web/server';
-import type { CrownedName, LeadingName, NamesResponse } from '../../shared/api';
+import type { CrownedName, MyName, NameSource } from '../../shared/api';
+import { CROWN_MIN_DUELS, colourId, plateColours } from '../../shared/court';
 import { addDays, dateInfo, plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
-import {
-  NAME_ERRORS,
-  checkName,
-  nameCommentText,
-  suggestedBy,
-} from '../../shared/names';
+import { EPOCH } from '../../shared/config';
+import { NAME_ERRORS, checkName, nameCommentText, suggestedBy } from '../../shared/names';
 import { NOT_AS_YOU, plateName } from '../../shared/share';
 import type { Plate } from '../../shared/types';
 import { isBannedName } from './banned';
 import type { CommentInfo, CommentPort } from './comments';
 import { keys } from './keys';
-import { looks } from './leaderboard';
 import { getPlate } from './plates';
 import { postAsUser } from './results';
 
-/** Names read per sheet open and per tally (PLAN §9.13). */
-export const NAMES_SCAN = 20;
 /** The tally reads every name, in parallel batches of this many. */
 const TALLY_BATCH = 20;
 /** Comfortably inside the 30 s request limit at hackathon scale (§9.28). */
 export const TALLY_MAX = 400;
-const TOP_TTL_SECONDS = 60;
-const SHOWN = 3;
+/** Namers board: crowns × this + duel wins. */
+export const CROWN_WEIGHT = 1_000_000;
 
-type Entry = {
+export type Entry = {
   commentId: string;
   userId: string;
   username: string;
   text: string;
+  plate: number;
+  /** Upper-case `#RRGGBB`. Names from before M8b are the featured colour's. */
+  hex: string | null;
+  source: NameSource;
+  permalink: string;
   createdAt: number;
+  duels: number;
+  wins: number;
   disqualified: boolean;
 };
 
-const readEntry = async (commentId: string): Promise<Entry | null> => {
+export const readEntry = async (commentId: string): Promise<Entry | null> => {
   const h = await redis.hGetAll(keys.name(commentId));
   if (h.userId === undefined || h.text === undefined) return null;
   return {
@@ -50,61 +57,175 @@ const readEntry = async (commentId: string): Promise<Entry | null> => {
     userId: h.userId,
     username: h.username ?? h.userId,
     text: h.text,
+    plate: Number(h.plate),
+    hex: h.colour === undefined ? null : `#${h.colour}`,
+    source: h.source === 'cards' ? 'cards' : 'typed',
+    permalink: h.permalink ?? '',
     createdAt: Number(h.createdAt ?? 0),
+    duels: Number(h.duels ?? 0),
+    wins: Number(h.wins ?? 0),
     disqualified: h.disqualified === '1',
   };
 };
 
-// ---------------------------------------------------------------- crowned
+const entryHex = (e: Entry, plate: Plate): string => e.hex ?? plate.featured.toUpperCase();
 
-const isCrowned = (v: unknown): v is CrownedName =>
+export const myNameOf = (e: Entry, plate: Plate): MyName => ({
+  name: e.text,
+  hex: entryHex(e, plate),
+  permalink: e.permalink,
+  source: e.source,
+  wins: e.wins,
+  duels: e.duels,
+});
+
+/** The player's name on a plate, or null. */
+export const myEntry = async (n: number, userId: string): Promise<Entry | null> => {
+  const id = await redis.hGet(keys.nameUsers(n), userId);
+  return id === undefined || id === 'pending' ? null : readEntry(id);
+};
+
+// ---------------------------------------------------------------- crowns
+
+/** A crown as stored: what the client sees, plus the namer's id. */
+type CrownRecord = CrownedName & { userId: string };
+
+const str = (v: object, k: string): boolean => typeof Reflect.get(v, k) === 'string';
+
+const isCrownRecord = (v: unknown): v is CrownRecord =>
   typeof v === 'object' &&
   v !== null &&
-  typeof Reflect.get(v, 'name') === 'string' &&
-  typeof Reflect.get(v, 'by') === 'string' &&
-  typeof Reflect.get(v, 'hex') === 'string' &&
-  typeof Reflect.get(v, 'commentId') === 'string' &&
+  ['name', 'by', 'hex', 'commentId', 'userId', 'date'].every((k) => str(v, k)) &&
   typeof Reflect.get(v, 'plate') === 'number';
 
-export const getCrowned = async (n: number): Promise<CrownedName | null> => {
-  const raw = await redis.hGet(keys.named, String(n));
-  if (raw === undefined) return null;
+const parseCrown = (raw: string | undefined | null): CrownRecord | null => {
+  if (raw === undefined || raw === null) return null;
   try {
     const v: unknown = JSON.parse(raw);
-    return isCrowned(v) ? v : null;
+    return isCrownRecord(v) ? v : null;
   } catch {
     return null;
   }
 };
 
-const writeCrowned = async (c: CrownedName): Promise<void> => {
-  await redis.hSet(keys.named, { [String(c.plate)]: JSON.stringify(c) });
+const publicCrown = (c: CrownRecord): CrownedName => ({
+  plate: c.plate,
+  name: c.name,
+  by: c.by,
+  hex: c.hex,
+  commentId: c.commentId,
+  byMod: c.byMod,
+  date: c.date,
+});
+
+export const crownFor = async (hex: string): Promise<CrownRecord | null> =>
+  parseCrown(await redis.hGet(keys.crowned, colourId(hex)));
+
+/** Every crown, for the duels' fill-in names. */
+export const allCrowns = async (): Promise<CrownRecord[]> =>
+  Object.values(await redis.hGetAll(keys.crowned))
+    .map(parseCrown)
+    .filter((c) => c !== null);
+
+/** Crown JSON written before M8b (`named`, by plate) had no `userId`/`date`. */
+const legacyCrown = async (n: number): Promise<CrownedName | null> => {
+  const raw = await redis.hGet(keys.named, String(n));
+  if (raw === undefined) return null;
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (
+      typeof v !== 'object' ||
+      v === null ||
+      !['name', 'by', 'hex', 'commentId'].every((k) => str(v, k))
+    )
+      return null;
+    return {
+      plate: n,
+      name: String(Reflect.get(v, 'name')),
+      by: String(Reflect.get(v, 'by')),
+      hex: String(Reflect.get(v, 'hex')),
+      commentId: String(Reflect.get(v, 'commentId')),
+      byMod: Reflect.get(v, 'byMod') === true,
+      date: addDays(EPOCH, n - 1),
+    };
+  } catch {
+    return null;
+  }
 };
 
-const crownedOf = (plate: Plate, e: Entry, byMod: boolean): CrownedName => ({
-  plate: plate.number,
-  name: e.text,
-  by: e.username,
-  hex: plate.featured,
-  commentId: e.commentId,
-  byMod,
-});
+/** Plate `n`'s featured colour's crown: the start screen's "Yesterday" line. */
+export const getCrowned = async (n: number): Promise<CrownedName | null> => {
+  const plate = await getPlate(n);
+  const c = plate === null ? null : await crownFor(plate.featured);
+  if (c !== null && c.plate === n) return publicCrown(c);
+  return legacyCrown(n);
+};
+
+/** Plate `n`'s crowns, one per colour named on it. */
+export const crownsOn = async (plate: Plate): Promise<CrownedName[]> => {
+  const out: CrownedName[] = [];
+  for (const hex of plateColours(plate)) {
+    const c = await crownFor(hex);
+    if (c !== null && c.plate === plate.number) out.push(publicCrown(c));
+  }
+  return out;
+};
+
+const bumpNamer = async (userId: string, by: number): Promise<void> => {
+  if (by === 0) return;
+  const left = await redis.zIncrBy(keys.namers, userId, by);
+  if (left <= 0) await redis.zRem(keys.namers, [userId]);
+};
+
+/** Crowns `e` for its colour, replacing (and debiting) any earlier crown. */
+const writeCrown = async (plate: Plate, e: Entry, byMod: boolean): Promise<CrownedName> => {
+  const hex = entryHex(e, plate);
+  const old = await crownFor(hex);
+  if (old?.commentId === e.commentId) return publicCrown(old);
+  const c: CrownRecord = {
+    plate: plate.number,
+    name: e.text,
+    by: e.username,
+    hex,
+    commentId: e.commentId,
+    byMod,
+    date: plate.date,
+    userId: e.userId,
+  };
+  await redis.hSet(keys.crowned, { [colourId(hex)]: JSON.stringify(c) });
+  await redis.zAdd(keys.atlas, { member: colourId(hex), score: plate.number });
+  if (old !== null) await bumpNamer(old.userId, -CROWN_WEIGHT);
+  await bumpNamer(e.userId, CROWN_WEIGHT);
+  return publicCrown(c);
+};
+
+/** Drops the crown on `hex` if it is this comment's. */
+const uncrown = async (hex: string, commentId: string): Promise<void> => {
+  const c = await crownFor(hex);
+  if (c?.commentId !== commentId) return;
+  await redis.hDel(keys.crowned, [colourId(hex)]);
+  await redis.zRem(keys.atlas, [colourId(hex)]);
+  await bumpNamer(c.userId, -CROWN_WEIGHT);
+};
 
 // ---------------------------------------------------------------- suggest
 
 export type SuggestResult =
-  | { status: 'posted'; name: LeadingName; asApp: boolean }
+  | { status: 'posted'; entry: Entry; asApp: boolean }
   | { status: 'rejected'; message: string };
 
 const reject = (message: string): SuggestResult => ({ status: 'rejected', message });
 
-export const namingOpen = async (plate: Plate, nowMs: number): Promise<boolean> =>
-  nowMs < plateClosesAt(plate.date) && (await getCrowned(plate.number)) === null;
+/** Until the plate closes, for a colour of this plate with no crown yet. */
+export const namingOpen = async (plate: Plate, hex: string, nowMs: number): Promise<boolean> =>
+  nowMs < plateClosesAt(plate.date) &&
+  plateColours(plate).includes(hex.toUpperCase()) &&
+  (await crownFor(hex)) === null;
 
 /**
- * Checks the name, reserves it (one per player, no duplicates), then posts
- * it as a top-level comment by the player. The reservations are released if
- * the comment can't be posted.
+ * Checks the name, reserves it (one per player per plate, no duplicates
+ * per colour), then posts it as a top-level comment by the player. The
+ * reservations are released if the comment can't be posted.
  */
 export const suggestName = async (
   port: CommentPort,
@@ -112,10 +233,13 @@ export const suggestName = async (
   postId: string,
   user: { userId: string; username: string },
   raw: string,
+  hex: string,
+  source: NameSource,
   nowMs: number
 ): Promise<SuggestResult> => {
   const n = plate.number;
-  if (!(await namingOpen(plate, nowMs))) return reject(NAME_ERRORS.closed);
+  const colour = colourId(hex);
+  if (!(await namingOpen(plate, hex, nowMs))) return reject(NAME_ERRORS.closed);
   const check = checkName(raw);
   if (!check.ok) return reject(NAME_ERRORS[check.error]);
   if (isBannedName(check.name)) return reject(NAME_ERRORS.banned);
@@ -123,28 +247,30 @@ export const suggestName = async (
   if ((await redis.hSetNX(keys.nameUsers(n), user.userId, 'pending')) === 0) {
     return reject(NAME_ERRORS.once);
   }
-  if ((await redis.hSetNX(keys.nameNorm(n), check.norm, 'pending')) === 0) {
+  if ((await redis.hSetNX(keys.nameNorm(n, colour), check.norm, 'pending')) === 0) {
     await redis.hDel(keys.nameUsers(n), [user.userId]);
     return reject(NAME_ERRORS.taken);
   }
+  const release = async () => {
+    await redis.hDel(keys.nameUsers(n), [user.userId]);
+    await redis.hDel(keys.nameNorm(n, colour), [check.norm]);
+  };
 
   let posted: { comment: CommentInfo; asApp: boolean } | null;
   try {
     posted = await postAsUser(
       port,
       postId,
-      nameCommentText(check.name, plateName(plate)),
+      nameCommentText(check.name, plateName(plate), `#${colour}`),
       user.username,
       suggestedBy
     );
   } catch (error) {
-    await redis.hDel(keys.nameUsers(n), [user.userId]);
-    await redis.hDel(keys.nameNorm(n), [check.norm]);
+    await release();
     throw error;
   }
   if (posted === null) {
-    await redis.hDel(keys.nameUsers(n), [user.userId]);
-    await redis.hDel(keys.nameNorm(n), [check.norm]);
+    await release();
     return reject(NOT_AS_YOU);
   }
   const { comment } = posted;
@@ -155,36 +281,28 @@ export const suggestName = async (
     text: check.name,
     norm: check.norm,
     plate: String(n),
+    colour,
+    source,
+    permalink: comment.permalink,
     createdAt: String(createdAt),
+    duels: '0',
+    wins: '0',
   });
   await redis.zAdd(keys.names(n), { member: comment.id, score: createdAt });
+  await redis.zAdd(keys.namesFor(n, colour), { member: comment.id, score: createdAt });
   await redis.hSet(keys.nameUsers(n), { [user.userId]: comment.id });
-  await redis.hSet(keys.nameNorm(n), { [check.norm]: comment.id });
-  await redis.del(keys.namesTop(n));
-  return {
-    status: 'posted',
-    asApp: posted.asApp,
-    name: {
-      commentId: comment.id,
-      name: check.name,
-      by: user.username,
-      ...looks(await redis.hGetAll(keys.user(user.userId))),
-      votes: Math.max(1, comment.score),
-      permalink: comment.permalink,
-      mine: true,
-    },
-  };
+  await redis.hSet(keys.nameNorm(n, colour), { [check.norm]: comment.id });
+  const entry = await readEntry(comment.id);
+  if (entry === null) throw new Error(`Name ${comment.id} vanished`);
+  return { status: 'posted', asApp: posted.asApp, entry };
 };
 
-// ---------------------------------------------------------------- leading
+// ---------------------------------------------------------------- tally
 
-type Scored = Entry & { votes: number; permalink: string };
+type Scored = Entry & { votes: number };
 
 /** Live, not disqualified entries with their comment scores. */
-const scoreEntries = async (
-  port: CommentPort,
-  ids: readonly string[]
-): Promise<Scored[]> => {
+const scoreEntries = async (port: CommentPort, ids: readonly string[]): Promise<Scored[]> => {
   const out: Scored[] = [];
   for (let i = 0; i < ids.length; i += TALLY_BATCH) {
     const batch = ids.slice(i, i + TALLY_BATCH);
@@ -194,7 +312,7 @@ const scoreEntries = async (
         if (e === null || e.disqualified) return null;
         const c = await port.get(id);
         if (c === null || c.gone) return null;
-        return { ...e, votes: c.score, permalink: c.permalink };
+        return { ...e, votes: c.score };
       })
     );
     for (const r of read) if (r !== null) out.push(r);
@@ -202,98 +320,50 @@ const scoreEntries = async (
   return out;
 };
 
-const byVotes = (a: Scored, b: Scored): number =>
-  b.votes - a.votes || a.createdAt - b.createdAt;
-
-const isScored = (v: unknown): v is Scored =>
-  typeof v === 'object' &&
-  v !== null &&
-  typeof Reflect.get(v, 'commentId') === 'string' &&
-  typeof Reflect.get(v, 'votes') === 'number';
-
-/** The first `NAMES_SCAN` names by time, scored and sorted; cached 60 s. */
-const leadingScored = async (port: CommentPort, n: number): Promise<Scored[]> => {
-  const cached = await redis.get(keys.namesTop(n));
-  if (cached !== undefined) {
-    try {
-      const v: unknown = JSON.parse(cached);
-      if (Array.isArray(v) && v.every(isScored)) return v;
-    } catch {
-      // Recompute below.
-    }
-  }
-  const ids = (await redis.zRange(keys.names(n), 0, NAMES_SCAN - 1, { by: 'rank' })).map(
-    (r) => r.member
-  );
-  const scored = (await scoreEntries(port, ids)).sort(byVotes);
-  await redis.set(keys.namesTop(n), JSON.stringify(scored), {
-    expiration: new Date(Date.now() + TOP_TTL_SECONDS * 1000),
-  });
-  return scored;
-};
-
-/** Avatars are read fresh, not cached with the scores. */
-const toLeading = async (s: Scored, userId: string | null): Promise<LeadingName> => ({
-  commentId: s.commentId,
-  name: s.text,
-  by: s.username,
-  ...looks(await redis.hGetAll(keys.user(s.userId))),
-  votes: s.votes,
-  permalink: s.permalink,
-  mine: s.userId === userId,
-});
-
-/** What the name sheet shows (PLAN §9.13). */
-export const readNames = async (
-  port: CommentPort,
-  plate: Plate,
-  userId: string | null,
-  nowMs: number
-): Promise<NamesResponse> => {
-  const n = plate.number;
-  const [scored, count, crowned, mineId] = await Promise.all([
-    leadingScored(port, n),
-    redis.zCard(keys.names(n)),
-    getCrowned(n),
-    userId === null ? Promise.resolve(undefined) : redis.hGet(keys.nameUsers(n), userId),
-  ]);
-  const top = scored.slice(0, SHOWN);
-  const mine = scored.find((s) => s.commentId === mineId);
-  const shown = mine !== undefined && !top.includes(mine) ? [...top, mine] : top;
-  return {
-    type: 'names',
-    plate: n,
-    hex: plate.featured,
-    leading: await Promise.all(shown.map((s) => toLeading(s, userId))),
-    count,
-    crowned,
-    mine: mineId !== undefined,
-    open: nowMs < plateClosesAt(plate.date) && crowned === null,
-  };
-};
-
-// ---------------------------------------------------------------- tally
-
-export type TallyResult =
-  | { status: 'crowned'; crowned: CrownedName }
-  | { status: 'already'; crowned: CrownedName }
-  | { status: 'none' };
+const winRate = (e: Entry): number => (e.duels === 0 ? 0 : e.wins / e.duels);
 
 /**
- * Crowns the plate's highest-scored live name, earliest on ties (PLAN §2.7).
- * Idempotent: a crown, the tally's or a moderator's, is never replaced.
+ * The crowning order (PLAN §9.42, decided 17 Nov): names with at least
+ * `CROWN_MIN_DUELS` duels first, by win rate, comment score breaking ties;
+ * then the rest by comment score. Earliest wins any tie left.
+ */
+export const crownOrder = (a: Scored, b: Scored): number => {
+  const qa = a.duels >= CROWN_MIN_DUELS;
+  const qb = b.duels >= CROWN_MIN_DUELS;
+  if (qa !== qb) return qa ? -1 : 1;
+  if (qa) {
+    const byRate = winRate(b) - winRate(a);
+    if (byRate !== 0) return byRate;
+  }
+  return b.votes - a.votes || a.createdAt - b.createdAt;
+};
+
+export type TallyResult = { crowned: CrownedName[]; already: number };
+
+/**
+ * Crowns every colour of the plate that has names and no crown yet.
+ * Idempotent: a crown, the tally's or a moderator's, is never replaced, and
+ * a colour crowned on an earlier plate is skipped.
  */
 export const tallyNames = async (port: CommentPort, plate: Plate): Promise<TallyResult> => {
-  const existing = await getCrowned(plate.number);
-  if (existing !== null) return { status: 'already', crowned: existing };
-  const ids = (
-    await redis.zRange(keys.names(plate.number), 0, TALLY_MAX - 1, { by: 'rank' })
-  ).map((r) => r.member);
-  const [winner] = (await scoreEntries(port, ids)).sort(byVotes);
-  if (winner === undefined) return { status: 'none' };
-  const crowned = crownedOf(plate, winner, false);
-  await writeCrowned(crowned);
-  return { status: 'crowned', crowned };
+  const ids = (await redis.zRange(keys.names(plate.number), 0, TALLY_MAX - 1, { by: 'rank' })).map(
+    (r) => r.member
+  );
+  const byColour = new Map<string, Scored[]>();
+  for (const s of await scoreEntries(port, ids)) {
+    const hex = entryHex(s, plate);
+    byColour.set(hex, [...(byColour.get(hex) ?? []), s]);
+  }
+  const result: TallyResult = { crowned: [], already: 0 };
+  for (const [hex, entries] of byColour) {
+    if ((await crownFor(hex)) !== null) {
+      result.already += 1;
+      continue;
+    }
+    const [winner] = entries.sort(crownOrder);
+    if (winner !== undefined) result.crowned.push(await writeCrown(plate, winner, false));
+  }
+  return result;
 };
 
 /** At rollover: tally the plate that just closed (yesterday's). */
@@ -303,70 +373,101 @@ export const tallyClosed = async (
 ): Promise<TallyResult & { plate: number }> => {
   const n = dateInfo(addDays(plateDateAt(nowMs), -1)).number;
   const plate = await getPlate(n);
-  if (plate === null) return { status: 'none', plate: n };
+  if (plate === null) return { crowned: [], already: 0, plate: n };
   return { ...(await tallyNames(port, plate)), plate: n };
+};
+
+// ---------------------------------------------------------------- duels
+
+/** One duel judged: both sides' counts, and the winner's namer's board. */
+export const countDuel = async (winnerId: string, loserId: string): Promise<void> => {
+  const sides: [string, boolean][] = [
+    [winnerId, true],
+    [loserId, false],
+  ];
+  for (const [id, won] of sides) {
+    if (!id.startsWith('t1_')) continue;
+    const e = await readEntry(id);
+    if (e === null) continue;
+    await redis.hIncrBy(keys.name(id), 'duels', 1);
+    if (won) {
+      await redis.hIncrBy(keys.name(id), 'wins', 1);
+      if (!e.disqualified) await bumpNamer(e.userId, 1);
+    }
+  }
 };
 
 // ---------------------------------------------------------------- moderation
 
-export type ModResult =
-  | { status: 'done'; name: string; plate: number }
-  | { status: 'not-a-name' };
+export type ModResult = { status: 'done'; name: string; plate: number } | { status: 'not-a-name' };
 
-/** "Crown this colour name": replaces any crown for that plate. */
+/** "Crown this colour name": replaces any crown for that colour. */
 export const crownByMod = async (
   commentId: string,
   plateFor: (n: number) => Promise<Plate | null>
 ): Promise<ModResult> => {
   const e = await readEntry(commentId);
-  const plateNo = Number(await redis.hGet(keys.name(commentId), 'plate'));
-  const plate = Number.isInteger(plateNo) ? await plateFor(plateNo) : null;
+  const plate = e === null || !Number.isInteger(e.plate) ? null : await plateFor(e.plate);
   if (e === null || plate === null) return { status: 'not-a-name' };
-  if (e.disqualified) await redis.hDel(keys.name(commentId), ['disqualified']);
-  await writeCrowned(crownedOf(plate, e, true));
-  await redis.del(keys.namesTop(plate.number));
+  if (e.disqualified) {
+    await redis.hDel(keys.name(commentId), ['disqualified']);
+    await bumpNamer(e.userId, e.wins);
+  }
+  await writeCrown(plate, { ...e, disqualified: false }, true);
   return { status: 'done', name: e.text, plate: plate.number };
 };
 
-/** Drops a crown that pointed at this comment. */
-const uncrown = async (n: number, commentId: string): Promise<void> => {
-  const c = await getCrowned(n);
-  if (c?.commentId === commentId) await redis.hDel(keys.named, [String(n)]);
+const hexOf = async (e: Entry): Promise<string> => {
+  if (e.hex !== null) return e.hex;
+  const plate = await getPlate(e.plate);
+  return plate?.featured.toUpperCase() ?? '';
 };
 
 /**
- * "Disqualify this colour name": out of the list and the tally, and its
- * crown, if it had one, is withdrawn. The comment itself stays on Reddit
- * (removing it is the moderator's ordinary tool). The name stays reserved.
+ * "Disqualify this colour name": out of the duels and the tally, its duel
+ * wins off the Namers board, and its crown, if it had one, withdrawn. The
+ * comment itself stays on Reddit (removing it is the moderator's ordinary
+ * tool). The player's one name for the plate stays used.
  */
 export const disqualify = async (commentId: string): Promise<ModResult> => {
-  const h = await redis.hGetAll(keys.name(commentId));
-  const n = Number(h.plate);
-  if (h.text === undefined || !Number.isInteger(n)) return { status: 'not-a-name' };
-  await redis.hSet(keys.name(commentId), { disqualified: '1' });
-  await uncrown(n, commentId);
-  await redis.del(keys.namesTop(n));
-  return { status: 'done', name: h.text, plate: n };
+  const e = await readEntry(commentId);
+  if (e === null || !Number.isInteger(e.plate)) return { status: 'not-a-name' };
+  if (!e.disqualified) {
+    await redis.hSet(keys.name(commentId), { disqualified: '1' });
+    await bumpNamer(e.userId, -e.wins);
+  }
+  await uncrown(await hexOf(e), commentId);
+  return { status: 'done', name: e.text, plate: e.plate };
 };
 
 /**
- * `onCommentDelete`: the author deleted it, or a moderator removed it.
- * The entry goes entirely, so the player may suggest again and the name is
- * free for someone else (PLAN §3.7).
+ * `onCommentDelete`: the author deleted it, or a moderator removed it. The
+ * entry goes entirely, text included (Devvit rules: delete the content,
+ * ids may stay), so the player may name again and the name is free. Pair
+ * counters keep only ids, and duels resolve names at read time, so a
+ * deleted name drops out of them too.
  */
 export const removeName = async (commentId: string): Promise<boolean> => {
-  const h = await redis.hGetAll(keys.name(commentId));
-  const n = Number(h.plate);
-  if (h.text === undefined || !Number.isInteger(n)) return false;
+  const e = await readEntry(commentId);
+  if (e === null || !Number.isInteger(e.plate)) return false;
+  const n = e.plate;
+  const hex = await hexOf(e);
+  const colour = colourId(hex);
+  const norm = await redis.hGet(keys.name(commentId), 'norm');
   await redis.zRem(keys.names(n), [commentId]);
-  if (h.userId !== undefined && (await redis.hGet(keys.nameUsers(n), h.userId)) === commentId) {
-    await redis.hDel(keys.nameUsers(n), [h.userId]);
+  await redis.zRem(keys.namesFor(n, colour), [commentId]);
+  if ((await redis.hGet(keys.nameUsers(n), e.userId)) === commentId) {
+    await redis.hDel(keys.nameUsers(n), [e.userId]);
   }
-  if (h.norm !== undefined && (await redis.hGet(keys.nameNorm(n), h.norm)) === commentId) {
-    await redis.hDel(keys.nameNorm(n), [h.norm]);
+  if (norm !== undefined) {
+    for (const key of [keys.nameNorm(n, colour), `names:${n}:norm`]) {
+      if ((await redis.hGet(key, norm)) === commentId) await redis.hDel(key, [norm]);
+    }
   }
-  await uncrown(n, commentId);
+  if (!e.disqualified) await bumpNamer(e.userId, -e.wins);
+  await uncrown(hex, commentId);
+  const legacy = await legacyCrown(n);
+  if (legacy?.commentId === commentId) await redis.hDel(keys.named, [String(n)]);
   await redis.del(keys.name(commentId));
-  await redis.del(keys.namesTop(n));
   return true;
 };

@@ -172,7 +172,9 @@ const boardKey = (tab: BoardTab, plate: Plate): string =>
     ? keys.board(plate.number)
     : tab === 'week'
       ? keys.weekBoard(mondayOf(plate.date))
-      : keys.allBoard;
+      : tab === 'namers'
+        ? keys.namers
+        : keys.allBoard;
 
 const playsKey = (tab: BoardTab, plate: Plate): string | null =>
   tab === 'week'
@@ -181,10 +183,27 @@ const playsKey = (tab: BoardTab, plate: Plate): string | null =>
       ? keys.allPlays
       : null;
 
-const points = (tab: BoardTab, raw: number): { points: number; ms: number } =>
-  tab === 'today'
-    ? (({ score, ms }) => ({ points: score, ms }))(unpack(raw))
-    : { points: Math.round(raw), ms: 0 };
+/** Namers board score: crowns × 10⁶ + duel wins (`CROWN_WEIGHT` in names.ts). */
+const NAMER_WEIGHT = 1_000_000;
+
+/**
+ * A row's numbers. Namers (M8b): crowns in `points`, duel wins in `plays`.
+ */
+const cells = (
+  tab: BoardTab,
+  raw: number,
+  plays: string | undefined
+): { points: number; ms: number; plays: number } => {
+  if (tab === 'today') {
+    const { score, ms } = unpack(raw);
+    return { points: score, ms, plays: 1 };
+  }
+  if (tab === 'namers') {
+    const n = Math.round(raw);
+    return { points: Math.floor(n / NAMER_WEIGHT), ms: 0, plays: n % NAMER_WEIGHT };
+  }
+  return { points: Math.round(raw), ms: 0, plays: Number(plays ?? 1) };
+};
 
 /** Plates of `plate`'s week posted by `liveDate` (1–7). */
 const platesInWeek = (plate: Plate, liveDate: string): number => {
@@ -223,8 +242,7 @@ export const readBoard = async (
     rows.push({
       ...toPlayer(r.member, u, liveDate),
       rank: rows.length + 1,
-      ...points(tab, r.score),
-      plays: Number(plays[i] ?? 1),
+      ...cells(tab, r.score, plays[i]),
     });
   });
 
@@ -255,8 +273,9 @@ export const readBoard = async (
     you = {
       ...toPlayer(userId, u, liveDate),
       rank: standing?.rank ?? null,
-      ...(raw === undefined ? { points: 0, ms: 0 } : points(tab, raw)),
-      plays: Number(myPlays ?? (raw === undefined ? 0 : 1)),
+      ...(raw === undefined
+        ? { points: 0, ms: 0, plays: 0 }
+        : cells(tab, raw, myPlays ?? undefined)),
       hidden: isHidden(u),
       best: Number(u.bestStreak ?? 0),
     };

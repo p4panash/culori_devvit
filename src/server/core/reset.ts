@@ -4,8 +4,8 @@
  * finish counted: the three boards, the fastest line, `dist`, `fin`, `plays`,
  * the streak day and a trophy won on this plate, and it clears the
  * first-miss tip flags so they show again. It also forgets the player's
- * share and colour name on this plate (PLAN §9.28), so both can be tried
- * again; the comments stay on Reddit for a moderator to remove. `bestStreak` is left alone
+ * share and colour name on this plate (PLAN §9.28) and its Name Court spin
+ * and duels (§9.43), so they can be tried again; the comments stay on Reddit for a moderator to remove. `bestStreak` is left alone
  * (there's no history to recompute it from).
  *
  * Allowed on rehearsal plates anywhere, and on real plates only outside the
@@ -41,6 +41,9 @@ export const resetRun = async (
   if (named !== undefined) {
     if (!(await removeName(named))) await redis.hDel(keys.nameUsers(plate.number), [userId]);
   }
+  // Name Court's spin, hand and duels start over too. Votes already cast
+  // stay counted on the names they judged.
+  await redis.del(keys.court(plate.number, userId));
 
   const key = keys.run(plate.number, userId);
   const hash = await redis.hGetAll(key);

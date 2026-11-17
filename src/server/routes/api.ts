@@ -1,8 +1,9 @@
 import { Hono, type Context as HonoContext } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import type {
-  NameResponse,
-  NamesResponse,
+  AtlasResponse,
+  CourtNameResponse,
+  CourtView,
   ShareResponse,
   BoardResponse,
   BoardTab,
@@ -31,7 +32,9 @@ import { keys } from '../core/keys';
 import { playedCount, readBoard, setHidden } from '../core/leaderboard';
 import { shelf } from '../core/trophies';
 import { redditComments } from '../core/comments';
-import { getCrowned, readNames, suggestName } from '../core/names';
+import { getCrowned, myEntry, myNameOf } from '../core/names';
+import { getPlate } from '../core/plates';
+import { nameColour, readAtlas, readCourt, redraw, spin, voteDuel } from '../core/court';
 import { getShared, shareRun } from '../core/results';
 
 export const api = new Hono();
@@ -96,9 +99,9 @@ api.get('/init', (c) =>
     const now = Date.now();
     const playedP = playedCount(plate.number);
     const yesterdayP = getCrowned(plate.number - 1);
-    const [run, streak, tipsSeen, subscribed, shared] =
+    const [run, streak, tipsSeen, subscribed, shared, lastName] =
       user === null
-        ? [null, null, [], false, null]
+        ? [null, null, [], false, null, null]
         : await Promise.all([
             getRun(plate, user.userId),
             getStreak(user.userId, plateDateAt(now)),
@@ -109,6 +112,7 @@ api.get('/init', (c) =>
             getShared(plate.number, user.userId).then(
               (r) => r?.permalink ?? null
             ),
+            lastNameOf(plate.number - 1, user.userId),
           ]);
     const [played, yesterday] = await Promise.all([playedP, yesterdayP]);
     return c.json<InitResponse>({
@@ -127,9 +131,16 @@ api.get('/init', (c) =>
       subredditName: context.subredditName ?? '',
       yesterday,
       shared,
+      lastName,
     });
   })
 );
+
+/** The player's name on plate `n` with its duels, for "Your X won N of M duels". */
+const lastNameOf = async (n: number, userId: string) => {
+  const [entry, plate] = await Promise.all([myEntry(n, userId), getPlate(n)]);
+  return entry === null || plate === null ? null : myNameOf(entry, plate);
+};
 
 /** Wraps the routes that need a logged-in player on a plate post. */
 const withRun = (
@@ -188,7 +199,7 @@ api.post('/run/finish', (c) =>
   })
 );
 
-const TABS: readonly BoardTab[] = ['today', 'week', 'all'];
+const TABS: readonly BoardTab[] = ['today', 'week', 'all', 'namers'];
 const isTab = (t: string | undefined): t is BoardTab =>
   TABS.some((x) => x === t);
 
@@ -198,7 +209,7 @@ api.get('/leaderboard', (c) =>
     const found = await platePost();
     if (found?.plate == null) return fail(c, 404, 'This post has no plate');
     const tab = c.req.query('tab');
-    if (!isTab(tab)) return fail(c, 400, 'tab must be today, week or all');
+    if (!isTab(tab)) return fail(c, 400, 'tab must be today, week, all or namers');
     const board = await readBoard(
       found.plate,
       tab,
@@ -245,42 +256,55 @@ api.post('/subscribe', (c) =>
   })
 );
 
-// ---------------------------------------------------------------- M6
+// ---------------------------------------------------------------- M8b
 
-/** The name sheet: the colour, the leading names, the crown (PLAN §9.13). */
-api.get('/names', (c) =>
-  guarded(c, async () => {
-    const found = await platePost();
-    if (found?.plate == null) return fail(c, 404, 'This post has no plate');
-    return c.json<NamesResponse>(
-      await readNames(
-        redditComments,
-        found.plate,
-        player()?.userId ?? null,
-        Date.now()
-      )
-    );
-  })
+const jsonBody = (c: HonoContext): Promise<unknown> => c.req.json().catch(() => null);
+
+/** Name Court for this player: spin, hand, their name, the duels (§9.42). */
+api.get('/court', (c) =>
+  withRun(c, async (plate, user) =>
+    c.json<CourtView>(await readCourt(plate, user.userId, Date.now()))
+  )
 );
 
-/** Suggest a name: posted as a top-level comment by the player. */
-api.post('/names', (c) =>
+api.post('/court/spin', (c) =>
+  withRun(c, async (plate, user) =>
+    c.json<CourtView>(await spin(plate, user.userId, Date.now()))
+  )
+);
+
+api.post('/court/redraw', (c) =>
+  withRun(c, async (plate, user) =>
+    c.json<CourtView>(await redraw(plate, user.userId, Date.now()))
+  )
+);
+
+/** Two cards or a typed name, posted as a top-level comment by the player. */
+api.post('/court/name', (c) =>
   withRun(c, async (plate, user, postId) => {
-    const body: unknown = await c.req.json().catch(() => null);
-    const raw =
-      typeof body === 'object' && body !== null
-        ? Reflect.get(body, 'name')
-        : null;
-    const result = await suggestName(
+    const result = await nameColour(
       redditComments,
       plate,
       postId,
       user,
-      typeof raw === 'string' ? raw : '',
+      await jsonBody(c),
       Date.now()
     );
-    return c.json<NameResponse>({ type: 'name', ...result });
+    return c.json<CourtNameResponse>({ type: 'court-name', ...result });
   })
+);
+
+api.post('/court/vote', (c) =>
+  withRun(c, async (plate, user) =>
+    c.json<CourtView>(
+      await voteDuel(plate, user.userId, await jsonBody(c), Date.now())
+    )
+  )
+);
+
+/** The Colour Atlas: open to everyone, logged in or not. */
+api.get('/atlas', (c) =>
+  guarded(c, async () => c.json<AtlasResponse>(await readAtlas()))
 );
 
 /** Share: the score and an optional message, replying under Results as the player. */

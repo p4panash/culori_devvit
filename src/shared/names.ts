@@ -12,10 +12,12 @@ export const NAME_ERRORS = {
   length: 'Use 2 to 24 letters.',
   chars: 'Letters, spaces, hyphens and apostrophes only.',
   words: 'Three words at most.',
-  taken: 'Already suggested. Upvote it in the comments instead.',
+  taken: 'Someone already gave this colour that name.',
   banned: 'Pick another name.',
   once: 'One name per plate.',
   closed: 'Naming for this plate has closed.',
+  spin: 'Spin for a colour first.',
+  hand: 'Those cards aren’t in your hand.',
 } as const;
 
 export type NameError = keyof typeof NAME_ERRORS;
@@ -58,9 +60,12 @@ export const checkName = (raw: string): NameCheck => {
   return { ok: true, name, norm: normaliseName(name) };
 };
 
-/** The comment a suggestion posts (PLAN §2.7). */
-export const nameCommentText = (name: string, plateLabel: string): string =>
-  `My name for ${plateLabel}'s colour: **${name}**`;
+/**
+ * The comment a name posts (PLAN §2.7, §9.42). Any of today's colours can
+ * be named now, so the comment says which one by its hex.
+ */
+export const nameCommentText = (name: string, plateLabel: string, hex: string): string =>
+  `My name for ${hex.toUpperCase()} on ${plateLabel}: **${name}**`;
 
 /** Appended when the comment had to go out as the app (PLAN §3.7). */
 export const suggestedBy = (username: string): string =>

@@ -5,7 +5,7 @@ import { ROUND_COUNT } from '../../shared/config';
 import type { Plate } from '../../shared/types';
 import { fakeComments } from './fakeComments';
 import { keys } from './keys';
-import { readNames, suggestName } from './names';
+import { nameColour, readCourt, spin } from './court';
 import { readBoard } from './leaderboard';
 import { ensurePlate } from './plates';
 import { getPostId, plateNumberForPost, repostPlate, rollover } from './posts';
@@ -118,23 +118,28 @@ test('repost works with no earlier post, rehearsal plates included', async () =>
   expect(re).toMatchObject({ status: 'created', previous: null });
 });
 
-test('a reset forgets the share and the colour name, so both can be tried again', async () => {
+test('a reset forgets the share, the colour name and the court, so all can be tried again', async () => {
   const sat = await ensurePlate(SAT);
   const me = { userId: 't2_me', username: 'me' };
   const port = fakeComments({ username: 'me' });
+  const typed = { source: 'typed', name: 'Dusty Plum' };
   await play(sat, me.userId, noon(SAT));
   expect(await shareRun(port, sat, 't3_sat', me)).toMatchObject({ status: 'posted' });
-  expect(await suggestName(port, sat, 't3_sat', me, 'Dusty Plum', noon(SAT) + 60_000)).toMatchObject({
+  await spin(sat, me.userId, noon(SAT) + 50_000);
+  expect(await nameColour(port, sat, 't3_sat', me, typed, noon(SAT) + 60_000)).toMatchObject({
     status: 'posted',
   });
 
   expect(await resetRun(sat, me.userId)).toBe('reset');
   expect(await getShared(sat.number, me.userId)).toBeNull();
-  expect((await readNames(port, sat, me.userId, noon(SAT) + 120_000)).mine).toBe(false);
+  expect(await redis.exists(keys.court(sat.number, me.userId))).toBe(0);
 
   await play(sat, me.userId, noon(SAT) + 180_000);
+  const court = await readCourt(sat, me.userId, noon(SAT) + 200_000);
+  expect(court).toMatchObject({ mine: null, colour: null });
   expect(await shareRun(port, sat, 't3_sat', me)).toMatchObject({ status: 'posted' });
-  expect(await suggestName(port, sat, 't3_sat', me, 'Dusty Plum', noon(SAT) + 240_000)).toMatchObject({
+  await spin(sat, me.userId, noon(SAT) + 230_000);
+  expect(await nameColour(port, sat, 't3_sat', me, typed, noon(SAT) + 240_000)).toMatchObject({
     status: 'posted',
   });
 });

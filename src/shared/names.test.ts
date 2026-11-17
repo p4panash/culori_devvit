@@ -37,7 +37,7 @@ test('duplicates normalise case, accents and separators', () => {
 });
 
 test('the comment text', () => {
-  expect(nameCommentText('Dusty Plum', 'Plate № 14')).toBe(
-    "My name for Plate № 14's colour: **Dusty Plum**"
+  expect(nameCommentText('Dusty Plum', 'Plate № 14', '#a1b2c3')).toBe(
+    'My name for #A1B2C3 on Plate № 14: **Dusty Plum**'
   );
 });

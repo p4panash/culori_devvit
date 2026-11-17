@@ -14,10 +14,10 @@
  */
 import { redis } from '@devvit/web/server';
 import type { CrownedName, MyName } from '../../shared/api';
-import { colourId, plateColours } from '../../shared/court';
+import { colourId, plateColours, poolName } from '../../shared/court';
 import { addDays, dateInfo, plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
 import { EPOCH } from '../../shared/config';
-import { NAME_ERRORS, checkName, nameCommentText, suggestedBy } from '../../shared/names';
+import { NAME_ERRORS, checkName, nameCommentText, suggestedBy, type NowName } from '../../shared/names';
 import { NOT_AS_YOU, plateName } from '../../shared/share';
 import type { Plate } from '../../shared/types';
 import { isBannedName } from './banned';
@@ -253,11 +253,19 @@ export const suggestName = async (
 
   let posted: { comment: CommentInfo; asApp: boolean } | null;
   try {
+    const crown = await crownFor(`#${colour}`);
+    const pool = poolName(plate, `#${colour}`);
+    const now: NowName | null =
+      crown !== null
+        ? { name: crown.name, how: 'crowned' }
+        : pool === null
+          ? null
+          : { name: pool.name, how: pool.near ? 'near' : 'named' };
     const round = plate.rounds.findIndex((r) => r.choices[r.answer]?.hex.toUpperCase() === `#${colour}`) + 1;
     posted = await postAsUser(
       port,
       postId,
-      nameCommentText(check.name, plateName(plate), `#${colour}`, round),
+      nameCommentText(check.name, plateName(plate), `#${colour}`, round, now),
       user.username,
       suggestedBy,
       await swatchUrl(`#${colour}`)

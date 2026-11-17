@@ -1,6 +1,7 @@
 /**
  * Name Court rules shared by client and server (PLAN §9.42–§9.44).
  */
+import { nearestName } from './color/describe';
 import type { Plate } from './types';
 
 /**
@@ -14,6 +15,23 @@ export const plateColours = (plate: Plate): string[] => {
     if (hex !== undefined && !out.includes(hex)) out.push(hex);
   }
   return out;
+};
+
+/**
+ * What a colour is called before any crown (PLAN §9.49): a match round's own
+ * goal name, else the nearest name in the pool (`near`), else null.
+ */
+export type PoolName = { name: string; near: boolean };
+
+export const poolName = (plate: Plate, hex: string): PoolName | null => {
+  const up = hex.toUpperCase();
+  for (const r of plate.rounds) {
+    if (r.kind === 'match' && r.goalName !== null && r.choices[r.answer]?.hex.toUpperCase() === up) {
+      return { name: r.goalName, near: false };
+    }
+  }
+  const near = nearestName(up);
+  return near === null ? null : { name: near.name, near: true };
 };
 
 /** The Redis id of a colour: its hex without `#`, upper case. */

@@ -3,6 +3,7 @@
  * the whole plate, answers included, so feedback is instant; the server keeps
  * its own copy and re-scores every run from it.
  */
+import type { PoolName } from './court';
 import type { Plate, Round, Shape } from './types';
 
 /**
@@ -229,6 +230,8 @@ export type CourtColour = {
   lit: boolean;
   /** Its crown from any plate, or null. A new name must beat its votes. */
   crown: ColourCrown | null;
+  /** Its name before any crown: the round's own, or the nearest (`near`). */
+  pool: PoolName | null;
 };
 
 /** Naming on this plate, for this player (PLAN §9.42, §9.46). */

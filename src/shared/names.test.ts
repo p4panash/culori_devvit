@@ -40,4 +40,13 @@ test('the comment text', () => {
   expect(nameCommentText('Dusty Plum', 'Plate № 14', '#a1b2c3', 7)).toBe(
     'My name for the round 7 colour (#A1B2C3) on Plate № 14: **Dusty Plum**'
   );
+  expect(nameCommentText('Dusty Plum', 'Plate № 14', '#a1b2c3', 7, { name: 'Moss', how: 'named' })).toBe(
+    'My name for the round 7 colour (#A1B2C3), now called Moss, on Plate № 14: **Dusty Plum**'
+  );
+  expect(nameCommentText('Dusty Plum', 'Plate № 14', '#a1b2c3', 7, { name: 'Moss', how: 'near' })).toBe(
+    'My name for the round 7 colour (#A1B2C3), nearest name Moss, on Plate № 14: **Dusty Plum**'
+  );
+  expect(nameCommentText('Dusty Plum', 'Plate № 14', '#a1b2c3', 7, { name: 'Old Brass', how: 'crowned' })).toBe(
+    'My name for the round 7 colour (#A1B2C3), crowned Old Brass, on Plate № 14: **Dusty Plum**'
+  );
 });

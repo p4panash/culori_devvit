@@ -10,7 +10,7 @@
  */
 import { redis } from '@devvit/web/server';
 import type { AtlasResponse, CourtColour, CourtView } from '../../shared/api';
-import { plateColours } from '../../shared/court';
+import { plateColours, poolName } from '../../shared/court';
 import { plateClosesAt } from '../../shared/engine/calendar';
 import { NAME_ERRORS } from '../../shared/names';
 import { createRng } from '../../shared/rng';
@@ -70,6 +70,7 @@ export const readCourt = async (
       return {
         hex,
         lit: lit.has(hex),
+        pool: poolName(plate, hex),
         crown:
           held === null || votes === null || !Number.isFinite(votes)
             ? null

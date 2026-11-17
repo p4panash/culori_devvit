@@ -1527,3 +1527,14 @@ Feedback: the comment says a hex code, which gives the thread nothing to look at
 | Swatch | `server/core/swatch.ts` draws a 240×120 PNG of the colour (1-bit palette, stored deflate, no dependencies, about 4 KB), uploads it as a data URL with `media.upload` (the `media` permission; apps can only show Reddit-hosted media) and keeps its URL in `swatch:{RRGGBB}`, so each colour uploads once |
 | Comment | Rich text: the line with the name in bold, then the image. If Reddit refuses it (images in comments can be off in a subreddit) or the upload failed, the text goes alone. The app-credit edit keeps the image |
 | Check | On r/Culori and r/Culori_dev, turn on **Images** under Mod tools, Settings, Posts and comments, "Media in comments", or the comments stay text only |
+
+### 9.49 The colour's current name, under the wheel and in the comment (17 Nov 2026)
+
+Feedback: show what the colour is called now, so a namer (and the thread) can see what a new name is up against.
+
+| Item | Built |
+|---|---|
+| Current name | Its crown if it has one; else a match round's own goal name; else the nearest pool name (`poolName` in `shared/court.ts`), marked ≈ |
+| Panel | Once the spin lands, under the wheel: a crown shows its name with "12 upvotes to beat · u/x"; a named colour "Moss / Its name today. Yours can take its place."; a nearest name "≈ Moss / The nearest named colour. Give it its own." `GET /api/court` carries `pool` per colour |
+| Comment | "My name for the round 7 colour (#9AA56A), now called Moss, on Plate № 12: **Dusty Plum**", or "crowned Old Brass", or "nearest name Moss"; then the swatch (§9.48) |
+| Layout | The harness crowns the spin's colour on light runs and not on dark ones; the check needs the current-name line on both and the crown only on light |

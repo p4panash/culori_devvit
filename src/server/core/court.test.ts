@@ -2,8 +2,8 @@ import { expect, vi } from 'vitest';
 import { createDevvitTest } from '@devvit/test/server/vitest';
 import { redis } from '@devvit/web/server';
 import { ROUND_COUNT } from '../../shared/config';
-import { colourId, plateColours } from '../../shared/court';
-import { NAME_ERRORS } from '../../shared/names';
+import { colourId, plateColours, poolName } from '../../shared/court';
+import { NAME_ERRORS, nameCommentText, type NowName } from '../../shared/names';
 import type { Plate } from '../../shared/types';
 import { nameColour, readAtlas, readCourt } from './court';
 import { fakeComments } from './fakeComments';
@@ -14,6 +14,13 @@ import { ensurePlate, getPlate } from './plates';
 import { RunError, recordPick, startRun } from './runs';
 
 const test = createDevvitTest();
+
+/** What the comment says the colour is called now, with no crown. */
+const nowOf = (plate: Plate, hex: string): NowName | null => {
+  const p = poolName(plate, hex);
+  return p === null ? null : { name: p.name, how: p.near ? 'near' : 'named' };
+};
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const at = (iso: string): number => Date.parse(iso);
@@ -105,7 +112,8 @@ test('the spin lands on a colour you got right, the same every time; only it can
   const r = await nameColour(port, plate, POST, me, { hex: spun.toLowerCase(), name: 'Dusty Plum' }, T);
   expect(r).toMatchObject({ status: 'posted', court: { mine: { name: 'Dusty Plum', hex: spun, crowned: false } } });
   const round = plate.rounds.findIndex((r) => r.choices[r.answer]?.hex.toUpperCase() === spun) + 1;
-  expect(port.all[0]?.text).toBe(`My name for the round ${round} colour (${spun}) on Plate № 1: **Dusty Plum**`);
+  expect(port.all[0]?.text).toBe(nameCommentText('Dusty Plum', 'Plate № 1', spun, round, nowOf(plate, spun)));
+  expect(port.all[0]?.text).toContain(`round ${round} colour (${spun})`);
   expect(port.all[0]?.image).not.toBeNull();
   const again = await nameColour(port, plate, POST, me, { hex: spun, name: 'Old Brass' }, T);
   expect(again).toEqual({ status: 'rejected', message: NAME_ERRORS.once });

@@ -89,7 +89,8 @@ for (const size of SIZES) {
     for (const motion of ['no-preference', 'reduce']) {
       const tag = `${size.w}x${size.h}-${scheme}-${motion === 'reduce' ? 'rm' : 'm'}`;
       if (only !== undefined && !tag.includes(only)) continue;
-      await fetch(`${BASE}/harness/reset?date=${DATE}`);
+      // Light runs land on a crowned colour, dark ones on an uncrowned one.
+      await fetch(`${BASE}/harness/reset?date=${DATE}&crown=${scheme === 'light' ? 1 : 0}`);
       const ctx = await browser.newContext({
         viewport: { width: size.w, height: size.h },
         colorScheme: scheme,
@@ -164,8 +165,11 @@ for (const size of SIZES) {
           failures.push(`${tag}: the spin ring is ${ring.w}x${ring.h}`);
         const dots = await page.$$eval('.spin .dots > *', (els) => els.length);
         if (dots !== lit) failures.push(`${tag}: ${dots} dots on the spin, ${lit} right`);
-        if ((await page.$('.spin-crown[data-on="1"] .act-crown')) === null)
-          failures.push(`${tag}: the landed crowned colour shows no crown line`);
+        if ((await page.$('.spin-crown[data-on="1"]')) === null)
+          failures.push(`${tag}: the landed colour shows no current name`);
+        const crowned = (await page.$('.spin-crown .act-crown')) !== null;
+        if (crowned !== (scheme === 'light'))
+          failures.push(`${tag}: crown icon ${crowned ? 'shown' : 'missing'} on the current name`);
       }
       await page.click('.naming .hd-btn');
       await wait(300);

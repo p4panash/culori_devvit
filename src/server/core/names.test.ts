@@ -1,8 +1,8 @@
 import { expect, vi } from 'vitest';
 import { createDevvitTest } from '@devvit/test/server/vitest';
 import { redis } from '@devvit/web/server';
-import { colourId, plateColours } from '../../shared/court';
-import { NAME_ERRORS } from '../../shared/names';
+import { colourId, plateColours, poolName } from '../../shared/court';
+import { NAME_ERRORS, nameCommentText, type NowName } from '../../shared/names';
 import { NOT_AS_YOU } from '../../shared/share';
 import type { Plate } from '../../shared/types';
 import { fakeComments, type FakeComments } from './fakeComments';
@@ -22,6 +22,13 @@ import {
 } from './names';
 
 const test = createDevvitTest();
+
+/** What the comment says the colour is called now, with no crown. */
+const nowOf = (plate: Plate, hex: string): NowName | null => {
+  const p = poolName(plate, hex);
+  return p === null ? null : { name: p.name, how: p.near ? 'near' : 'named' };
+};
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const at = (iso: string): number => Date.parse(iso);
@@ -60,7 +67,7 @@ test('a name posts as a top-level comment by the player, for one colour', async 
   expect(port.byId(r.entry.commentId)).toMatchObject({
     parentId: POST,
     as: 'USER',
-    text: `My name for the round ${roundOf(plate, hex)} colour (${hex}) on Plate № 1: **feral Pistachio**`,
+    text: nameCommentText('feral Pistachio', 'Plate № 1', hex, roundOf(plate, hex), nowOf(plate, hex)),
   });
   expect(await redis.zCard(keys.names(1))).toBe(1);
   expect(await redis.zCard(keys.namesFor(1, colourId(hex)))).toBe(1);

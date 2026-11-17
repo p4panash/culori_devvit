@@ -26,7 +26,7 @@ import {
   type RunView,
   type StoredPick,
 } from '../../src/shared/api';
-import { plateColours } from '../../src/shared/court';
+import { plateColours, poolName } from '../../src/shared/court';
 import type { Plate } from '../../src/shared/types';
 
 const ROOT = resolve('dist/client');
@@ -48,6 +48,8 @@ let started = false;
 
 // Naming (§9.46): one fake player's name; one colour already crowned.
 let mine: MyName | null = null;
+/** `?crown=0` on reset: the spin's colour has no crown, so its pool name shows. */
+let crownSpun = true;
 const court = (): CourtView => {
   const lit = new Set(
     picks.flatMap((p, i) => {
@@ -67,8 +69,9 @@ const court = (): CourtView => {
     colours: plateColours(plate).map((hex) => ({
       hex,
       lit: lit.has(hex),
+      pool: poolName(plate, hex),
       crown:
-        hex === spun
+        hex === spun && crownSpun
           ? { name: 'Questionable Screensaver', by: 'a_very_long_username_indeed', votes: 12, plate: plate.number - 3 }
           : null,
     })),
@@ -244,6 +247,7 @@ createServer((req, res) => {
     tips = new Set();
     started = false;
     mine = null;
+    crownSpun = url.searchParams.get('crown') !== '0';
     res.end('ok');
     return;
   }

@@ -45,7 +45,17 @@ export const Naming = ({
   }, [synced]);
 
   const colour = court?.colour ?? null;
-  const crown = court?.colours.find((c) => c.hex === colour)?.crown ?? null;
+  const landed = court?.colours.find((c) => c.hex === colour) ?? null;
+  const crown = landed?.crown ?? null;
+  const pool = landed?.pool ?? null;
+  const current =
+    crown !== null
+      ? { name: crown.name, line: `${upvotes(crown.votes)} to beat · u/${crown.by}`, crowned: true }
+      : pool === null
+        ? null
+        : pool.near
+          ? { name: `≈ ${pool.name}`, line: 'The nearest named colour. Give it its own.', crowned: false }
+          : { name: pool.name, line: 'Its name today. Yours can take its place.', crowned: false };
   const stops = court?.colours.filter((c) => c.lit).map((c) => c.hex) ?? [];
   const mine = court?.mine ?? null;
 
@@ -128,7 +138,7 @@ export const Naming = ({
       <Spin
         stops={stops}
         colour={colour}
-        crown={crown}
+        current={current}
         busy={busy}
         onName={(e) => void name(e, colour)}
       />

@@ -63,8 +63,27 @@ export const checkName = (raw: string): NameCheck => {
  * The comment a name posts (PLAN §2.7, §9.42, §9.48): which colour by its
  * round and hex, so the thread can find it; a swatch image goes under it.
  */
-export const nameCommentText = (name: string, plateLabel: string, hex: string, round: number): string =>
-  `My name for the round ${round} colour (${hex.toUpperCase()}) on ${plateLabel}: **${name}**`;
+/** What a colour is called when it is named again (§9.49). */
+export type NowName = { name: string; how: 'crowned' | 'named' | 'near' };
+
+export const nameCommentText = (
+  name: string,
+  plateLabel: string,
+  hex: string,
+  round: number,
+  /** What it is called now (§9.49): its crown, its own name, or the nearest. */
+  now: NowName | null = null
+): string => {
+  const was =
+    now === null
+      ? ''
+      : now.how === 'crowned'
+        ? `, crowned ${now.name},`
+        : now.how === 'named'
+          ? `, now called ${now.name},`
+          : `, nearest name ${now.name},`;
+  return `My name for the round ${round} colour (${hex.toUpperCase()})${was} on ${plateLabel}: **${name}**`;
+};
 
 /** Appended when the comment had to go out as the app (PLAN §3.7). */
 export const suggestedBy = (username: string): string =>

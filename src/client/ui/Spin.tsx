@@ -9,7 +9,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { hexToOklch } from '../../shared/color/oklab';
 import { CENTRE, DISC_R, DOT_R, ringPoint } from '../../shared/wheel';
-import type { ColourCrown } from '../../shared/api';
 import { CrownIcon } from './bits';
 import { Dot, PickDisc, RingBand, RingSvg } from './HueRing';
 import { reducedMotion } from './motion';
@@ -28,7 +27,7 @@ const hueOf = (hex: string): number => hexToOklch(hex).h;
 export const Spin = ({
   stops,
   colour,
-  crown,
+  current,
   busy,
   onName,
 }: {
@@ -36,8 +35,11 @@ export const Spin = ({
   stops: readonly string[];
   /** Where the spin lands. */
   colour: string;
-  /** The colour's crown, shown under the wheel once it lands. */
-  crown: ColourCrown | null;
+  /**
+   * What the colour is called now, shown under the wheel once it lands: its
+   * crown (with the upvotes to beat), or its name before any crown (§9.49).
+   */
+  current: { name: string; line: string; crowned: boolean } | null;
   busy: boolean;
   onName: (event: MouseEvent) => void;
 }) => {
@@ -91,15 +93,13 @@ export const Spin = ({
           )}
         </RingSvg>
       </div>
-      {crown !== null ? (
+      {current !== null ? (
         <p className="spin-crown" data-on={landed ? '1' : '0'}>
           <span className="spin-crown-name">
-            <CrownIcon className="act-crown" />
-            <span className="spin-cut">{crown.name}</span>
+            {current.crowned ? <CrownIcon className="act-crown" /> : null}
+            <span className="spin-cut">{current.name}</span>
           </span>
-          <span className="spin-crown-by">
-            {crown.votes} {crown.votes === 1 ? 'upvote' : 'upvotes'} to beat · u/{crown.by}
-          </span>
+          <span className="spin-crown-by">{current.line}</span>
         </p>
       ) : null}
       <button

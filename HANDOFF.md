@@ -77,6 +77,8 @@ Recommendation: A and the caption half of B in one session, behind the layout ch
 
 ### 1b. Name Court (decided 17 Nov)
 
+**Built 17 Nov (CLI), not pushed: see `PLAN.md` §9.43**, including the play-test list. Duels are open to everyone who finished (Devvit rules), not only to players who posted. Restart `npm run dev` after pulling: no new menu items or forms, but the server routes changed.
+
 Naming is redesigned as Name Court: spin, a hand of word cards, duels with an instant agreement percentage, Colour Atlas, Namers tab. New milestone **M8b** (28–30 Nov); M8 trimmed to Fan, S3/S4, prologue and week view; M9 moved to 1–2 Dec. Design, data model and schedule in `PLAN.md` §9.42.
 
 ### 2. Richer animations (16 Nov: "could be more enhanced")

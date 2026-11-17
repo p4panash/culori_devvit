@@ -373,12 +373,17 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 | `mastery:{id}` | hash | Per shape: seen, correct, practice scaffold level |
 | `results:byPost` | hash | `postId → commentId` of the app's stickied Results comment, one per post (§9.28) |
 | `shared:{n}` | hash | `userId → commentId|permalink`, one share comment per player per plate (`hSetNX`) |
-| `names:{n}` | sorted set | `commentId → createdAt` |
-| `names:{n}:top` | string | Scored leading names, 60 s expiry, cleared by each new suggestion |
-| `names:{n}:users` | hash | `userId → commentId` (`hSetNX` enforces one per user) |
-| `names:{n}:norm` | hash | `normalisedName → commentId` (duplicate check) |
-| `name:{commentId}` | hash | `userId`, `username`, `text`, `norm`, `plate`, `createdAt`, `disqualified` |
-| `named` | hash | `n → {plate, name, by, hex, commentId, byMod}`: canon colour names |
+| `names:{n}` | sorted set | `commentId → createdAt`, every name on the plate |
+| `names:{n}:{colour}` | sorted set | The names for one colour (colour id = hex without `#`, M8b) |
+| `names:{n}:users` | hash | `userId → commentId` (`hSetNX` enforces one name per player per plate) |
+| `names:{n}:{colour}:norm` | hash | `normalisedName → commentId` (duplicate check, per colour) |
+| `name:{commentId}` | hash | `userId`, `username`, `text`, `norm`, `plate`, `colour`, `source` (`cards`/`typed`), `permalink`, `createdAt`, `duels`, `wins`, `disqualified`. Deleted with its comment |
+| `named` | hash | Before M8b: `n → crown JSON` for the featured colour. Read only now |
+| `crowned` | hash | `colour → {plate, name, by, hex, commentId, byMod, date, userId}`: canon colour names, one per colour (M8b) |
+| `atlas` | sorted set | `colour → plate number` crowned on: the Colour Atlas |
+| `namers` | sorted set | `userId → crowns × 10⁶ + duel wins`: the Namers board |
+| `court:{n}:{userId}` | hash | `colour` (spin), `redrawn`, `d{k}` (duel k: `idA,idB,colour`), `v{k}` (side picked), `a{k}` (`agreed,others`). 60-day expiry |
+| `pair:{n}:{a}|{b}` | hash | `side id → votes` for one pair of names (ids sorted). 60-day expiry |
 | `vote:{week}` | string | Candidates JSON and status |
 | `vote:{week}:voters` | hash | `userId → candidateId` (`hSetNX` enforces one vote) |
 | `vote:{week}:tally` | hash | `candidateId → count` (`hIncrBy`) |
@@ -405,7 +410,7 @@ A journey is one plate run. `Journey.Start` must be "an explicit user action (li
 | `App.Ready` | The game is interactive, once per view (inline and expanded are separate documents) | none |
 | `Journey.Start` | Player taps Play | none |
 | `Journey.Progress` | After each answered round | `progress: (i+1)/12`, `action: "round"`, `actionDetails: "r05|triangle|s1|d32|hit"` or `"r02|match|easy|miss"` |
-| `Journey.Interaction` | `share_comment` (Comment your score, once posted; `user`/`app`), `share_sheet` (the share icon beside it), `name_submit` (once posted; `user`/`app`), `names_open`, `leaderboard_open` (the Leaderboard row in the result card, `card`, or the menu, `menu`), `menu_open`, `how_open`, `join`, `hide_toggle` (`on`/`off`), `expand`. Later milestones add `vote`, `practice_start`, `cvd_toggle`, `flair_optin` | `action`, optional `actionDetails` |
+| `Journey.Interaction` | `share_comment` (Comment your score, once posted; `user`/`app`), `share_sheet` (the share icon beside it), `name_submit` (Name Court, once posted; `cards`/`typed`), `names_open` (Name Court opened), `name_spin`, `duel_vote` (`d1`–`d3`), `atlas_open`, `leaderboard_open` (the Leaderboard row in the result card, `card`, or the menu, `menu`), `menu_open`, `how_open`, `join`, `hide_toggle` (`on`/`off`), `expand`. Later milestones add `vote`, `practice_start`, `cvd_toggle`, `flair_optin` | `action`, optional `actionDetails` |
 | `Journey.End` | Round 12 answered | `complete: true`, `game: { win: finaleCorrect, score }` (the server's score if it answers within 5 s, else the client's) |
 
 **Collapse is not logged.** The game is inline by default and full screen shows no collapse button of ours; Reddit's own control does it (§9.29), so only `expand` is a tap we see. `more_open` from the first draft is `menu_open`.
@@ -582,7 +587,7 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M7 | Telemetry and stats | **Done 14 Nov** (§9.34); the receipt check on Reddit is yours | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
 | M7b | Harder and longer | **Engine part done 16 Nov** (§9.38, remote session); feedback beat and animations written up in `ANIMATIONS.md`, not built | Same-family match distractors; weekday ramp on match targets; quick bonus full at ≤5 s, zero at 15 s; `GENERATOR_VERSION` 2; mod action "Regenerate unposted plates"; a feedback beat after each pick and the first Chromatic Valley animations, each with a reduced-motion path. Acceptance: the contact sheet shows greys with grey distractors and blues with blue ones; simulated run time and success per slot reported before and after; layout rules hold. Not in it: more rounds, observer refit (your calls) |
 | M8 | Full harmony arc (**trimmed 17 Nov, §9.42:** Fan, S3/S4 rendering, prologue and week view only; Arrow, Stair, Crossing, remixes, field guide and practice move after judging) | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
-| M8b | Name Court (decided 17 Nov, §9.42) | Sat–Mon 28–30 Nov | Spin, card hand (deck of about 150 adjectives and 150 nouns, cosy and absurd, plus a blank card), name posted as a comment by the player, three duels with the agreement percentage, Colour Atlas, Namers tab, crowning by duel win rate with comment score breaking ties. Replaces "Name today's colour" on the result card. Tests for duel serving, anti-farming, crowning and deck validation |
+| M8b | Name Court (decided 17 Nov, §9.42) | **Built 17 Nov** (§9.43); your play-test on Reddit is pending | Spin, card hand (deck of about 150 adjectives and 150 nouns, cosy and absurd, plus a blank card), name posted as a comment by the player, three duels with the agreement percentage, Colour Atlas, Namers tab, crowning by duel win rate with comment score breaking ties. Replaces "Name today's colour" on the result card. Tests for duel serving, anti-farming, crowning and deck validation |
 | M9 | Palette vote and weekly lock | Tue–Wed 1–2 Dec (moved 17 Nov, §9.42) | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
 | M10 | Flair | Mon 30 Nov | Opt-in prompt on first trophy or first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
 | M11 | Accessibility | Tue–Wed 1–2 Dec | Hue marks mode. Colour-vision check in the validator. Keyboard play (1–4, Enter) on desktop. Every chip has an accessible name. Text contrast at least 4.5:1 in both themes. Reduced-motion path |
@@ -1359,7 +1364,7 @@ Built: proposal A, the caption half of B, and the part of C that the journey map
 1. **Spin (short animation).** The hue wheel spins and lands on one of today's colours that has no crowned name yet: the featured colour, or a match goal or harmony answer from the run. That adds up to about 12 nameable colours a day instead of 1.
 2. **Hand.** You get 5 word cards, half adjectives and half nouns, from a curated deck of about 150 each. Tap two to make the name ("Feral Pistachio", "Cursed Tuesday"). One redraw. The jokes come from the deck: internet-flavoured, cosy and absurd, nothing edgy, and no Reddit words (karma, upvote, Snoo). A **blank card** keeps the typed path, with today's validation, for people who want it.
 3. **Post.** The name is posted as a comment, as you (app-account fallback as today, §9.33), so upvotes still count. Card names can't contain banned words, because we wrote the deck.
-4. **Court (instant reward).** You judge three duels: one colour, two names, "Which fits?" After each tap: "68% agreed with you". Your own name enters other players' duels right away. On quiet days, crowned and palette names fill in as opponents, so a duel is always available.
+4. **Court (instant reward).** You judge three duels: one colour, two names, "Which fits?" After each tap: "68% agreed with you". Your own name enters other players' duels right away. On quiet days, crowned and palette names fill in as opponents, so a duel is always available. **Corrected 17 Nov (§9.43):** the duels are open to everyone who finished the run, whether or not they posted a name ("Skip to the duels" on the spin and the hand). Devvit's user-action rules say "Do not require or encourage posting, commenting, or subscribing as a condition of progress, access, or core functionality", so the Court can't be the reward for commenting.
 5. **Crown.** At rollover each colour's winner is the best of duel win rate (minimum 5 duels) and comment score. The exact formula is to be decided with real data. Default: duel win rate, with comment score breaking ties. Moderators keep crown and disqualify.
 
 **Where names show up.**
@@ -1368,7 +1373,7 @@ Built: proposal A, the caption half of B, and the part of C that the journey map
 - **Start screen:** yesterday's line as now, plus "Your *Cursed Tuesday* won 9 of 12 duels" when you have one.
 - **Namers board:** a fourth leaderboard tab (crowned names, then duel wins), plus a Namer flair tier (M10).
 
-**Data (Redis).** `names:{plate}:{colourId}` (zset of names to entry ids), `name:{id}` (hash: text, cards, user, comment id, wins, duels), `duel:{user}:{plate}` (the 3 duels served, so a reload can't farm them), `atlas` (zset by date of crowned entries), `namers` (zset). The deck lives in `shared/deck.ts` and is versioned like the generator. The duel percentage comes from the pair's counters. No realtime: the board refetches the way the leaderboard does (§2.6).
+**Data (Redis).** `names:{plate}:{colourId}` (zset of names to entry ids), `name:{id}` (hash: text, cards, user, comment id, wins, duels), `duel:{user}:{plate}` (the 3 duels served, so a reload can't farm them), `atlas` (zset by date of crowned entries), `namers` (zset). **As built (§9.43):** `duel:{user}:{plate}` became `court:{n}:{userId}`, one hash for the spin, the redraw, the duels and the votes; added `crowned` (colour id → crown), `pair:{n}:{a}|{b}` (the agreement counters) and `names:{n}:{colourId}:norm`; the colour id is the hex. The deck lives in `shared/deck.ts` and is versioned like the generator. The duel percentage comes from the pair's counters. No realtime: the board refetches the way the leaderboard does (§2.6).
 
 **Journeys (taps only, `JOURNEY_MAP.md`).** `name_spin`, `name_submit` (details `cards` / `typed`), `duel_vote`, `atlas_open`.
 
@@ -1384,3 +1389,53 @@ Built: proposal A, the caption half of B, and the part of C that the journey map
 | M10–M13 | Unchanged dates, M11 and M12 squeezed by a day each |
 
 **Decided 17 Nov.** (1) Votes: duels plus comments, with crowning by duel win rate and comment score breaking ties. (2) Deck tone: cosy and absurd. (3) M8 trimmed as above, M8b added, M9 moved to 1–2 Dec.
+
+### 9.43 Found in M8b, Name Court (17 Nov 2026)
+
+Built, in four commits: the deck (`shared/deck.ts`, 150 adjectives and 150 nouns, `DECK_VERSION` 1; the full list is in that commit's message), the server (`core/court.ts`, `core/names.ts` rewritten), the client (`Court.tsx`, `Atlas.tsx`, the Namers tab, the start-screen record) and the journeys. The result card's second button is **Name a colour** (its dot is a tiny wheel of today's colours); it opens Name Court as a panel under the header, like the leaderboard, so there is no new end screen. The old name sheet (`NameSheet.tsx`, `GET/POST /api/names`, the cached "leading names") is gone. Today's colours no longer has "Name it". 300 tests (280 before: deck 10, court 10, telemetry 1 new; the name tests rewritten); `layout:check` covers the spin, the hand, two cards picked, each duel before and after the vote, the summary, the Atlas and the Namers tab at all five sizes, light and dark, with and without reduced motion. Inline `main.js` 96.7 → 98.7 KB gzipped (most of it the deck).
+
+**How it works.**
+
+| Step | Built |
+|---|---|
+| Spin | Lands once per player per plate on one of today's colours with no crown: the 12 answers, each hex once, minus the Atlas. Seeded by plate and player and stored on the first spin, so a reload can't re-spin. A ring of those colours turns three times in 1.2 s and stops under a pointer; reduced motion skips the turn |
+| Hand | Five cards, two or three of each kind, from a seed of deck version, plate, player and draw. **Redraw once** deals five new cards, none repeated. Two cards make the name with the adjective first ("Feral Pistachio" whichever is tapped first); two of a kind keep the tap order. The server builds the name from the stored hand, so a client can't post words it wasn't dealt. The blank card, **Type a name**, is today's typed path in Reddit's form |
+| Post | **Comment as u/you**, with "Posts as a comment by u/you on this post" above it, so the player sees whose name it posts under before anything is posted. The comment reads `My name for #A1B2C3 on Plate № 14: **Feral Pistachio**` (the hex says which colour, since it is no longer always the finale). Refusal and app-account fallback as §9.33 |
+| Duels | Three per player per plate, served one at a time, each stored before it is shown, so a reload gets the same duel and a new one only comes after a vote. The least-judged name that isn't yours, on a colour you haven't judged yet, against the least-judged other name for that colour; failing that, the nearest palette or crowned name; with no names at all, two fill-ins. Never a pair you already judged. The first vote stands |
+| Agreement | From the pair's counters, read **before** your vote is added: "68% agreed with you" counts only earlier judges. The first judge of a pair sees "First to judge this pair", never a made-up number |
+| Crowning | At rollover, every named colour of the plate that just closed: names with at least 5 duels first, by win rate, comment score breaking ties; if none has 5, the most upvoted (earliest on ties), as before M8b. A colour crowned on an earlier plate is skipped. Moderator crown and disqualify work per colour; `onCommentDelete` deletes the entry's text and any crown |
+| Atlas | Header menu, **Colour Atlas**: every crowned colour, newest plate first, with name, namer, date and hex (the newest 120) |
+| Namers | Fourth leaderboard tab: crowns, then duel wins. "Hide me" applies. Its rows put crowns in `points` and duel wins in `plays` |
+| Start screen | Under yesterday's line: "Your *Questionable Screensaver* won 9 of 12 duels", when your name on the previous plate has been judged at least once |
+
+**Plan corrections.**
+
+| Item | Result |
+|---|---|
+| Duels after posting (§9.42 step 4) | **Conflicted with Devvit's rules** ("Do not require or encourage posting, commenting, or subscribing as a condition of progress, access, or core functionality"). Decided 17 Nov: duels open to everyone who finished, with **Skip to the duels** on the spin and the hand. The deck itself is what the rules recommend: "limit the available forms of expression… predefined, safe dictionaries" |
+| Keys (§9.42) | `duel:{user}:{plate}` → `court:{n}:{userId}`, one hash for spin, redraw, duels, votes and agreements. Added `crowned`, `pair:{n}:{a}|{b}` and per-colour duplicate checks. §3.4 updated |
+| Deletion | Devvit's rules require deleting a deleted comment's content from Redis. Duels store only side ids and look the names up when shown, so a deleted name reads "Removed name" in a duel already served; `name:{id}` (the text) is deleted; pair counters keep ids only, which the rules allow as metadata |
+| Crowns are per colour, not per plate | Pool colours repeat as match goals (`#7390A0` is on plates 1 and 2), so a crown is keyed by hex and takes that colour out of every later spin. `named` (per plate) stays read only for crowns from before M8b; the "Yesterday" line reads the featured colour's crown |
+| "Minimum 5 duels" (§9.42 step 5) | The plan didn't say what happens when no name has 5. Built: fall back to comment score, so quiet colours still get crowned |
+| Agreement at low traffic | With up to 12 colours a day and pairs chosen by fewest duels, pairs rarely repeat while traffic is low, so most votes will show "First to judge this pair" at first. True, but less rewarding than a percentage. If play-tests find it flat: serve each player the most-judged open pair instead of the least-judged name |
+| Duplicate message | "Already suggested. Upvote it in the comments instead." → "Someone already gave this colour that name.", since duplicates are now per colour and votes happen in duels |
+| Journeys | Added to `shared/journeys.ts` in the client commit (the code needs the names to compile); `JOURNEY_MAP.md` and a telemetry test in the journeys commit |
+
+**Not built / known gaps.**
+
+| Item | Note |
+|---|---|
+| Crowned names as match targets | M9's `poolVersion`, as planned. No plate was regenerated |
+| A moderator removal without a delete trigger | A removed comment stays in duels until a moderator disqualifies it (the tally reads `removed` and skips it). Whether removal fires `onCommentDelete` is still the open §9.28 question |
+| Reset my run | Clears the court, but votes already cast stay counted on the names they judged |
+| Atlas paging | The newest 120 only |
+| Namer flair tier | M10 |
+
+**Play-test on Reddit.**
+
+| Item | What to check |
+|---|---|
+| The spin and the hand | On the phone, inline: the turn feels short, the cards read at a glance, the name above them updates as you tap |
+| Comment as u/you | Reddit's consent prompt appears on the first post; the comment is yours (or credited, before approval) and names the hex |
+| Duels with two accounts | Your name appears in the other account's duels right away; the second judge of a pair sees a percentage |
+| Rollover | After 09:00 UTC the colours you named appear in the Atlas, and the start screen shows "Your … won N of M duels" |

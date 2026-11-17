@@ -13,10 +13,19 @@ export const JOURNEY_ACTIONS = [
   'share_comment',
   /** The share icon beside it: the share sheet or the clipboard. */
   'share_sheet',
-  /** Name today's colour: a suggestion was posted. Details `user` / `app`. */
+  /**
+   * Name Court: a name was posted as the player's comment. Details `cards`
+   * (two cards) / `typed` (the blank card).
+   */
   'name_submit',
-  /** The name sheet opened from the result card. */
+  /** Name Court opened from the result card. */
   'names_open',
+  /** Name Court's Spin tap. */
+  'name_spin',
+  /** A duel judged ("Which fits?"). Details `d1` … `d3`. */
+  'duel_vote',
+  /** The Colour Atlas opened from the header menu. */
+  'atlas_open',
   /** The leaderboard opened. Details `card` (the row) / `menu`. */
   'leaderboard_open',
   /** The header menu opened. */

@@ -61,6 +61,8 @@ export type Info = {
   streak: InitOk['streak'];
   /** Yesterday's crowned colour name, for the start screen (PLAN §2.7). */
   yesterday: InitOk['yesterday'];
+  /** Your name on the previous plate and its duels (M8b). */
+  lastName: InitOk['lastName'];
   /** Permalink of this player's share comment, once shared. */
   shared: string | null;
 };
@@ -74,6 +76,7 @@ const infoOf = (d: InitOk): Info => ({
   subredditName: d.subredditName,
   streak: d.streak,
   yesterday: d.yesterday,
+  lastName: d.lastName ?? null,
   shared: d.shared,
 });
 

@@ -4,13 +4,14 @@
  * (and, on a won Sunday, the week's trophy as its last line). One result
  * line, the Leaderboard row (top three avatars, your rank; §9.32), the
  * finale share and countdown, then Comment your score (Reddit's form,
- * §9.31) with a share icon beside it and Name today's colour (the name
- * sheet). Every button keeps its label on one line.
+ * §9.31) with a share icon beside it and Name a colour (Name Court,
+ * §9.42). Every button keeps its label on one line.
  * It is also the played state on a later visit, with the countdown.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { BoardResponse, RunView } from '../../shared/api';
 import { FINALE_SLOT, ROUND_COUNT } from '../../shared/config';
+import { plateColours } from '../../shared/court';
 import { resultLine } from '../../shared/lines';
 import type { RunState } from '../../shared/engine/runReducer';
 import type { Plate } from '../../shared/types';
@@ -73,6 +74,7 @@ export const ResultCard = ({
   boardOpen,
   board,
   onBoard,
+  onName,
   onShared,
 }: {
   info: Info;
@@ -83,6 +85,8 @@ export const ResultCard = ({
   /** The wide board, drawn in the card's place when open. */
   board: ReactNode;
   onBoard: () => void;
+  /** Opens Name Court (PLAN §9.42). */
+  onName: () => void;
   onShared: (permalink: string) => void;
 }) => {
   const [busy, setBusy] = useState(false);
@@ -99,6 +103,8 @@ export const ResultCard = ({
   const trophy = serverRun?.trophy ?? null;
   const top = today?.rows.slice(0, 3) ?? [];
   const finale = today === null ? null : finaleText(today);
+  /** The button's dot: today's colours as a tiny wheel, Name Court's spin. */
+  const wheel = `conic-gradient(${plateColours(plate).join(', ')})`;
 
   const comment = async (event: Event) => {
     if (info.shared !== null) {
@@ -183,8 +189,6 @@ export const ResultCard = ({
         <Colours
           plate={plate}
           run={run}
-          canName={false}
-          onName={() => undefined}
           onClose={() => setColours(false)}
         />
       ) : (
@@ -216,6 +220,10 @@ export const ResultCard = ({
                 <ShareIcon />
               </button>
             </div>
+            <button className="act act-name" type="button" onClick={onName}>
+              <span className="act-swatch act-wheel" style={{ '--c': plate.featured, '--w': wheel }} />
+              Name a colour
+            </button>
           </div>
         ) : (
           <div className="actions actions-one">

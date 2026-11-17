@@ -2,7 +2,9 @@
 // `npm run harness` in one shell and `npm run layout:check` in another.
 // For every size, theme and motion setting it plays a whole plate and checks,
 // at the start screen, each round, each feedback beat and the result card:
-// no page scroll, text at least 14 px, button labels on one line.
+// no page scroll, text at least 14 px, button labels on one line. Then
+// Name Court (spin, hand, two cards picked, each duel before and after the
+// vote, the summary), the Colour Atlas and the Namers tab (M8b).
 // Screenshots go to dist/layout/. Exit code 1 on any failure.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -134,6 +136,68 @@ for (const size of SIZES) {
       await wait(300);
       if ((await page.$('.sticker')) === null)
         failures.push(`${tag}: closing today's colours did not bring the card back`);
+      const need = async (sel, what) => {
+        if ((await page.$(sel)) === null) {
+          failures.push(`${tag}: ${what} (${sel} missing)`);
+          return false;
+        }
+        return true;
+      };
+
+      // Name Court (M8b): spin, hand, post, three duels, summary.
+      await page.click('.act-name');
+      await wait(400);
+      if (await need('.ct-spin', 'Name Court did not open on the spin')) {
+        await check('court-spin', true);
+        await page.click('.ct-spin .ct-go');
+        await wait(motion === 'reduce' ? 300 : 1700);
+      }
+      if (await need('.ct-hand', 'the spin did not deal a hand')) {
+        await check('court-hand', true);
+        const cards = await page.$$('.ct-card:not(.ct-blank)');
+        if (cards.length !== 5) failures.push(`${tag}: hand has ${cards.length} cards`);
+        await cards[0]?.click();
+        await cards[3]?.click();
+        await wait(250);
+        await check('court-picked', true);
+        if ((await page.$('.ct-name.is-empty')) !== null)
+          failures.push(`${tag}: two cards picked but no name shown`);
+        await page.click('.ct-hand .ct-go');
+        await wait(600);
+      }
+      for (let k = 1; k <= 3; k++) {
+        if (!(await need('.ct-duel', `duel ${k} did not show`))) break;
+        await check(`duel${k}`, k === 1);
+        await page.click('.ct-side');
+        await wait(400);
+        await check(`duel${k}-voted`, k <= 2);
+        if ((await page.$eval('.ct-agree', (e) => e.textContent.trim())) === '')
+          failures.push(`${tag}: duel ${k} showed no agreement`);
+        await page.click('.ct-duel .ct-go');
+        await wait(400);
+      }
+      if (await need('.ct-done', 'no summary after three duels')) await check('court-done', true);
+      await page.click('[aria-label="Close Name Court"]');
+      await wait(300);
+
+      // The Colour Atlas, from the header menu.
+      await page.click('[data-menu-button]');
+      await wait(200);
+      await page.click('.menu-item:has-text("Colour Atlas")');
+      await wait(500);
+      if (await need('.atlas-row', 'the Atlas has no rows')) await check('atlas', true);
+      await page.click('[aria-label="Close the Colour Atlas"]');
+      await wait(300);
+
+      // The Namers tab on the leaderboard.
+      await page.click('.standing');
+      await wait(400);
+      await page.click('.lb-tab:has-text("Namers")');
+      await wait(500);
+      if (await need('.lb-row', 'the Namers tab has no rows')) await check('namers', true);
+      await page.click('[aria-label="Close leaderboard"]');
+      await wait(300);
+
       for (const e of errors) failures.push(`${tag}: page error ${e}`);
       await ctx.close();
     }

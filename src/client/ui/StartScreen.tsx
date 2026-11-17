@@ -6,6 +6,7 @@
  * into the name before round 1 arrives. The drift and breathing are
  * infinite, so they pause while the post is scrolled out of view.
  */
+import { duelRecord } from '../../shared/court';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GAME_NAME } from '../../shared/config';
 import { tipClosedDetail } from '../../shared/journeys';
@@ -213,6 +214,14 @@ export const StartScreen = ({
             <span className="hello-dot" style={{ '--c': info.yesterday.hex }} aria-hidden="true" />
             <span>
               Yesterday: <em>{info.yesterday.name}</em>, named by u/{info.yesterday.by}
+            </span>
+          </p>
+        )}
+        {info.lastName === null || info.lastName.duels === 0 ? null : (
+          <p className="hello-named hello-record">
+            <span className="hello-dot" style={{ '--c': info.lastName.hex }} aria-hidden="true" />
+            <span>
+              Your <em>{info.lastName.name}</em> {duelRecord(info.lastName.wins, info.lastName.duels)}
             </span>
           </p>
         )}

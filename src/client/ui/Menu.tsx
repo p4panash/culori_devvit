@@ -1,12 +1,13 @@
 /**
- * The header menu (PLAN §9.13): Leaderboard, Trophies, Sound and Join r/….
+ * The header menu (PLAN §9.13): Leaderboard, Trophies, Colour Atlas (M8b),
+ * Sound and Join r/….
  * Join is its own item, never merged with another action, and goes once
  * used (§2.7). Next week's palette, Practice, Field guide, Hue marks and
  * the week view arrive with their milestones, not as dead items.
  */
 import { useEffect, useRef } from 'react';
 
-export type MenuItem = 'leaderboard' | 'trophies' | 'sound' | 'join';
+export type MenuItem = 'leaderboard' | 'trophies' | 'atlas' | 'sound' | 'join';
 
 export const Menu = ({
   sound,
@@ -46,6 +47,9 @@ export const Menu = ({
       </button>
       <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('trophies')}>
         Trophies
+      </button>
+      <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('atlas')}>
+        Colour Atlas
       </button>
       <button
         className="menu-item"

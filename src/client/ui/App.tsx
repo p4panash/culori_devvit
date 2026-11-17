@@ -28,6 +28,8 @@ import { Menu, type MenuItem } from './Menu';
 import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
 import { Trophies } from './Trophies';
+import { Atlas } from './Atlas';
+import { Court } from './Court';
 import { HarmonyStage } from './HarmonyStage';
 import { MatchStage } from './MatchStage';
 import { HeaderControls, RunHeader, type Pip } from './RunHeader';
@@ -47,7 +49,7 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
     return { state: now ? 'now' : 'todo', hex };
   });
 
-type Panel = 'board' | 'trophies' | null;
+type Panel = 'board' | 'trophies' | 'atlas' | 'court' | null;
 
 /** Stage and tray side by side from 600 px (PLAN §5.2, §9.15). */
 const WIDE = '(min-width: 600px)';
@@ -118,6 +120,10 @@ export const App = ({
         return;
       case 'trophies':
         setPanel('trophies');
+        return;
+      case 'atlas':
+        journeyTap('atlas_open');
+        setPanel('atlas');
         return;
       case 'sound':
         saveSound(!sound);
@@ -242,6 +248,22 @@ export const App = ({
       </>
     );
   }
+  if (panel === 'atlas') {
+    return frame(
+      <>
+        {top}
+        <Atlas onClose={closePanel} />
+      </>
+    );
+  }
+  if (panel === 'court' && run.status === 'done' && boot.user !== null) {
+    return frame(
+      <>
+        {top}
+        <Court username={boot.user.username} onClose={closePanel} />
+      </>
+    );
+  }
   if (panel === 'board' && !halfBoard) {
     return frame(
       <>
@@ -274,6 +296,10 @@ export const App = ({
           onBoard={() => {
             if (!halfBoard) journeyTap('leaderboard_open', 'card');
             setPanel(halfBoard ? null : 'board');
+          }}
+          onName={() => {
+            journeyTap('names_open');
+            setPanel('court');
           }}
           onShared={actions.markShared}
         />

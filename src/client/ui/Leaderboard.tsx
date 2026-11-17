@@ -1,5 +1,6 @@
 /**
- * The leaderboard (PLAN §2.6, §9.12, §9.15): Today / This week / All time,
+ * The leaderboard (PLAN §2.6, §9.12, §9.15): Today / This week / All time /
+ * Namers (M8b: crowned names, then duel wins),
  * avatar, u/name, streak, points, your row pinned at the foot, the Fastest
  * line, refetched every 15 s while open, and Hide me. Narrow frames give it
  * the whole post; on a wide result card it takes only the card's half.
@@ -17,30 +18,45 @@ import { addDays } from '../../shared/engine/calendar';
 
 const REFRESH_MS = 15_000;
 
-const TABS: { key: BoardTab; label: string }[] = [
-  { key: 'today', label: 'Today' },
-  { key: 'week', label: 'This week' },
-  { key: 'all', label: 'All time' },
+/** `short` is shown on the narrowest posts, where four tabs share 256 px. */
+const TABS: { key: BoardTab; label: string; short: string }[] = [
+  { key: 'today', label: 'Today', short: 'Today' },
+  { key: 'week', label: 'This week', short: 'Week' },
+  { key: 'all', label: 'All time', short: 'All' },
+  { key: 'namers', label: 'Namers', short: 'Namers' },
 ];
 
+/** Namers rows carry crowns in `points` and duel wins in `plays` (M8b). */
 const sub = (b: BoardResponse, r: { ms: number; plays: number }): string =>
   b.tab === 'today'
     ? clockText(r.ms)
     : b.tab === 'week'
       ? `${r.plays} of ${b.weekPlates}`
-      : `${fmt(r.plays)} ${r.plays === 1 ? 'plate' : 'plates'}`;
+      : b.tab === 'namers'
+        ? `${fmt(r.plays)} duel ${r.plays === 1 ? 'win' : 'wins'}`
+        : `${fmt(r.plays)} ${r.plays === 1 ? 'plate' : 'plates'}`;
+
+const points = (b: BoardResponse, n: number): string =>
+  b.tab === 'namers' ? `${fmt(n)} ${n === 1 ? 'crown' : 'crowns'}` : fmt(n);
 
 const caption = (b: BoardResponse, plate: Plate): string =>
   b.tab === 'today'
     ? `${plateTitle(plate)} · ${dateLabel(plate)}`
     : b.tab === 'week'
       ? weekRange(b.monday, addDays(b.monday, 6))
-      : 'Since Plate № 1';
+      : b.tab === 'namers'
+        ? 'Crowned names, then duel wins'
+        : 'Since Plate № 1';
 
 const place = (b: BoardResponse): string => {
   const you = b.you;
   if (you === null) return '';
-  if (you.rank === null) return b.tab === 'today' ? 'Not on today’s board' : 'Not on this board yet';
+  if (you.rank === null)
+    return b.tab === 'today'
+      ? 'Not on today’s board'
+      : b.tab === 'namers'
+        ? 'Name a colour to join'
+        : 'Not on this board yet';
   return `${ordinal(you.rank)} of ${fmt(b.of)}${you.hidden ? ' · hidden' : ''}`;
 };
 
@@ -56,7 +72,7 @@ const Row = ({ b, r, j }: { b: BoardResponse; r: BoardRow; j: number }) => (
       {r.streak > 0 ? <span className="lb-streak">{r.streak}-day streak</span> : null}
     </span>
     <span className="lb-score">
-      <span className="lb-points">{fmt(r.points)}</span>
+      <span className="lb-points">{points(b, r.points)}</span>
       <span className="lb-sub">{sub(b, r)}</span>
     </span>
   </li>
@@ -157,9 +173,13 @@ export const Leaderboard = ({
             type="button"
             role="tab"
             aria-selected={t.key === tab}
+            aria-label={t.label}
             onClick={() => setTab(t.key)}
           >
-            {t.label}
+            <span className="lb-tab-long">{t.label}</span>
+            <span className="lb-tab-short" aria-hidden="true">
+              {t.short}
+            </span>
           </button>
         ))}
       </div>
@@ -189,7 +209,7 @@ export const Leaderboard = ({
             <span className="lb-place">{place(board)}</span>
           </span>
           <span className="lb-score">
-            <span className="lb-points">{fmt(board.you.points)}</span>
+            <span className="lb-points">{points(board, board.you.points)}</span>
             <span className="lb-sub">{board.you.rank === null ? '' : sub(board, board.you)}</span>
           </span>
         </div>

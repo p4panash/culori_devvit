@@ -2,8 +2,8 @@
  * Today's colours (16 Nov, HANDOFF §1A): the plate's twelve answers by name,
  * opened from the result card's windows and drawn in the card's place. Match
  * goals carry their own name; harmony answers get the nearest named colour
- * with ≈, as on the ring, or none. Only the finale (the featured colour) can
- * be named by players today, so only its row offers it.
+ * with ≈, as on the ring, or none. Naming happens in Name Court, whose
+ * spin picks which of these colours you name (§9.42).
  */
 import { useMemo } from 'react';
 import type { RunState } from '../../shared/engine/runReducer';
@@ -14,15 +14,10 @@ import { CloseIcon } from './RunHeader';
 export const Colours = ({
   plate,
   run,
-  canName,
-  onName,
   onClose,
 }: {
   plate: Plate;
   run: RunState;
-  /** Logged in: the finale's row offers "Name it". */
-  canName: boolean;
-  onName: () => void;
   onClose: () => void;
 }) => {
   const rows = useMemo(() => colourRows(plate, run), [plate, run]);
@@ -41,18 +36,12 @@ export const Colours = ({
             <span className="colours-swatch" aria-hidden="true" />
             <span className="colours-name">
               {c.name === null ? (
-                <span className="colours-none">{c.finale ? 'No name yet' : 'Unnamed'}</span>
+                <span className="colours-none">Unnamed</span>
               ) : (
                 `${c.near ? '≈ ' : ''}${c.name}`
               )}
             </span>
-            {c.finale && canName ? (
-              <button className="colours-act" type="button" onClick={onName}>
-                Name it
-              </button>
-            ) : (
-              <span className="colours-mark">{c.lit ? 'Right' : 'Missed'}</span>
-            )}
+            <span className="colours-mark">{c.lit ? 'Right' : 'Missed'}</span>
           </li>
         ))}
       </ol>

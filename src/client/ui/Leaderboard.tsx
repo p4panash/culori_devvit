@@ -48,7 +48,7 @@ const caption = (b: BoardResponse, plate: Plate): string =>
         ? 'Crowned names, then names posted'
         : 'Since Plate № 1';
 
-const place = (b: BoardResponse): string => {
+const place = (b: BoardResponse, hidden: boolean): string => {
   const you = b.you;
   if (you === null) return '';
   if (you.rank === null)
@@ -57,7 +57,7 @@ const place = (b: BoardResponse): string => {
       : b.tab === 'namers'
         ? 'Name a colour to join'
         : 'Not on this board yet';
-  return `${ordinal(you.rank)} of ${fmt(b.of)}${you.hidden ? ' · hidden' : ''}`;
+  return `${ordinal(you.rank)} of ${fmt(b.of)}${hidden ? ' · hidden' : ''}`;
 };
 
 const medalFor = (rank: number | null): Medal | null =>
@@ -122,10 +122,13 @@ export const Leaderboard = ({
   onClose: () => void;
 }) => {
   const [tab, setTab] = useState<BoardTab>('today');
-  const { board, failed, refetch } = useBoard(tab);
+  const { board, failed, refetch, setBoards } = useBoard(tab);
   const [hiding, setHiding] = useState(false);
+  // Hide me is one setting for every tab: set by the toggle, else read
+  // from the board on show (§9.51).
+  const [hiddenSet, setHiddenSet] = useState<boolean | null>(null);
 
-  const hidden = board?.you?.hidden ?? false;
+  const hidden = hiddenSet ?? board?.you?.hidden ?? false;
   const toggleHide = async () => {
     if (hiding) return;
     journeyTap('hide_toggle', hidden ? 'off' : 'on');
@@ -136,6 +139,13 @@ export const Leaderboard = ({
       toast('Could not change that; try again');
       return;
     }
+    setHiddenSet(res.data.hidden);
+    // Every other tab's copy still has you on (or off) it: drop them so
+    // the next visit loads afresh instead of flashing the old rows.
+    setBoards((b) => {
+      const here = b[tab];
+      return here === undefined ? {} : { [tab]: here };
+    });
     toast(res.data.hidden ? 'Hidden from the boards. You still see your place.' : 'You’re back on the boards');
     void refetch(tab);
   };
@@ -206,7 +216,7 @@ export const Leaderboard = ({
           <Avatar p={board.you} medal={medalFor(board.you.rank)} />
           <span className="lb-who">
             <span className="lb-name">You</span>
-            <span className="lb-place">{place(board)}</span>
+            <span className="lb-place">{place(board, hidden)}</span>
           </span>
           <span className="lb-score">
             <span className="lb-points">{points(board, board.you.points)}</span>
@@ -215,7 +225,9 @@ export const Leaderboard = ({
         </div>
       ) : (
         <div className="lb-you lb-you-out">
-          <span className="lb-place">Log in to appear on the boards</span>
+          <span className="lb-place">
+            {loggedIn ? ' ' : 'Log in to appear on the boards'}
+          </span>
         </div>
       )}
     </div>

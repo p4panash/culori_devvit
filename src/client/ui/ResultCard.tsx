@@ -157,7 +157,7 @@ export const ResultCard = ({
       >
         <span className="avatars">
           {top.map((p) => (
-            <Avatar key={`${p.rank}:${p.name}`} p={p} className="av" />
+            <Avatar key={`${p.rank}:${p.name}`} p={p} className="av" initial={false} />
           ))}
         </span>
         <span className="standing-t">
@@ -217,6 +217,7 @@ export const ResultCard = ({
               type="button"
               onClick={() => {
                 journeyTap('names_open');
+                if (boardOpen) onBoard();
                 setNaming(true);
               }}
             >

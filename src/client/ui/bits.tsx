@@ -97,11 +97,14 @@ export const Avatar = ({
   className = 'lb-av',
   medal = null,
   crown = false,
+  initial = true,
 }: {
   p: Pick<BoardPlayer, 'name' | 'avatar' | 'disc'>;
   className?: string;
   medal?: Medal | null;
   crown?: boolean;
+  /** The letter when there's no picture; off on the result card's 22 px dots. */
+  initial?: boolean;
 }) => {
   const [broken, setBroken] = useState(false);
   const img = p.avatar !== null && !broken;
@@ -110,9 +113,9 @@ export const Avatar = ({
     <span className={cls} style={{ '--c': p.disc }} aria-hidden="true">
       {img ? (
         <img src={p.avatar ?? ''} alt="" loading="lazy" onError={() => setBroken(true)} />
-      ) : (
+      ) : initial ? (
         p.name.charAt(0).toUpperCase()
-      )}
+      ) : null}
     </span>
   );
   if (!crown) return face;

@@ -1000,8 +1000,6 @@ button:focus-visible {
   border-radius: 50%;
   background: var(--c);
   box-shadow: 0 0 0 2px var(--ground-stage);
-  color: transparent;
-  font-size: 0;
 }
 .av + .av {
   margin-left: -6px;

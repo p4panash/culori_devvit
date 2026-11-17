@@ -50,6 +50,8 @@ let started = false;
 let mine: MyName | null = null;
 /** `?crown=0` on reset: the spin's colour has no crown, so its pool name shows. */
 let crownSpun = true;
+/** Hide me on the boards (§9.51): two players, you first unless hidden. */
+let lbHidden = false;
 const court = (): CourtView => {
   const lit = new Set(
     picks.flatMap((p, i) => {
@@ -221,19 +223,28 @@ const api = (path: string, body: unknown): unknown => {
       finale: null,
       you: { name: 'harness', avatar: null, disc: '#9AA0A6', streak: 3, rank: null, points: 0, ms: 0, plays: 0, hidden: false, best: 5 },
     };
-  if (path.startsWith('/api/leaderboard'))
+  if (path === '/api/leaderboard/hide') {
+    lbHidden = field(body, 'hidden') === true;
+    return { type: 'hide', hidden: lbHidden };
+  }
+  if (path.startsWith('/api/leaderboard')) {
+    const tab = new URLSearchParams(path.split('?')[1] ?? '').get('tab');
+    const me = { name: 'harness', avatar: null, disc: '#9AA0A6', streak: 3, points: 900, ms: 61_000, plays: 1 };
+    const other = { name: 'gouache_gal', avatar: null, disc: '#C58A6B', streak: 4, points: 700, ms: 74_000, plays: 1 };
+    const rows = (lbHidden ? [other] : [me, other]).map((r, i) => ({ ...r, rank: i + 1 }));
     return {
       type: 'board',
-      tab: 'today',
+      tab: tab === 'week' || tab === 'all' ? tab : 'today',
       plate: plate.number,
       monday: plate.date,
       weekPlates: 1,
-      of: 0,
-      rows: [],
-      fastest: null,
+      of: 2,
+      rows,
+      fastest: rows[0] === undefined ? null : { name: rows[0].name, ms: rows[0].ms },
       finale: null,
-      you: null,
+      you: { ...me, rank: 1, hidden: lbHidden, best: 5 },
     };
+  }
   if (path === '/api/trophies') return { type: 'trophies', slots: [] };
   return { type: 'ok' };
 };
@@ -248,6 +259,7 @@ createServer((req, res) => {
     started = false;
     mine = null;
     crownSpun = url.searchParams.get('crown') !== '0';
+    lbHidden = false;
     res.end('ok');
     return;
   }

@@ -50,25 +50,6 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
 
 type Panel = 'board' | 'trophies' | 'atlas' | null;
 
-/** Stage and tray side by side from 600 px (PLAN §5.2, §9.15). */
-const WIDE = '(min-width: 600px)';
-const useWide = (): boolean => {
-  const query = () => {
-    try {
-      return window.matchMedia(WIDE).matches;
-    } catch {
-      return false;
-    }
-  };
-  const [wide, setWide] = useState(query);
-  useEffect(() => {
-    const onResize = () => setWide(query());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return wide;
-};
-
 export const App = ({
   entry,
   initial,
@@ -79,7 +60,6 @@ export const App = ({
   const game = useGame(entry, initial);
   const fx = useRef<HTMLDivElement>(null);
   const { boot, run, actions } = game;
-  const wide = useWide();
   const [panel, setPanel] = useState<Panel>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sound, setSound] = useState(loadSound);
@@ -211,8 +191,9 @@ export const App = ({
   const shownScore = scoreRun(run.results.slice(0, game.shown), plate.rounds.length);
   const loggedIn = boot.user !== null;
 
-  // The board on a wide result card takes only the card's half (§9.15).
-  const halfBoard = panel === 'board' && wide && run.status === 'done';
+  // On the result card the board takes the card's place at every size, so
+  // the tray (Name a colour) stays in view (§9.15, §9.51).
+  const halfBoard = panel === 'board' && run.status === 'done';
 
   const header = (
     <RunHeader

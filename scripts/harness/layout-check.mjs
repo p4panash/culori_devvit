@@ -5,8 +5,10 @@
 // no page scroll, text at least 14 px, button labels on one line. Then
 // the naming spin (spinning, landed, a circle, only colours you got right),
 // the Colour Atlas and the Namers tab (M8b).
-// Screenshots go to dist/layout/. Exit code 1 on any failure.
+// Screenshots go to $TMPDIR/culori-layout/ (LAYOUT_OUT to change). Exit code 1 on any failure.
 import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 // Playwright is not a project dependency: the cloud image has it on
@@ -23,7 +25,9 @@ const SIZES = [
 ];
 // A Sunday: four chips and the hardest scaffolds.
 const DATE = process.env.DATE ?? '2026-11-29';
-const OUT = 'dist/layout';
+// Outside the project: `devvit playtest` watches all of dist/ (and the
+// root), so screenshots there set off a new playtest upload apiece.
+const OUT = process.env.LAYOUT_OUT ?? join(tmpdir(), 'culori-layout');
 mkdirSync(OUT, { recursive: true });
 
 const audit = (page) =>
@@ -97,104 +101,149 @@ for (const size of SIZES) {
         reducedMotion: motion,
       });
       const page = await ctx.newPage();
-      const errors = [];
-      page.on('pageerror', (e) => errors.push(String(e)));
-      await page.goto(`${BASE}/${size.page}`);
-      await page.waitForSelector('.play', { timeout: 10_000 });
-      const check = async (state, shot) => {
-        for (const f of await audit(page))
-          failures.push(`${tag} ${state}: ${f}`);
-        if (shot) await page.screenshot({ path: `${OUT}/${tag}-${state}.png` });
-      };
-      await check('start', true);
-      await page.click('.play');
-      const init = await (await fetch(`${BASE}/api/init`)).json();
-      const rounds = init.plate.rounds.length;
-      for (let round = 1; round <= rounds; round++) {
-        await page.waitForSelector('.chip:not([disabled])', {
-          timeout: 15_000,
-        });
-        await check(`r${round}`, round === 1 || round === 5);
-        const chips = await page.$$('.chip');
-        // Varying taps; the order is shuffled, so some are right, some wrong.
-        await chips[round % chips.length].click();
-        await wait(motion === 'reduce' ? 80 : 250);
-        await check(`r${round}-feedback`, round <= 3);
-        // The first-miss caption, if this miss has one (no card since 16 Nov).
-        await wait(900);
-        if ((await page.$('.caption, .stage-label.is-rule')) !== null)
-          await check(`r${round}-caption`, round <= 6);
-        if ((await page.$('.tip')) !== null)
-          failures.push(`${tag} r${round}: a tip card showed during the run`);
-      }
-      await wait(2500);
-      await check('result', true);
-      const lit = await page.$$eval('.win[data-lit="1"]', (els) => {
-        const hexes = new Set(els.map((e) => getComputedStyle(e).getPropertyValue('--c').trim().toUpperCase()));
-        return hexes.size;
-      });
-      const win = await page.$eval('.windows', (el) => {
-        const r = el.getBoundingClientRect();
-        return { w: r.width, h: r.height };
-      });
-      if (Math.abs(win.w - win.h) > 2)
-        failures.push(`${tag}: the windows are ${win.w}x${win.h}, not square`);
-      const need = async (sel, what) => {
-        if ((await page.$(sel)) === null) {
-          failures.push(`${tag}: ${what} (${sel} missing)`);
-          return false;
+      // A crash ends only this run, named, with a screenshot of where.
+      try {
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(String(e)));
+        await page.goto(`${BASE}/${size.page}`);
+        await page.waitForSelector('.play', { timeout: 10_000 });
+        const check = async (state, shot) => {
+          for (const f of await audit(page))
+            failures.push(`${tag} ${state}: ${f}`);
+          if (shot) await page.screenshot({ path: `${OUT}/${tag}-${state}.png` });
+        };
+        await check('start', true);
+        await page.click('.play');
+        const init = await (await fetch(`${BASE}/api/init`)).json();
+        const rounds = init.plate.rounds.length;
+        for (let round = 1; round <= rounds; round++) {
+          await page.waitForSelector('.chip:not([disabled])', {
+            timeout: 15_000,
+          });
+          await check(`r${round}`, round === 1 || round === 5);
+          const chips = await page.$$('.chip');
+          // Varying taps; the order is shuffled, so some are right, some wrong.
+          await chips[round % chips.length].click();
+          await wait(motion === 'reduce' ? 80 : 250);
+          await check(`r${round}-feedback`, round <= 3);
+          // The first-miss caption, if this miss has one (no card since 16 Nov).
+          await wait(900);
+          if ((await page.$('.caption, .stage-label.is-rule')) !== null)
+            await check(`r${round}-caption`, round <= 6);
+          if ((await page.$('.tip')) !== null)
+            failures.push(`${tag} r${round}: a tip card showed during the run`);
         }
-        return true;
-      };
-
-      // Naming (PLAN 9.47): the button spins the hue ring, with only the
-      // colours you got right on it, to one of them; the crowned line shows
-      // when it lands on a crowned colour. Name opens Reddit's own form,
-      // which never answers outside Reddit, so the check stops there.
-      await page.click('.act-name');
-      await wait(400);
-      if (await need('.naming .spin .ring', 'naming did not open the spin')) {
-        await check('spin', true);
-        await page.waitForSelector('.spin-go:not([disabled])', { timeout: 5_000 });
-        await check('spin-landed', true);
-        const ring = await page.$eval('.spin .ring', (el) => {
+        await wait(2500);
+        await check('result', true);
+        const lit = await page.$$eval('.win[data-lit="1"]', (els) => {
+          const hexes = new Set(els.map((e) => getComputedStyle(e).getPropertyValue('--c').trim().toUpperCase()));
+          return hexes.size;
+        });
+        const win = await page.$eval('.windows', (el) => {
           const r = el.getBoundingClientRect();
           return { w: r.width, h: r.height };
         });
-        if (Math.abs(ring.w - ring.h) > 1 || ring.w < 100)
-          failures.push(`${tag}: the spin ring is ${ring.w}x${ring.h}`);
-        const dots = await page.$$eval('.spin .dots > *', (els) => els.length);
-        if (dots !== lit) failures.push(`${tag}: ${dots} dots on the spin, ${lit} right`);
-        if ((await page.$('.spin-crown[data-on="1"]')) === null)
-          failures.push(`${tag}: the landed colour shows no current name`);
-        const crowned = (await page.$('.spin-crown .act-crown')) !== null;
-        if (crowned !== (scheme === 'light'))
-          failures.push(`${tag}: crown icon ${crowned ? 'shown' : 'missing'} on the current name`);
+        if (Math.abs(win.w - win.h) > 2)
+          failures.push(`${tag}: the windows are ${win.w}x${win.h}, not square`);
+        const need = async (sel, what) => {
+          if ((await page.$(sel)) === null) {
+            failures.push(`${tag}: ${what} (${sel} missing)`);
+            return false;
+          }
+          return true;
+        };
+
+        // Naming (PLAN 9.47): the button spins the hue ring, with only the
+        // colours you got right on it, to one of them; the crowned line shows
+        // when it lands on a crowned colour. Name opens Reddit's own form,
+        // which never answers outside Reddit, so the check stops there.
+        await page.click('.act-name');
+        await wait(400);
+        if (await need('.naming .spin .ring', 'naming did not open the spin')) {
+          await check('spin', true);
+          await page.waitForSelector('.spin-go:not([disabled])', { timeout: 5_000 });
+          await check('spin-landed', true);
+          const ring = await page.$eval('.spin .ring', (el) => {
+            const r = el.getBoundingClientRect();
+            return { w: r.width, h: r.height };
+          });
+          if (Math.abs(ring.w - ring.h) > 1 || ring.w < 100)
+            failures.push(`${tag}: the spin ring is ${ring.w}x${ring.h}`);
+          const dots = await page.$$eval('.spin .dots > *', (els) => els.length);
+          if (dots !== lit) failures.push(`${tag}: ${dots} dots on the spin, ${lit} right`);
+          if ((await page.$('.spin-crown[data-on="1"]')) === null)
+            failures.push(`${tag}: the landed colour shows no current name`);
+          const crowned = (await page.$('.spin-crown .act-crown')) !== null;
+          if (crowned !== (scheme === 'light'))
+            failures.push(`${tag}: crown icon ${crowned ? 'shown' : 'missing'} on the current name`);
+        }
+        await page.click('.naming .hd-btn');
+        await wait(300);
+        if ((await page.$('.sticker')) === null)
+          failures.push(`${tag}: closing naming did not bring the card back`);
+
+        // The Colour Atlas, from the header menu.
+        await page.click('[data-menu-button]');
+        await wait(200);
+        await page.click('.menu-item:has-text("Colour Atlas")');
+        await wait(500);
+        if (await need('.atlas-row', 'the Atlas has no rows')) await check('atlas', true);
+        await page.click('[aria-label="Close the Colour Atlas"]');
+        await wait(300);
+
+        // The leaderboard opens in the card's place at every size, so the
+        // tray's Name a colour stays in view (§9.51).
+        await page.click('.standing');
+        await wait(400);
+        if (await need('.lb-row', 'the board has no rows')) await check('board', true);
+        const nameBtn = await page.$('.act-name');
+        const inView =
+          nameBtn !== null &&
+          (await nameBtn.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return r.height > 0 && r.bottom <= window.innerHeight + 1;
+          }));
+        if (!inView) failures.push(`${tag}: Name a colour is not in view with the board open`);
+        // Hide me holds across tabs: no old copy brings you back (§9.51).
+        await page.click('.lb-hide');
+        await wait(400);
+        await page.click('.lb-tab:has-text("Week")');
+        await wait(30);
+        const flash = await page.$eval('.lb-hide', (el) => el.textContent);
+        await wait(400);
+        await page.click('.lb-tab:has-text("Today")');
+        await wait(30);
+        const back = await page.$eval('.lb-hide', (el) => el.textContent);
+        const rows = await page.$$eval('.lb-row .lb-name', (els) => els.map((e) => e.textContent));
+        if (flash !== 'Show me' || back !== 'Show me')
+          failures.push(`${tag}: Hide me flipped back across tabs (${flash}, ${back})`);
+        if (rows.includes('u/harness')) failures.push(`${tag}: hidden player still listed after a tab switch`);
+        await page.click('.lb-hide');
+        await wait(400);
+        // Name a colour from the tray swaps the board for naming.
+        if (inView) {
+          await page.click('.act-name');
+          await wait(400);
+          if ((await page.$('.lb')) !== null || (await page.$('.naming')) === null)
+            failures.push(`${tag}: Name a colour did not swap the board for naming`);
+          await page.click('.naming .hd-btn');
+          await wait(300);
+          await page.click('.standing');
+          await wait(400);
+        }
+
+        // The Namers tab on the leaderboard.
+        await page.click('.lb-tab:has-text("Namers")');
+        await wait(500);
+        if (await need('.lb-row', 'the Namers tab has no rows')) await check('namers', true);
+        await page.click('[aria-label="Close leaderboard"]');
+        await wait(300);
+
+        for (const e of errors) failures.push(`${tag}: page error ${e}`);
+      } catch (e) {
+        failures.push(`${tag}: crashed: ${String(e).split('\n')[0]}`);
+        await page.screenshot({ path: `${OUT}/${tag}-crash.png` }).catch(() => {});
       }
-      await page.click('.naming .hd-btn');
-      await wait(300);
-      if ((await page.$('.sticker')) === null)
-        failures.push(`${tag}: closing naming did not bring the card back`);
-
-      // The Colour Atlas, from the header menu.
-      await page.click('[data-menu-button]');
-      await wait(200);
-      await page.click('.menu-item:has-text("Colour Atlas")');
-      await wait(500);
-      if (await need('.atlas-row', 'the Atlas has no rows')) await check('atlas', true);
-      await page.click('[aria-label="Close the Colour Atlas"]');
-      await wait(300);
-
-      // The Namers tab on the leaderboard.
-      await page.click('.standing');
-      await wait(400);
-      await page.click('.lb-tab:has-text("Namers")');
-      await wait(500);
-      if (await need('.lb-row', 'the Namers tab has no rows')) await check('namers', true);
-      await page.click('[aria-label="Close leaderboard"]');
-      await wait(300);
-
-      for (const e of errors) failures.push(`${tag}: page error ${e}`);
       await ctx.close();
     }
   }

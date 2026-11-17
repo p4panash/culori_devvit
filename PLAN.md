@@ -1550,3 +1550,16 @@ Feedback: §9.49 is too wordy; it should be straightforward.
 | Lede | "Your colour. Best name wins a crown." (while spinning: "Spinning your colours…") |
 | Form | "Posts as your comment. Most upvotes by 09:00 UTC wins the crown." On a crowned colour: "Beat Old Brass's 12 upvotes by 09:00 UTC to take the crown." After posting: "Posted. Most upvotes by 09:00 UTC wins the crown." |
 
+
+### 9.51 The board on the result card, and Hide me across tabs (17 Nov 2026)
+
+Feedback: with the leaderboard open, "Name a colour" is gone; and on a two-player board, hiding yourself then moving through the tabs acts oddly.
+
+| Where | Now |
+|---|---|
+| Result card | The board takes the card's place at every size, not only from 600 px (§9.15 kept for wide); the tray stays, so "Name a colour, win a crown" is always in view. Tapping it closes the board and opens naming. Before a run is done, the board is still the full panel |
+| Hide me | One setting for every tab: once toggled, the button reads the answer the server gave, not whichever tab's copy is showing. The other tabs' copies are dropped, so switching to a tab you already saw no longer flashes you back onto it |
+| Loading a tab | The foot stays blank while it loads instead of "Log in to appear on the boards" for a logged-in player |
+| Layout | The harness serves a two-player board with you first and a working Hide me; the check needs Name a colour in view with the board open, Hide me to hold across Week and back, and Name to swap the board for naming |
+| Avatars | The result card's 22 px avatar dots no longer carry a hidden initial (it was sized to 0); the board's own avatars keep theirs |
+| Screenshots | The layout check saves to `$TMPDIR/culori-layout/`, not `dist/layout/`: `devvit playtest` watches all of `dist/` and the root, so each screenshot started a new playtest upload. A run that crashes is reported by name with a screenshot, and the rest still run |

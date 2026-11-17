@@ -43,7 +43,7 @@ npm run match:stats      # match-round numbers per slot (default week 7–13 Dec
 npm run plates:preview   # contact sheet, dist/plates-preview.html
 ```
 
-The checks need Playwright. Locally, run `npm i -g playwright && npx playwright install chromium`, since it isn't a project dependency. `ONLY=390x512` runs one size. Screenshots go to `dist/layout/`. Every UI change should pass `layout:check` before it's committed.
+The checks need Playwright. Locally, run `npm i -g playwright && npx playwright install chromium`, since it isn't a project dependency. `ONLY=390x512` runs one size. Screenshots go to `$TMPDIR/culori-layout/` (set `LAYOUT_OUT` to change it), outside the project: `devvit playtest` watches all of `dist/` and the root, so files written there start a new playtest upload each. Every UI change should pass `layout:check` before it's committed.
 
 ## What to do next, in order
 

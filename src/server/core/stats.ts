@@ -14,7 +14,6 @@
  * back out.
  */
 import { redis } from '@devvit/web/server';
-import { ROUND_COUNT } from '../../shared/config';
 import type { Plate, Round } from '../../shared/types';
 import { keys } from './keys';
 
@@ -96,7 +95,7 @@ const cellLabel = (round: Round): string =>
 export const plateReport = async (plate: Plate): Promise<PlateReport> => {
   const hash = await redis.hGetAll(keys.stats(plate.number));
   const medians = await Promise.all(
-    Array.from({ length: ROUND_COUNT }, (_, i) => medianMs(keys.statsMs(plate.number, i + 1)))
+    Array.from({ length: plate.rounds.length }, (_, i) => medianMs(keys.statsMs(plate.number, i + 1)))
   );
   const rounds = plate.rounds.map((round, i): RoundReport => {
     const r = `r${round.slot}`;

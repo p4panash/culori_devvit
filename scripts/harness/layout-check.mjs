@@ -3,8 +3,8 @@
 // For every size, theme and motion setting it plays a whole plate and checks,
 // at the start screen, each round, each feedback beat and the result card:
 // no page scroll, text at least 14 px, button labels on one line. Then
-// Name Court (spin, landed, hand, two cards picked, posted), the Colour
-// Atlas and the Namers tab (M8b).
+// the naming spin (spinning, landed, a circle, only colours you got right),
+// the Colour Atlas and the Namers tab (M8b).
 // Screenshots go to dist/layout/. Exit code 1 on any failure.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -107,7 +107,9 @@ for (const size of SIZES) {
       };
       await check('start', true);
       await page.click('.play');
-      for (let round = 1; round <= 12; round++) {
+      const init = await (await fetch(`${BASE}/api/init`)).json();
+      const rounds = init.plate.rounds.length;
+      for (let round = 1; round <= rounds; round++) {
         await page.waitForSelector('.chip:not([disabled])', {
           timeout: 15_000,
         });
@@ -126,16 +128,16 @@ for (const size of SIZES) {
       }
       await wait(2500);
       await check('result', true);
-      // Today's colours, from the windows (HANDOFF §1A).
-      await page.click('.windows');
-      await wait(400);
-      await check('colours', true);
-      const list = await page.$('.colours-list');
-      if (list === null) failures.push(`${tag}: today's colours did not open`);
-      await page.click('.colours .hd-btn');
-      await wait(300);
-      if ((await page.$('.sticker')) === null)
-        failures.push(`${tag}: closing today's colours did not bring the card back`);
+      const lit = await page.$$eval('.win[data-lit="1"]', (els) => {
+        const hexes = new Set(els.map((e) => getComputedStyle(e).getPropertyValue('--c').trim().toUpperCase()));
+        return hexes.size;
+      });
+      const win = await page.$eval('.windows', (el) => {
+        const r = el.getBoundingClientRect();
+        return { w: r.width, h: r.height };
+      });
+      if (Math.abs(win.w - win.h) > 2)
+        failures.push(`${tag}: the windows are ${win.w}x${win.h}, not square`);
       const need = async (sel, what) => {
         if ((await page.$(sel)) === null) {
           failures.push(`${tag}: ${what} (${sel} missing)`);
@@ -144,33 +146,31 @@ for (const size of SIZES) {
         return true;
       };
 
-      // Name Court (M8b): spin, landed, hand, two cards picked, posted.
+      // Naming (PLAN 9.47): the button spins the hue ring, with only the
+      // colours you got right on it, to one of them; the crowned line shows
+      // when it lands on a crowned colour. Name opens Reddit's own form,
+      // which never answers outside Reddit, so the check stops there.
       await page.click('.act-name');
       await wait(400);
-      if (await need('.ct-spin', 'Name Court did not open on the spin')) {
-        await check('court-spin', true);
-        await page.click('.ct-spin .ct-go');
-        // Landed: the marker on the dot, the centre filled, before the hand.
-        await wait(motion === 'reduce' ? 120 : 1450);
-        await check('court-landed', true);
-        await wait(motion === 'reduce' ? 400 : 700);
+      if (await need('.naming .spin .ring', 'naming did not open the spin')) {
+        await check('spin', true);
+        await page.waitForSelector('.spin-go:not([disabled])', { timeout: 5_000 });
+        await check('spin-landed', true);
+        const ring = await page.$eval('.spin .ring', (el) => {
+          const r = el.getBoundingClientRect();
+          return { w: r.width, h: r.height };
+        });
+        if (Math.abs(ring.w - ring.h) > 1 || ring.w < 100)
+          failures.push(`${tag}: the spin ring is ${ring.w}x${ring.h}`);
+        const dots = await page.$$eval('.spin .dots > *', (els) => els.length);
+        if (dots !== lit) failures.push(`${tag}: ${dots} dots on the spin, ${lit} right`);
+        if ((await page.$('.spin-crown[data-on="1"] .act-crown')) === null)
+          failures.push(`${tag}: the landed crowned colour shows no crown line`);
       }
-      if (await need('.ct-hand', 'the spin did not deal a hand')) {
-        await check('court-hand', true);
-        const cards = await page.$$('.ct-card:not(.ct-blank)');
-        if (cards.length !== 5) failures.push(`${tag}: hand has ${cards.length} cards`);
-        await cards[0]?.click();
-        await cards[3]?.click();
-        await wait(250);
-        await check('court-picked', true);
-        if ((await page.$('.ct-name.is-empty')) !== null)
-          failures.push(`${tag}: two cards picked but no name shown`);
-        await page.click('.ct-hand .ct-go');
-        await wait(600);
-      }
-      if (await need('.ct-done', 'no posted screen after Comment')) await check('court-posted', true);
-      await page.click('[aria-label="Close Name Court"]');
+      await page.click('.naming .hd-btn');
       await wait(300);
+      if ((await page.$('.sticker')) === null)
+        failures.push(`${tag}: closing naming did not bring the card back`);
 
       // The Colour Atlas, from the header menu.
       await page.click('[data-menu-button]');

@@ -1,16 +1,16 @@
 /**
- * The result card (PLAN §2.8, §9.13, §9.15): today's twelve windows lighting
- * in order (a button: Today's colours by name, HANDOFF §1A), then the score as a sticker with `10/12 in 1:48` and the streak
+ * The result card (PLAN §2.8, §9.13, §9.15): today's sixteen windows lighting
+ * in order, then the score as a sticker with `14/16 in 1:48` and the streak
  * (and, on a won Sunday, the week's trophy as its last line). One result
  * line, the Leaderboard row (top three avatars, your rank; §9.32), the
  * finale share and countdown, then Comment your score (Reddit's form,
- * §9.31) with a share icon beside it and "Name a colour, win a crown"
- * (Name Court, §9.42–§9.44). Every button keeps its label on one line.
+ * §9.31) with a share icon beside it and "Name a colour, win a crown",
+ * which spins the hue ring for one of the colours you got right and
+ * names it (§9.47). Every button keeps its label on one line.
  * It is also the played state on a later visit, with the countdown.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { BoardResponse, RunView } from '../../shared/api';
-import { FINALE_SLOT, ROUND_COUNT } from '../../shared/config';
 import { resultLine } from '../../shared/lines';
 import type { RunState } from '../../shared/engine/runReducer';
 import type { Plate } from '../../shared/types';
@@ -19,7 +19,7 @@ import { askLogin, openPermalink } from '../state/devvit';
 import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
 import { Avatar, ChevronIcon, CrownIcon, ShapeGlyph, ShareIcon } from './bits';
-import { Colours } from './Colours';
+import { Naming } from './Naming';
 import { commentScore, shareScore } from './commentScore';
 import { SHAPE_NAME, clockText, countdownText, fmt, ordinal } from './copy';
 
@@ -73,7 +73,6 @@ export const ResultCard = ({
   boardOpen,
   board,
   onBoard,
-  onName,
   onShared,
 }: {
   info: Info;
@@ -84,12 +83,10 @@ export const ResultCard = ({
   /** The wide board, drawn in the card's place when open. */
   board: ReactNode;
   onBoard: () => void;
-  /** Opens Name Court (PLAN §9.42). */
-  onName: () => void;
   onShared: (permalink: string) => void;
 }) => {
   const [busy, setBusy] = useState(false);
-  const [colours, setColours] = useState(false);
+  const [naming, setNaming] = useState(false);
   const { plate } = info;
   const loggedIn = info.user !== null;
   const today = useToday();
@@ -97,7 +94,8 @@ export const ResultCard = ({
   const left = info.closesAt - now;
 
   const streak = today?.you?.streak ?? info.streak?.current ?? null;
-  const finaleLit = run.results[FINALE_SLOT - 1]?.correct ?? false;
+  const total = plate.rounds.length;
+  const finaleLit = run.results[total - 1]?.correct ?? false;
   const boss = plate.weekday === 6 && loggedIn && serverRun?.onTime === true;
   const trophy = serverRun?.trophy ?? null;
   const top = today?.rows.slice(0, 3) ?? [];
@@ -116,14 +114,11 @@ export const ResultCard = ({
 
   const card = (
     <section className="stage stage-result">
-      <button
+      <div
         className="windows"
-        type="button"
-        aria-label={`${run.lit} of ${ROUND_COUNT} lit. Today’s colours`}
-        onClick={() => {
-          journeyTap('colours_open');
-          setColours(true);
-        }}
+        role="img"
+        aria-label={`${run.lit} of ${total} lit`}
+        style={{ '--rows': Math.ceil(total / 4) }}
       >
         {run.results.map((res, i) => (
           <span
@@ -133,12 +128,12 @@ export const ResultCard = ({
             style={{ '--c': answerHex(plate, i), '--i': i }}
           />
         ))}
-      </button>
+      </div>
       <div className="sticker">
         <span className="big">{fmt(run.score)}</span>
         <span className="sub">
           <span className="sub-lit">
-            {run.lit}/{ROUND_COUNT} in {clockText(run.ms)}
+            {run.lit}/{total} in {clockText(run.ms)}
           </span>
           {streak === null ? null : <span className="sub-streak">Streak {streak}</span>}
         </span>
@@ -153,7 +148,7 @@ export const ResultCard = ({
           </span>
         ) : null}
       </div>
-      <p className="line">{resultLine(plate.number, run.lit)}</p>
+      <p className="line">{resultLine(plate.number, run.lit, total)}</p>
       <button
         className="standing"
         type="button"
@@ -182,11 +177,11 @@ export const ResultCard = ({
     <main className="body body-result">
       {boardOpen ? (
         board
-      ) : colours ? (
-        <Colours
-          plate={plate}
-          run={run}
-          onClose={() => setColours(false)}
+      ) : naming && info.user !== null ? (
+        <Naming
+          username={info.user.username}
+          synced={serverRun?.done === true}
+          onClose={() => setNaming(false)}
         />
       ) : (
         card
@@ -217,7 +212,14 @@ export const ResultCard = ({
                 <ShareIcon />
               </button>
             </div>
-            <button className="act act-name" type="button" onClick={onName}>
+            <button
+              className="act act-name"
+              type="button"
+              onClick={() => {
+                journeyTap('names_open');
+                setNaming(true);
+              }}
+            >
               <CrownIcon className="act-crown" />
               <span className="ct-long">Name a colour, win a crown</span>
               <span className="ct-short" aria-hidden="true">

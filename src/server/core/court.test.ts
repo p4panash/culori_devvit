@@ -3,10 +3,9 @@ import { createDevvitTest } from '@devvit/test/server/vitest';
 import { redis } from '@devvit/web/server';
 import { ROUND_COUNT } from '../../shared/config';
 import { colourId, plateColours } from '../../shared/court';
-import { NOUNS, cardName } from '../../shared/deck';
 import { NAME_ERRORS } from '../../shared/names';
 import type { Plate } from '../../shared/types';
-import { nameColour, readAtlas, readCourt, redraw, spin } from './court';
+import { nameColour, readAtlas, readCourt } from './court';
 import { fakeComments } from './fakeComments';
 import { keys } from './keys';
 import { readBoard } from './leaderboard';
@@ -23,26 +22,33 @@ const T = at('2026-11-23T12:00:00Z');
 const POST = 't3_plate1';
 const who = (i: number) => ({ userId: `t2_p${i}`, username: `p${i}` });
 
-const play = async (plate: Plate, userId: string, startMs = T - 3_600_000) => {
-  await startRun(plate, userId, startMs);
-  let now = startMs;
-  for (let k = 0; k < ROUND_COUNT; k++) {
-    const r = plate.rounds[k];
-    if (r === undefined) throw new Error('no round');
-    now += 2700;
-    await recordPick(plate, userId, `name_${userId}`, now, { round: k, choice: r.answer, ms: 2000 });
-  }
-};
-
 /** One port for the file, so comment ids never repeat. */
 const shared = fakeComments({ username: 'namer' });
 
+/** Plays the plate, missing the rounds in `miss`. */
+const play = async (plate: Plate, userId: string, miss: number[] = []) => {
+  const start = T - 3_600_000;
+  await startRun(plate, userId, start);
+  let now = start;
+  for (let k = 0; k < plate.rounds.length; k++) {
+    const r = plate.rounds[k];
+    if (r === undefined) throw new Error('no round');
+    now += 2700;
+    const choice = miss.includes(k) ? (r.answer + 1) % r.choices.length : r.answer;
+    await recordPick(plate, userId, `name_${userId}`, now, { round: k, choice, ms: 2000 });
+  }
+};
+
 /** A typed name on `hex`, posted straight in. */
 const namer = async (plate: Plate, i: number, text: string, hex: string) => {
-  const u = who(i);
-  const r = await suggestName(shared, plate, POST, u, text, hex, 'typed', T);
+  const r = await suggestName(shared, plate, POST, who(i), text, hex, T);
   if (r.status !== 'posted') throw new Error(r.message);
   return r.entry;
+};
+
+const answerHex = (plate: Plate, k: number): string => {
+  const r = plate.rounds[k];
+  return r?.choices[r.answer]?.hex.toUpperCase() ?? '';
 };
 
 const status = async (p: Promise<unknown>): Promise<number | 'ok'> => {
@@ -55,112 +61,90 @@ const status = async (p: Promise<unknown>): Promise<number | 'ok'> => {
   }
 };
 
-test('the court opens only after the run is finished, and closes with the plate', async () => {
+test('naming opens after the run is finished and closes with the plate', async () => {
   const plate = await ensurePlate(DAY1);
   const me = who(1);
-  expect((await readCourt(plate, me.userId, T)).open).toBe(false);
-  expect(await status(spin(plate, me.userId, T))).toBe(409);
+  const body = { hex: answerHex(plate, 0), name: 'Dusty Plum' };
+  expect((await readCourt(shared, plate, me.userId, T)).open).toBe(false);
+  expect(await status(nameColour(shared, plate, POST, me, body, T))).toBe(409);
   await play(plate, me.userId);
-  expect((await readCourt(plate, me.userId, T)).open).toBe(true);
-  expect(await status(spin(plate, me.userId, at('2026-11-24T09:00:00Z')))).toBe(409);
+  expect((await readCourt(shared, plate, me.userId, T)).open).toBe(true);
+  expect(await status(nameColour(shared, plate, POST, me, body, at('2026-11-24T09:00:00Z')))).toBe(409);
+  expect(await status(nameColour(shared, plate, POST, me, { hex: 1 }, T))).toBe(400);
 });
 
-test('the spin lands once, on a colour with no crowned name', async () => {
+test('the list is today’s colours once each, marked lit as you played them', async () => {
   const plate = await ensurePlate(DAY1);
   const me = who(1);
-  await play(plate, me.userId);
-  const colours = plateColours(plate);
-  const before = await readCourt(plate, me.userId, T);
-  expect(before).toMatchObject({ colour: null, hand: [], draw: 0 });
-  expect(before.nameable).toEqual(colours);
-  const first = await spin(plate, me.userId, T);
-  expect(colours).toContain(first.colour);
-  expect(first.hand).toHaveLength(5);
-  // A reload or a second spin gets the same colour and hand.
-  expect(await spin(plate, me.userId, T + 1)).toMatchObject({ colour: first.colour, hand: first.hand });
-
-  // Crowned colours drop out of the spin's stops; all crowned, no spin.
-  const other = who(2);
-  await play(plate, other.userId);
-  for (const [i, hex] of colours.entries()) {
-    const e = await namer(plate, 10 + i, `Cosy ${NOUNS[i] ?? 'Moth'}`, hex);
-    await crownByMod(e.commentId, getPlate);
-  }
-  expect((await readCourt(plate, other.userId, T)).nameable).toEqual([]);
-  expect(await status(spin(plate, other.userId, T))).toBe(409);
+  await play(plate, me.userId, [0, 4]);
+  const court = await readCourt(shared, plate, me.userId, T);
+  expect(court.colours.map((c) => c.hex)).toEqual(plateColours(plate));
+  expect(plate.rounds).toHaveLength(ROUND_COUNT);
+  const lit = new Map(court.colours.map((c) => [c.hex, c.lit]));
+  expect(lit.get(answerHex(plate, 0))).toBe(false);
+  expect(lit.get(answerHex(plate, 4))).toBe(false);
+  expect(lit.get(answerHex(plate, 1))).toBe(true);
+  expect(court.colours.every((c) => c.crown === null)).toBe(true);
 });
 
-test('one redraw: a new hand, and only before naming', async () => {
-  const plate = await ensurePlate(DAY1);
-  const me = who(1);
-  await play(plate, me.userId);
-  expect(await status(redraw(plate, me.userId, T))).toBe(409);
-  const first = await spin(plate, me.userId, T);
-  const second = await redraw(plate, me.userId, T);
-  expect(second.draw).toBe(1);
-  expect(second.hand).not.toEqual(first.hand);
-  expect((await redraw(plate, me.userId, T)).hand).toEqual(second.hand);
-  const [a, b] = second.hand;
-  if (!a || !b) throw new Error('no hand');
-  const port = fakeComments({ username: me.username });
-  // The old hand's cards no longer count.
-  const old = first.hand.map((c) => c.word);
-  expect(
-    await nameColour(port, plate, POST, me, { source: 'cards', cards: [old[0] ?? '', old[1] ?? ''] }, T)
-  ).toEqual({ status: 'rejected', message: NAME_ERRORS.hand });
-  const r = await nameColour(port, plate, POST, me, { source: 'cards', cards: [a.word, b.word] }, T);
-  expect(r).toMatchObject({ status: 'posted', court: { mine: { name: cardName(a, b), source: 'cards' } } });
-  expect(await status(redraw(plate, me.userId, T))).toBe(409);
-});
-
-test('a card name is built on the server from the hand; the blank card types one', async () => {
+test('the spin lands on a colour you got right, the same every time; only it can be named', async () => {
   const plate = await ensurePlate(DAY1);
   const me = who(1);
   const port = fakeComments({ username: me.username });
-  await play(plate, me.userId);
-  expect(await nameColour(port, plate, POST, me, { source: 'typed', name: 'Dusty Plum' }, T)).toEqual({
+  await play(plate, me.userId, [0]);
+  const court = await readCourt(port, plate, me.userId, T);
+  const spun = court.colour ?? '';
+  expect(court.colours.find((c) => c.hex === spun)?.lit).toBe(true);
+  expect((await readCourt(port, plate, me.userId, T)).colour).toBe(spun);
+  const other = court.colours.find((c) => c.hex !== spun)?.hex ?? '';
+  expect(await nameColour(port, plate, POST, me, { hex: other, name: 'Dusty Plum' }, T)).toEqual({
     status: 'rejected',
-    message: NAME_ERRORS.spin,
+    message: NAME_ERRORS.spun,
   });
-  const court = await spin(plate, me.userId, T);
-  const noun = court.hand.find((c) => c.kind === 'noun');
-  const adj = court.hand.find((c) => c.kind === 'adj');
-  if (!noun || !adj) throw new Error('hand');
-  // Tapped noun first: the adjective still leads.
-  expect(
-    await nameColour(port, plate, POST, me, { source: 'cards', cards: ['Feral', 'Nonsense'] }, T)
-  ).toMatchObject({ status: 'rejected' });
-  expect(await status(nameColour(port, plate, POST, me, { source: 'cards', cards: [noun.word] }, T))).toBe(400);
-  const r = await nameColour(port, plate, POST, me, { source: 'cards', cards: [noun.word, adj.word] }, T);
-  if (r.status !== 'posted') throw new Error('rejected');
-  expect(r.court.mine).toMatchObject({ name: `${adj.word} ${noun.word}`, hex: court.colour, crowned: false });
-  expect(port.all[0]?.text).toBe(`My name for ${court.colour} on Plate № 1: **${adj.word} ${noun.word}**`);
-
-  const typer = who(2);
-  await play(plate, typer.userId);
-  await spin(plate, typer.userId, T);
-  const typed = await nameColour(
-    fakeComments({ username: typer.username }),
-    plate,
-    POST,
-    typer,
-    { source: 'typed', name: 'Old Brass' },
-    T
-  );
-  expect(typed).toMatchObject({ status: 'posted', court: { mine: { name: 'Old Brass', source: 'typed' } } });
+  expect(port.all).toHaveLength(0);
+  const r = await nameColour(port, plate, POST, me, { hex: spun.toLowerCase(), name: 'Dusty Plum' }, T);
+  expect(r).toMatchObject({ status: 'posted', court: { mine: { name: 'Dusty Plum', hex: spun, crowned: false } } });
+  expect(port.all[0]?.text).toBe(`My name for ${spun} on Plate № 1: **Dusty Plum**`);
+  const again = await nameColour(port, plate, POST, me, { hex: spun, name: 'Old Brass' }, T);
+  expect(again).toEqual({ status: 'rejected', message: NAME_ERRORS.once });
 });
 
-test('your name shows on the court and says when it is crowned', async () => {
+test('players land on different colours; a run with none right has no spin', async () => {
+  const plate = await ensurePlate(DAY1);
+  const spins = new Set<string | null>();
+  for (let i = 1; i <= 8; i++) {
+    await play(plate, who(i).userId);
+    spins.add((await readCourt(shared, plate, who(i).userId, T)).colour);
+  }
+  expect(spins.size).toBeGreaterThan(1);
+  const none = who(20);
+  await play(plate, none.userId, plate.rounds.map((_, i) => i));
+  expect((await readCourt(shared, plate, none.userId, T)).colour).toBeNull();
+});
+
+test('a crowned colour shows its crown and votes, and can be named again', async () => {
   const plate = await ensurePlate(DAY1);
   const me = who(1);
   await play(plate, me.userId);
-  const court = await spin(plate, me.userId, T);
-  const r = await nameColour(shared, plate, POST, me, { source: 'typed', name: 'Dusty Plum' }, T);
-  if (r.status !== 'posted') throw new Error('rejected');
-  expect(r.court.mine).toMatchObject({ name: 'Dusty Plum', hex: court.colour, crowned: false });
-  const id = await redis.hGet(keys.nameUsers(1), me.userId);
-  await crownByMod(id ?? '', getPlate);
-  expect((await readCourt(plate, me.userId, T)).mine?.crowned).toBe(true);
+  const hex = (await readCourt(shared, plate, me.userId, T)).colour ?? '';
+  const crowned = await namer(plate, 9, 'Feral Pistachio', hex);
+  shared.vote(crowned.commentId, 12);
+  await crownByMod(crowned.commentId, getPlate);
+  const court = await readCourt(shared, plate, me.userId, T);
+  expect(court.colours.find((c) => c.hex === hex)?.crown).toEqual({
+    name: 'Feral Pistachio',
+    by: 'p9',
+    votes: 12,
+    plate: 1,
+  });
+  const r = await nameColour(shared, plate, POST, me, { hex, name: 'Cursed Tuesday' }, T);
+  expect(r.status).toBe('posted');
+  // Its crown shows only while its comment exists.
+  const gone = shared.byId(crowned.commentId);
+  if (gone !== undefined) gone.gone = true;
+  const after = await readCourt(shared, plate, me.userId, T);
+  expect(after.colours.find((c) => c.hex === hex)?.crown).toBeNull();
+  expect(after.mine?.crowned).toBe(false);
 });
 
 test('the Atlas lists crowned colours newest first; the Namers board ranks crowns, then names', async () => {

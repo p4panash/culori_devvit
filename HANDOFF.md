@@ -62,7 +62,7 @@ Proposals, to discuss before building (**owner's call**):
 - Remove the name from the goal during the round.
 - On a correct answer, the name rises with the points as part of the feedback beat: "Sage Mist +130".
 - On a miss, the reveal names both: "Sage Mist · yours: Moss".
-- The result card lists the colours you got right, by name, as a small swatch row ("Today's colours"), each tappable to "Name this colour".
+- The result card lists the colours you got right, by name, as a small swatch row ("Today's colours"), each tappable to "Name this colour". (Built 16 Nov, removed 17 Nov: naming is the spin over the colours you got right, PLAN §9.47.)
 
 **B. Show, don't tell**
 - Replace tip cards with captions under the reveal (no button, no clock stop), e.g. a "lighter ↑ / duller" label on the "yours" half. `describeMiss` already produces this.

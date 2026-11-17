@@ -11,7 +11,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
-import { EPOCH, ROUND_COUNT, SHAPE_CALENDAR } from '../../src/shared/config';
+import { EPOCH, SHAPE_CALENDAR } from '../../src/shared/config';
 import {
   plateClosesAt,
   withBuiltShapes,
@@ -27,7 +27,6 @@ import {
   type StoredPick,
 } from '../../src/shared/api';
 import { plateColours } from '../../src/shared/court';
-import { cardName, drawHand } from '../../src/shared/deck';
 import type { Plate } from '../../src/shared/types';
 
 const ROOT = resolve('dist/client');
@@ -47,21 +46,32 @@ let picks: StoredPick[] = [];
 let tips = new Set<string>();
 let started = false;
 
-// Name Court (M8b): one fake player's spin, hand and name.
-const USER = 't2_harness';
-let colour: string | null = null;
-let redrawn = false;
+// Naming (§9.46): one fake player's name; one colour already crowned.
 let mine: MyName | null = null;
 const court = (): CourtView => {
-  const colours = plateColours(plate);
+  const lit = new Set(
+    picks.flatMap((p, i) => {
+      const r = plate.rounds[i];
+      const hex = r?.choices[r.answer]?.hex.toUpperCase();
+      return r !== undefined && hex !== undefined && p.choice === r.answer ? [hex] : [];
+    })
+  );
+  // The spin lands on the first colour you got right, and it is crowned
+  // with a long name on purpose: the line under the wheel keeps to one line.
+  const spun = plateColours(plate).find((h) => lit.has(h)) ?? null;
   return {
     type: 'court',
     plate: plate.number,
-    open: picks.length === ROUND_COUNT,
-    nameable: colours,
-    colour,
-    draw: redrawn ? 1 : 0,
-    hand: colour === null ? [] : drawHand(plate.number, USER, redrawn ? 1 : 0),
+    open: picks.length === plate.rounds.length,
+    colour: spun,
+    colours: plateColours(plate).map((hex) => ({
+      hex,
+      lit: lit.has(hex),
+      crown:
+        hex === spun
+          ? { name: 'Questionable Screensaver', by: 'a_very_long_username_indeed', votes: 12, plate: plate.number - 3 }
+          : null,
+    })),
     mine,
   };
 };
@@ -90,7 +100,7 @@ const view = (): RunView => {
       ms: p.ms,
     }))
   );
-  const done = picks.length === ROUND_COUNT;
+  const done = picks.length === plate.rounds.length;
   return {
     started,
     done,
@@ -137,30 +147,17 @@ const api = (path: string, body: unknown): unknown => {
         name: 'Questionable Screensaver',
         hex: '#B5A0C8',
         permalink: '/r/Culori_dev/comments/x/_/y/',
-        source: 'cards',
         crowned: true,
       },
     };
   if (path === '/api/court') return court();
-  if (path === '/api/court/spin') {
-    colour = plateColours(plate)[3] ?? plate.featured;
-    return court();
-  }
-  if (path === '/api/court/redraw') {
-    redrawn = true;
-    return court();
-  }
   if (path === '/api/court/name') {
-    const hand = drawHand(plate.number, USER, redrawn ? 1 : 0);
-    const cards = field(body, 'cards');
-    const [a, b] = Array.isArray(cards) ? cards.map((w) => hand.find((c) => c.word === w)) : [];
-    const typed = field(body, 'name');
-    const name = a !== undefined && b !== undefined ? cardName(a, b) : typeof typed === 'string' ? typed : 'Cosy Moth';
+    const hex = field(body, 'hex');
+    const name = field(body, 'name');
     mine = {
-      name,
-      hex: colour ?? plate.featured,
+      name: typeof name === 'string' ? name : 'Cosy Moth',
+      hex: typeof hex === 'string' ? hex : plate.featured,
       permalink: '/r/Culori_dev/comments/x/_/z/',
-      source: field(body, 'source') === 'typed' ? 'typed' : 'cards',
       crowned: false,
     };
     return { type: 'court-name', status: 'posted', asApp: false, court: court() };
@@ -246,8 +243,6 @@ createServer((req, res) => {
     picks = [];
     tips = new Set();
     started = false;
-    colour = null;
-    redrawn = false;
     mine = null;
     res.end('ok');
     return;

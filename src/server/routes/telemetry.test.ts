@@ -121,14 +121,14 @@ test('unknown actions and free text are refused before they reach Reddit', async
   expect(refused).toHaveLength(cases.length);
 });
 
-test('Name Court actions pass: name_spin, name_submit cards/typed, atlas_open; duel_vote is gone', async ({ mocks }) => {
+test('naming actions pass: names_open, name_submit new/challenge, atlas_open; the dropped ones are refused', async ({ mocks }) => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
   const journeyId = await journeyIdOf(await post('start'));
   const taps: [string, string | undefined][] = [
     ['names_open', undefined],
-    ['name_spin', undefined],
-    ['name_submit', 'cards'],
-    ['name_submit', 'typed'],
+    ['name_submit', 'new'],
+    ['name_submit', 'challenge'],
     ['atlas_open', undefined],
   ];
   for (const [action, actionDetails] of taps) {
@@ -138,6 +138,7 @@ test('Name Court actions pass: name_spin, name_submit cards/typed, atlas_open; d
   expect(mocks.telemetry.getJourney(journeyId)?.interactionEvents.map((e) => e.action)).toEqual(
     taps.map(([a]) => a)
   );
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  expect((await post('interaction', { journeyId, action: 'duel_vote', actionDetails: 'd1' })).status).toBe(400);
+  for (const action of ['duel_vote', 'name_spin']) {
+    expect((await post('interaction', { journeyId, action })).status, action).toBe(400);
+  }
 });

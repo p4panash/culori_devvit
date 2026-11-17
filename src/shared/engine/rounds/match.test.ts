@@ -97,7 +97,7 @@ describe('weekday ramp on match targets (PLAN §9.36)', () => {
       )
     );
     const monday = days[0] ?? [];
-    expect(monday).toEqual([0.95, 0.95, 0.88, 0.88, 0.775, 0.775, 0.8, 0.675]);
+    expect(monday).toEqual([0.95, 0.95, 0.88, 0.88, 0.85, 0.775, 0.775, 0.8, 0.75, 0.675]);
     for (let w = 1; w < days.length; w++) {
       const today = days[w] ?? [];
       const before = days[w - 1] ?? [];

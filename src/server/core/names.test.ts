@@ -40,7 +40,7 @@ const name = async (
   hex: string,
   t = OPEN
 ) => {
-  const r = await suggestName(port, plate, POST, who, text, hex, 'typed', t);
+  const r = await suggestName(port, plate, POST, who, text, hex, t);
   if (r.status !== 'posted') throw new Error(`rejected: ${r.message}`);
   return r.entry;
 };
@@ -50,10 +50,10 @@ test('a name posts as a top-level comment by the player, for one colour', async 
   const plate = await ensurePlate(DAY1);
   const hex = plateColours(plate)[2] ?? '';
   const port = fakeComments({ username: 'ann' });
-  const r = await suggestName(port, plate, POST, ann, '  feral   Pistachio ', hex, 'cards', OPEN);
+  const r = await suggestName(port, plate, POST, ann, '  feral   Pistachio ', hex, OPEN);
   if (r.status !== 'posted') throw new Error('rejected');
   expect(r.asApp).toBe(false);
-  expect(r.entry).toMatchObject({ text: 'feral Pistachio', hex, source: 'cards' });
+  expect(r.entry).toMatchObject({ text: 'feral Pistachio', hex });
   expect(port.byId(r.entry.commentId)).toMatchObject({
     parentId: POST,
     as: 'USER',
@@ -69,7 +69,7 @@ test('format, banned words, one per player and duplicates per colour are refused
   const [h0 = '', h1 = ''] = plateColours(plate);
   const port = fakeComments({ username: 'ann' });
   const msg = async (u: typeof ann, raw: string, hex = h0) => {
-    const r = await suggestName(port, plate, POST, u, raw, hex, 'typed', OPEN);
+    const r = await suggestName(port, plate, POST, u, raw, hex, OPEN);
     return r.status === 'rejected' ? r.message : 'posted';
   };
   expect(await msg(ann, 'x')).toBe(NAME_ERRORS.length);
@@ -84,30 +84,28 @@ test('format, banned words, one per player and duplicates per colour are refused
   expect(await msg(bob, 'Dusty Plum', h1)).toBe('posted');
 });
 
-test('closed after the plate closes, once the colour is crowned, or off the plate', async () => {
+test('closed after the plate closes or off the plate; a crowned colour stays open', async () => {
   const plate = await ensurePlate(DAY1);
   const [h0 = '', h1 = ''] = plateColours(plate);
   const port = fakeComments({ username: 'ann' });
   const closed = { status: 'rejected', message: NAME_ERRORS.closed };
   expect(
-    await suggestName(port, plate, POST, ann, 'Dusty Plum', h0, 'typed', at('2026-11-24T09:00:00Z'))
+    await suggestName(port, plate, POST, ann, 'Dusty Plum', h0, at('2026-11-24T09:00:00Z'))
   ).toEqual(closed);
-  expect(await suggestName(port, plate, POST, ann, 'Dusty Plum', '#123456', 'typed', OPEN)).toEqual(
+  expect(await suggestName(port, plate, POST, ann, 'Dusty Plum', '#123456', OPEN)).toEqual(
     closed
   );
   const a = await name(port, plate, ann, 'Dusty Plum', h0);
   await crownByMod(a.commentId, getPlate);
-  expect(await suggestName(port, plate, POST, bob, 'Old Brass', h0, 'typed', OPEN)).toEqual(closed);
-  expect((await suggestName(port, plate, POST, bob, 'Old Brass', h1, 'typed', OPEN)).status).toBe(
-    'posted'
-  );
+  expect((await suggestName(port, plate, POST, bob, 'Old Brass', h0, OPEN)).status).toBe('posted');
+  expect(h1).not.toBe(h0);
 });
 
 test('when Reddit refuses to post as the player, nothing is posted and the name is free', async () => {
   const plate = await ensurePlate(DAY1);
   const hex = plate.featured;
   const port = fakeComments({ username: 'ann', userFails: true });
-  const r = await suggestName(port, plate, POST, ann, 'Dusty Plum', hex, 'typed', OPEN);
+  const r = await suggestName(port, plate, POST, ann, 'Dusty Plum', hex, OPEN);
   expect(r).toEqual({ status: 'rejected', message: NOT_AS_YOU });
   expect(port.all).toHaveLength(0);
   await name(fakeComments({ username: 'ann' }), plate, ann, 'Dusty Plum', hex);
@@ -116,7 +114,7 @@ test('when Reddit refuses to post as the player, nothing is posted and the name 
 test('a comment returned under the app’s name is edited to credit the player', async () => {
   const plate = await ensurePlate(DAY1);
   const port = fakeComments({ username: 'ann', appAuthor: true });
-  const r = await suggestName(port, plate, POST, ann, 'Dusty Plum', plate.featured, 'typed', OPEN);
+  const r = await suggestName(port, plate, POST, ann, 'Dusty Plum', plate.featured, OPEN);
   expect(r.status === 'posted' && r.asApp).toBe(true);
   expect(port.all[0]?.text).toMatch(/\n\nSuggested by u\/ann$/);
   expect(port.all[0]?.text).not.toContain('—');
@@ -129,7 +127,7 @@ test('a failed post releases the reservations', async () => {
     throw new Error('reddit down');
   };
   await expect(
-    suggestName(port, plate, POST, ann, 'Dusty Plum', plate.featured, 'typed', OPEN)
+    suggestName(port, plate, POST, ann, 'Dusty Plum', plate.featured, OPEN)
   ).rejects.toThrow();
   expect(await redis.hGet(keys.nameUsers(1), ann.userId)).toBeUndefined();
   expect(await redis.hGet(keys.nameNorm(1, colourId(plate.featured)), 'dustyplum')).toBeUndefined();
@@ -158,8 +156,51 @@ test('the tally crowns each named colour: most upvoted, earliest on ties', async
 
   // Idempotent: a second tally changes nothing.
   port.vote(late.commentId, 400);
-  expect(await tallyNames(port, plate)).toEqual({ crowned: [], already: 2 });
+  expect(await tallyNames(port, plate)).toEqual({ crowned: [], already: 2, kept: 0 });
   expect((await crownFor(h1))?.name).toBe('Damp Sock');
+});
+
+test('a crowned colour named again: the challenger must beat the crown’s upvotes', async () => {
+  const p1 = await ensurePlate(DAY1);
+  const p2 = await ensurePlate('2026-11-24');
+  const shared = plateColours(p1).find((h) => plateColours(p2).includes(h));
+  if (shared === undefined) throw new Error('no colour on both plates');
+  const port = fakeComments({ username: 'x' });
+  const old = await name(port, p1, ann, 'Dusty Plum', shared);
+  port.vote(old.commentId, 10);
+  await tallyNames(port, p1);
+  expect((await crownFor(shared))?.name).toBe('Dusty Plum');
+
+  // Ten does not beat ten: the crown stays.
+  const t2 = Date.parse('2026-11-24T12:00:00Z');
+  const tie = await name(port, p2, bob, 'Old Brass', shared, t2);
+  port.vote(tie.commentId, 10);
+  expect(await tallyNames(port, p2)).toEqual({ crowned: [], already: 0, kept: 1 });
+  expect((await crownFor(shared))?.name).toBe('Dusty Plum');
+
+  // Eleven does: the crown, the Atlas entry and the Namers points move.
+  port.vote(tie.commentId, 11);
+  const r = await tallyNames(port, p2);
+  expect(r.crowned.map((c) => c.name)).toEqual(['Old Brass']);
+  expect(await crownFor(shared)).toMatchObject({ name: 'Old Brass', by: 'bob', plate: 2 });
+  expect(await redis.zScore(keys.atlas, colourId(shared))).toBe(2);
+  expect(await redis.zScore(keys.namers, ann.userId)).toBe(1);
+  expect(await redis.zScore(keys.namers, bob.userId)).toBe(CROWN_WEIGHT + 1);
+});
+
+test('a crown whose comment is gone yields to any challenger', async () => {
+  const p1 = await ensurePlate(DAY1);
+  const p2 = await ensurePlate('2026-11-24');
+  const shared = plateColours(p1).find((h) => plateColours(p2).includes(h));
+  if (shared === undefined) throw new Error('no colour on both plates');
+  const port = fakeComments({ username: 'x' });
+  const old = await name(port, p1, ann, 'Dusty Plum', shared);
+  port.vote(old.commentId, 50);
+  await tallyNames(port, p1);
+  const gone = port.byId(old.commentId);
+  if (gone !== undefined) gone.gone = true;
+  await name(port, p2, bob, 'Old Brass', shared, Date.parse('2026-11-24T12:00:00Z'));
+  expect((await tallyNames(port, p2)).crowned.map((c) => c.name)).toEqual(['Old Brass']);
 });
 
 test('the tally skips removed and disqualified names', async () => {
@@ -184,14 +225,14 @@ test('the rollover tallies the plate that just closed', async () => {
   const port = fakeComments({ username: 'ann' });
   await name(port, plate, ann, 'Dusty Plum', plate.featured);
   const r = await tallyClosed(port, at('2026-11-24T09:00:10Z'));
-  expect(r).toMatchObject({ plate: 1, already: 0 });
+  expect(r).toMatchObject({ plate: 1, already: 0, kept: 0 });
   expect(r.crowned).toHaveLength(1);
-  expect(await tallyClosed(port, at('2026-11-24T09:00:10Z'))).toMatchObject({ crowned: [], already: 1 });
+  expect(await tallyClosed(port, at('2026-11-24T09:00:10Z'))).toMatchObject({ crowned: [], already: 1, kept: 0 });
 });
 
 test('no names, no crown; a crown from before M8b is still read', async () => {
   const plate = await ensurePlate(DAY1);
-  expect(await tallyNames(fakeComments({ username: 'x' }), plate)).toEqual({ crowned: [], already: 0 });
+  expect(await tallyNames(fakeComments({ username: 'x' }), plate)).toEqual({ crowned: [], already: 0, kept: 0 });
   expect(await getCrowned(1)).toBeNull();
   await redis.hSet(keys.named, {
     '1': JSON.stringify({ plate: 1, name: 'Old Brass', by: 'bob', hex: plate.featured, commentId: 't1_old', byMod: false }),

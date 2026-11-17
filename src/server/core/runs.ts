@@ -108,7 +108,8 @@ const toView = (
     picks.map((p, i) => ({
       correct: p.choice === plate.rounds[i]?.answer,
       ms: p.ms,
-    }))
+    })),
+    plate.rounds.length
   );
   const doneAt = hash.doneAt === undefined ? null : Number(hash.doneAt);
   return {
@@ -158,6 +159,7 @@ export const startRun = async (
     String(nowMs)
   );
   await redis.hSetNX(keys.plateStarted, String(plate.number), String(nowMs));
+  await redis.hSetNX(keys.plateRuns(plate.number), userId, String(nowMs));
   await touch(plate, userId);
   return toView(plate, await readHash(plate, userId), null);
 };
@@ -265,10 +267,10 @@ export const recordPick = async (
       tip: null,
     };
   };
-  // A retry of round 12 whose first request stored the pick but died before
+  // A retry of the last round whose first request stored the pick but died before
   // the finish: finish now (finishRun is idempotent through `doneAt`).
   const finishIfDue = async (r0: PickResult): Promise<PickResult> => {
-    if (round !== ROUND_COUNT - 1 || hash.doneAt !== undefined) return r0;
+    if (round !== plate.rounds.length - 1 || hash.doneAt !== undefined) return r0;
     const done = await finishRun(plate, userId, username, nowMs);
     return { ...r0, run: done.run };
   };
@@ -319,7 +321,7 @@ export const recordPick = async (
     await countPick(plate, r.slot, userId, { choice, ms });
   }
 
-  if (round === ROUND_COUNT - 1) {
+  if (round === plate.rounds.length - 1) {
     const done = await finishRun(plate, userId, username, nowMs);
     return {
       duplicate: false,
@@ -388,7 +390,7 @@ export const finishRun = async (
 ): Promise<FinishResult> => {
   const key = keys.run(plate.number, userId);
   const before = await redis.hGetAll(key);
-  if (readPicks(before).length < ROUND_COUNT) {
+  if (readPicks(before).length < plate.rounds.length) {
     throw new RunError(409, 'Run is not complete');
   }
   const won = (await redis.hSetNX(key, 'doneAt', String(nowMs))) === 1;

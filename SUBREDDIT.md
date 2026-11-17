@@ -8,13 +8,13 @@ Prepared for you to paste in; nothing here has been published. Steps are in the 
 
 **Public description** (500 characters max):
 
-> A daily colour game. Every day at 09:00 UTC there's a new plate: twelve rounds of matching colours by eye and finishing shapes on a colour wheel. One shape a week, easy on Monday, hard on Sunday. Keep your streak, win the Sunday boss, and name the day's colour in the comments.
+> A daily colour game. Every day at 09:00 UTC there's a new plate: sixteen rounds of matching colours by eye and finishing shapes on a colour wheel. One shape a week, easy on Monday, hard on Sunday. Keep your streak, win the Sunday boss, and name the day's colour in the comments.
 
 ## 2. Sidebar (Mod tools → Community appearance → Sidebar widgets)
 
 **Text widget "How it works":**
 
-> **One plate a day.** A new plate posts at 09:00 UTC (1 am PT, 4 am ET, 10 am CET). Twelve rounds, about two minutes, played right in the post.
+> **One plate a day.** A new plate posts at 09:00 UTC (1 am PT, 4 am ET, 10 am CET). Sixteen rounds, about a minute, played right in the post.
 >
 > **Match** the colour, and **finish the shape** on the wheel. Each week teaches one shape: Bridge, then Triangle, then Square. Monday shows the whole wheel; by Sunday it's gone.
 >
@@ -55,7 +55,7 @@ Prepared for you to paste in; nothing here has been published. Steps are in the 
 
 **Title:** How Culori works
 
-> Every day at 09:00 UTC a new **plate** goes up: twelve colour rounds, the same for everyone.
+> Every day at 09:00 UTC a new **plate** goes up: sixteen colour rounds, the same for everyone.
 >
 > **The rounds.** Most rounds are a match: tap the chip that matches the colour. Some put a shape on the colour wheel with one corner missing: pick the colour that finishes it. Quick answers score more, and a run of right answers builds a multiplier.
 >

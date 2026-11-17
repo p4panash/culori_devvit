@@ -6,7 +6,6 @@
  * clock for a round starts when the round is fully drawn, stops during the
  * feedback transition, and pauses while the page is hidden (PLAN §2.6, §5.2).
  */
-import { ROUND_COUNT } from '../config';
 import { scoreRun, type RoundPick, type ScoredRound } from './scoring';
 
 export type RunStatus = 'ready' | 'playing' | 'feedback' | 'done';
@@ -86,8 +85,8 @@ export const currentRoundMs = (s: RunState, now: number): number =>
 export const runClockMs = (s: RunState, now: number): number =>
   s.ms + (s.status === 'playing' ? currentRoundMs(s, now) : 0);
 
-const totalRounds = (s: RunState): number =>
-  Math.min(ROUND_COUNT, s.answers.length);
+/** The plate's own round count: 16, or 12 on plates made before v3. */
+const totalRounds = (s: RunState): number => s.answers.length;
 
 const withPicks = (
   s: RunState,
@@ -97,7 +96,7 @@ const withPicks = (
     correct: p.choice === s.answers[i],
     ms: p.ms,
   }));
-  const scored = scoreRun(rp);
+  const scored = scoreRun(rp, s.answers.length);
   const results: RunResult[] = scored.rounds.map((r, i) => ({
     ...r,
     choice: picks[i]?.choice ?? -1,

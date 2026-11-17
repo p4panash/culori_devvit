@@ -34,7 +34,7 @@ import { shelf } from '../core/trophies';
 import { redditComments } from '../core/comments';
 import { getCrowned, myEntry, myNameOf } from '../core/names';
 import { getPlate } from '../core/plates';
-import { nameColour, readAtlas, readCourt, redraw, spin } from '../core/court';
+import { nameColour, readAtlas, readCourt } from '../core/court';
 import { getShared, shareRun } from '../core/results';
 
 export const api = new Hono();
@@ -260,26 +260,14 @@ api.post('/subscribe', (c) =>
 
 const jsonBody = (c: HonoContext): Promise<unknown> => c.req.json().catch(() => null);
 
-/** Name Court for this player: spin, hand, their name (§9.42, §9.44). */
+/** Naming on this plate: today's colours, lit or not, with their crowns (§9.46). */
 api.get('/court', (c) =>
   withRun(c, async (plate, user) =>
-    c.json<CourtView>(await readCourt(plate, user.userId, Date.now()))
+    c.json<CourtView>(await readCourt(redditComments, plate, user.userId, Date.now()))
   )
 );
 
-api.post('/court/spin', (c) =>
-  withRun(c, async (plate, user) =>
-    c.json<CourtView>(await spin(plate, user.userId, Date.now()))
-  )
-);
-
-api.post('/court/redraw', (c) =>
-  withRun(c, async (plate, user) =>
-    c.json<CourtView>(await redraw(plate, user.userId, Date.now()))
-  )
-);
-
-/** Two cards or a typed name, posted as a top-level comment by the player. */
+/** A typed name for a colour you got right, posted as a top-level comment by the player. */
 api.post('/court/name', (c) =>
   withRun(c, async (plate, user, postId) => {
     const result = await nameColour(

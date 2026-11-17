@@ -82,8 +82,6 @@ export const api = {
   trophies: () => call<TrophiesResponse>('/api/trophies'),
   subscribe: () => call<SubscribeResponse>('/api/subscribe', {}),
   court: () => call<CourtView>('/api/court'),
-  spin: () => call<CourtView>('/api/court/spin', {}),
-  redraw: () => call<CourtView>('/api/court/redraw', {}),
   nameColour: (req: CourtNameRequest) =>
     call<CourtNameResponse>('/api/court/name', req),
   atlas: () => call<AtlasResponse>('/api/atlas'),

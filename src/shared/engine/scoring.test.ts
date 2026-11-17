@@ -6,6 +6,7 @@ import {
   roundPoints,
   scoreRun,
 } from './scoring';
+import { ROUND_COUNT } from '../config';
 
 const fast = { correct: true, ms: 2000 };
 const miss = { correct: false, ms: 2000 };
@@ -52,9 +53,9 @@ describe('run multiplier', () => {
   });
 
   it('a miss costs more than its own round', () => {
-    const clean = scoreRun(Array.from({ length: 12 }, () => fast));
+    const clean = scoreRun(Array.from({ length: ROUND_COUNT }, () => fast));
     const missSixth = scoreRun(
-      Array.from({ length: 12 }, (_, i) => (i === 5 ? miss : fast))
+      Array.from({ length: ROUND_COUNT }, (_, i) => (i === 5 ? miss : fast))
     ).score;
     const sixthWorth = clean.rounds[5]?.points ?? 0;
     expect(clean.score - missSixth).toBeGreaterThan(sixthWorth);
@@ -62,14 +63,16 @@ describe('run multiplier', () => {
 });
 
 describe('score', () => {
-  it('maximum is 3,075: twelve correct within 5 s', () => {
-    expect(MAX_SCORE).toBe(3075);
-    expect(scoreRun(Array.from({ length: 12 }, () => fast)).score).toBe(3075);
+  it('maximum is 4,275: sixteen correct within 5 s; 3,075 on a 12-round plate', () => {
+    expect(MAX_SCORE).toBe(4275);
+    expect(scoreRun(Array.from({ length: 16 }, () => fast)).score).toBe(4275);
+    expect(scoreRun(Array.from({ length: 12 }, () => fast), 12).score).toBe(3075);
   });
 
   it('counts the finale double', () => {
-    expect(roundPoints(fast, 0, 12).points).toBe(300);
-    expect(roundPoints(fast, 0, 11).points).toBe(150);
+    expect(roundPoints(fast, 0, 16).points).toBe(300);
+    expect(roundPoints(fast, 0, 15).points).toBe(150);
+    expect(roundPoints(fast, 0, 12, 12).points).toBe(300);
     expect(roundPoints(miss, 5, 12).points).toBe(0);
   });
 

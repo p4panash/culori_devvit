@@ -860,14 +860,6 @@ button:focus-visible {
   border: 0;
   border-radius: 3px;
   background: var(--mullion);
-  cursor: pointer;
-}
-.windows:active {
-  scale: 0.97;
-}
-.windows:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
 }
 .app[data-mode='expanded'] .windows {
   width: min(42cqw, 168px);
@@ -880,7 +872,8 @@ button:focus-visible {
   }
 }
 .win {
-  aspect-ratio: 3 / 4;
+  /* Rows of four make a square: 3 rows of 3:4 windows, 4 rows of squares. */
+  aspect-ratio: var(--rows, 4) / 4;
   border-radius: 2px;
   background: var(--c);
   box-shadow: 0 0 10px -2px var(--c);
@@ -952,77 +945,6 @@ button:focus-visible {
   font-size: clamp(15px, 4.2cqw, 17px);
   text-wrap: balance;
 }
-/* Today's colours (HANDOFF §1A): in the card's place, opened from the
-   windows. */
-.colours {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  place-items: stretch;
-  padding-top: 8px;
-  animation: half-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-.colours-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px 4px var(--pad);
-}
-.colours-list {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  min-height: 0;
-  margin: 0;
-  padding: 0 var(--pad) var(--pad);
-  overflow-y: auto;
-  list-style: none;
-}
-.colours-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  animation: tag-in 240ms ease-out backwards;
-  animation-delay: calc(var(--j) * 25ms);
-}
-.colours-swatch {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 6px;
-  background: var(--c);
-  box-shadow: 0 0 8px -2px var(--c);
-}
-.colours-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.colours-none,
-.colours-mark {
-  color: var(--ink-2);
-  font-size: 14px;
-  font-weight: 700;
-}
-.colours-row[data-lit='0'] .colours-swatch {
-  box-shadow: none;
-}
-.colours-act {
-  min-height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  background: var(--ground);
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 /* The Leaderboard row (§9.32): a hairline pill with the top three, your
    rank and a chevron. */
 .standing {
@@ -1764,12 +1686,9 @@ button:focus-visible {
   }
   .panel,
   .lb-panel,
-  .colours,
+  .naming,
   .menu {
     animation: just-fade 200ms ease-out;
-  }
-  .colours-row {
-    animation: none;
   }
   .lb-thumb {
     transition-duration: 1ms;
@@ -1781,7 +1700,7 @@ button:focus-visible {
 }
 
 /* ---------------------------------------------------------------- M8b:
-   Name Court (spin, hand, posted), the Colour Atlas (PLAN §9.42–§9.44).
+   the naming spin, the Colour Atlas (PLAN §9.42–§9.47).
    Every button label stays on one line. */
 .act-crown {
   width: 20px;
@@ -1792,187 +1711,11 @@ button:focus-visible {
 .hello-record {
   margin-top: -2px;
 }
-.ct {
-  display: grid;
-  min-height: 0;
-  padding: 4px var(--pad) var(--pad);
-}
-.ct-body {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  width: min(100%, 420px);
-  min-height: 0;
-  margin: 0 auto;
-  text-align: center;
-}
-.ct-lede {
-  max-width: 34ch;
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 15px;
-  line-height: 1.4;
-  text-wrap: balance;
-}
-.ct-lede em,
-.ct-done em {
-  color: var(--ink);
-  font-style: normal;
-  font-weight: 800;
-}
-.ct-go {
-  justify-self: stretch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ct-skip {
-  justify-self: center;
-  min-height: 32px;
-  font-size: 14px;
-}
-
-/* Spin: today's unnamed colours on the hue ring (as in a round's reveal),
-   and a marker that runs round to one of them. */
-.ct-spin {
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  align-content: stretch;
-}
-.ct-ring-box {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  min-height: 120px;
-  max-height: 260px;
-  container-type: size;
-}
-/* The smaller side of the box, minus room for the dots' halos. */
-.ct-ring-box .ring {
-  width: calc(min(100cqw, 100cqh) - 12px);
-  height: calc(min(100cqw, 100cqh) - 12px);
-}
-.ct-marker {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.5;
-}
-.ct-hub {
-  fill: none;
-  stroke: var(--hairline);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 3;
-}
-
-/* Hand: the colour, the name so far, five cards and the blank. */
-.ct-hand {
-  justify-items: stretch;
-}
-.ct-colour {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.ct-dot {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--c);
-  box-shadow: 0 0 14px -2px var(--c);
-  animation: ct-pop 420ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
-}
-.ct-colour-t {
-  display: grid;
-  font-size: 15px;
-  text-align: left;
-}
-.ct-hex {
-  color: var(--ink-2);
-  font-size: 14px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.ct-name {
-  min-height: 1.2em;
-  margin: 0;
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: clamp(22px, 7.5cqw, 30px);
-  line-height: 1.2;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ct-name.is-empty {
-  color: var(--ink-2);
-  font-family: var(--font-ui);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: calc(1.2 * clamp(22px, 7.5cqw, 30px));
-}
-.ct-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.ct-card {
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 6px;
-  overflow: hidden;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--ground-tray);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 16px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  transition:
-    translate 160ms ease-out,
-    background-color 160ms,
-    color 160ms;
-  animation: ct-deal 320ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
-}
-.ct-card:nth-child(2) { animation-delay: 40ms; }
-.ct-card:nth-child(3) { animation-delay: 80ms; }
-.ct-card:nth-child(4) { animation-delay: 120ms; }
-.ct-card:nth-child(5) { animation-delay: 160ms; }
-.ct-card:nth-child(6) { animation-delay: 200ms; }
-.ct-card[aria-pressed='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--ground);
-  translate: 0 -2px;
-}
-.ct-blank {
-  border-style: dashed;
-  background: none;
-  color: var(--ink-2);
-  font-family: var(--font-ui);
-  font-size: 14px;
-  font-weight: 700;
-}
-.ct-note {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 14px;
-  text-wrap: balance;
-}
 .ct-short,
 .lb-tab-short {
   display: none;
 }
-.ct-skip:disabled {
-  opacity: 0.45;
-}
 @container app (max-width: 340px) {
-  .ct-card {
-    padding: 0 3px;
-    font-size: 14px;
-  }
   .ct-long,
   .lb-tab-long {
     display: none;
@@ -1982,25 +1725,140 @@ button:focus-visible {
     display: inline;
   }
 }
-
-.ct-big {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 26px;
+/* Naming (§9.47): in the card's place, opened from "Name a colour, win
+   a crown". */
+.naming {
+  display: flex;
+  flex-direction: column;
+  place-items: stretch;
+  padding-top: 8px;
+  animation: half-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-.ct-dot-big {
+.naming-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 4px var(--pad);
+}
+.naming-note {
+  max-width: 34ch;
+  margin: 0 auto;
+  padding: 0 var(--pad);
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+.naming-done {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 0 var(--pad) var(--pad);
+}
+.naming-dot {
   width: 64px;
   height: 64px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 18px -4px var(--c);
 }
-@keyframes ct-pop {
-  from { opacity: 0; scale: 0.9; }
-  to { opacity: 1; scale: 1; }
+.naming-big {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-@keyframes ct-deal {
-  from { opacity: 0; translate: 0 10px; }
-  to { opacity: 1; translate: 0 0; }
+.naming-go {
+  width: 100%;
+  max-width: 420px;
 }
-
+/* The spin (§9.47): the colours you got right on the hue ring, a marker
+   that runs round to one, then Name. */
+.spin {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  justify-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 var(--pad) var(--pad);
+  text-align: center;
+}
+.spin-lede {
+  max-width: 100%;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  text-wrap: balance;
+}
+/* The landed colour's crown: name, then namer and the votes to beat. */
+.spin-crown {
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  margin: 0;
+  transition: opacity 240ms ease-out;
+}
+.spin-crown[data-on='0'] {
+  opacity: 0;
+}
+.spin-crown-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 800;
+}
+.spin-cut,
+.spin-crown-by {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spin-crown-by {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.spin-box {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 280px;
+  container-type: size;
+}
+/* The smaller side of the box, minus room for the dots' halos: a circle. */
+.spin-box .ring {
+  width: calc(min(100cqw, 100cqh) - 12px);
+  height: calc(min(100cqw, 100cqh) - 12px);
+}
+.spin-marker {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.spin-hub {
+  fill: none;
+  stroke: var(--hairline);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.spin-go {
+  justify-self: stretch;
+  max-width: 420px;
+  width: 100%;
+  margin: 0 auto;
+}
 /* The Colour Atlas. */
 .atlas {
   display: grid;
@@ -2067,12 +1925,7 @@ button:focus-visible {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-card,
-  .ct-dot,
   .atlas-row {
     animation: just-fade 200ms ease-out;
-  }
-  .ct-card[aria-pressed='true'] {
-    translate: none;
   }
 }

@@ -5,7 +5,7 @@ import { ROUND_COUNT } from '../../shared/config';
 import type { Plate } from '../../shared/types';
 import { fakeComments } from './fakeComments';
 import { keys } from './keys';
-import { nameColour, readCourt, spin } from './court';
+import { nameColour, readCourt } from './court';
 import { readBoard } from './leaderboard';
 import { ensurePlate } from './plates';
 import { getPostId, plateNumberForPost, repostPlate, rollover } from './posts';
@@ -72,14 +72,14 @@ test('a reset undoes the run, and the plate can be played again', async () => {
   expect(today.fastest?.name).toBe('name_t2_other');
   const week = await readBoard(sun, 'week', 't2_me', SUN);
   expect(week.you?.plays).toBe(1);
-  expect(await redis.hGet(keys.dist(sun.number), '12')).toBe('1');
+  expect(await redis.hGet(keys.dist(sun.number), '16')).toBe('1');
   const user = await redis.hGetAll(keys.user('t2_me'));
   expect(user).toMatchObject({ plays: '1', trophies: '0', streak: '1', streakDate: SAT });
   expect(await currentStreak('t2_me', SUN)).toBe(1);
   expect((await shelf('t2_me', noon(SUN)))[0]?.state).toBe('open');
 
   // Played again, with the finale missed this time: counted once, no trophy.
-  const again = await play(sun, 't2_me', noon(SUN) + 600_000, [11]);
+  const again = await play(sun, 't2_me', noon(SUN) + 600_000, [ROUND_COUNT - 1]);
   expect(again.trophy).toBeNull();
   const after = await readBoard(sun, 'today', 't2_me', SUN);
   expect(after.of).toBe(2);
@@ -118,28 +118,26 @@ test('repost works with no earlier post, rehearsal plates included', async () =>
   expect(re).toMatchObject({ status: 'created', previous: null });
 });
 
-test('a reset forgets the share, the colour name and the court, so all can be tried again', async () => {
+test('a reset forgets the share and the colour name, so both can be tried again', async () => {
   const sat = await ensurePlate(SAT);
   const me = { userId: 't2_me', username: 'me' };
   const port = fakeComments({ username: 'me' });
-  const typed = { source: 'typed', name: 'Dusty Plum' };
   await play(sat, me.userId, noon(SAT));
+  // The spin's colour, which is the one that can be named.
+  const spun = (await readCourt(port, sat, me.userId, noon(SAT) + 30_000)).colour ?? '';
+  const body = { hex: spun, name: 'Dusty Plum' };
   expect(await shareRun(port, sat, 't3_sat', me)).toMatchObject({ status: 'posted' });
-  await spin(sat, me.userId, noon(SAT) + 50_000);
-  expect(await nameColour(port, sat, 't3_sat', me, typed, noon(SAT) + 60_000)).toMatchObject({
+  expect(await nameColour(port, sat, 't3_sat', me, body, noon(SAT) + 60_000)).toMatchObject({
     status: 'posted',
   });
 
   expect(await resetRun(sat, me.userId)).toBe('reset');
   expect(await getShared(sat.number, me.userId)).toBeNull();
-  expect(await redis.exists(keys.court(sat.number, me.userId))).toBe(0);
 
   await play(sat, me.userId, noon(SAT) + 180_000);
-  const court = await readCourt(sat, me.userId, noon(SAT) + 200_000);
-  expect(court).toMatchObject({ mine: null, colour: null });
+  expect((await readCourt(port, sat, me.userId, noon(SAT) + 200_000)).mine).toBeNull();
   expect(await shareRun(port, sat, 't3_sat', me)).toMatchObject({ status: 'posted' });
-  await spin(sat, me.userId, noon(SAT) + 230_000);
-  expect(await nameColour(port, sat, 't3_sat', me, typed, noon(SAT) + 240_000)).toMatchObject({
+  expect(await nameColour(port, sat, 't3_sat', me, body, noon(SAT) + 240_000)).toMatchObject({
     status: 'posted',
   });
 });

@@ -8,13 +8,21 @@ import type { MatchTier, Scaffold, Shape, Weekday } from './types';
 /** The only place the name appears in code (PLAN §6.1). */
 export const GAME_NAME = 'Culori';
 
-/** Part of the seed:`plate:v{GENERATOR_VERSION}:{date}:{attempt}` (PLAN §3.3). */
-export const GENERATOR_VERSION = 2;
+/**
+ * Part of the seed:`plate:v{GENERATOR_VERSION}:{date}:{attempt}` (PLAN §3.3).
+ * 3: sixteen rounds (PLAN §9.45).
+ */
+export const GENERATOR_VERSION = 3;
 
 /** Date of Plate № 1, a Monday (PLAN §2.4, first public week). */
 export const EPOCH = '2026-11-23';
 
-export const ROUND_COUNT = 12;
+/**
+ * Rounds in a plate the generator makes now (16 since v3, PLAN §9.45).
+ * Plates stored before v3 have 12, so play, scoring and the server read
+ * `plate.rounds.length`; this constant is the generator's and the default.
+ */
+export const ROUND_COUNT = 16;
 
 /**
  * A new plate posts at this hour UTC (PLAN §2.1). Between midnight and this
@@ -28,8 +36,8 @@ export const QUEUE_DAYS = 14;
 /** Regenerate with `attempt + 1` up to this many times (PLAN §3.3). */
 export const MAX_ATTEMPTS = 50;
 
-/** Round 12 counts double and supplies the featured colour. */
-export const FINALE_SLOT = 12;
+/** The last round counts double and supplies the featured colour. */
+export const FINALE_SLOT = ROUND_COUNT;
 
 // ---------------------------------------------------------------- calendar
 
@@ -218,10 +226,11 @@ export const FINALE_TARGET: readonly number[] = [
 ];
 
 /**
- * Round 11 sits 10 points above the finale, capped at round 5's 92%, so the
- * finale is always the hardest harmony round of the day (PLAN §9.2).
+ * The day's-level harmony rounds before the finale (slots 14 and 15) sit 10
+ * points above it, capped at round 5's 92%, so the finale is always the
+ * hardest harmony round of the day (PLAN §9.2).
  */
-export const round11Target = (weekday: Weekday): number =>
+export const dayTarget = (weekday: Weekday): number =>
   Math.min(0.92, (FINALE_TARGET[weekday] ?? 0.55) + 0.1);
 
 /** What a slot asks for once the day is known. */
@@ -235,7 +244,12 @@ export type SlotSpec =
       target: number;
     };
 
-/** The 12-round arc of PLAN §2.2 for one day of a week teaching `shape`. */
+/**
+ * The 16-round arc for one day of a week teaching `shape` (PLAN §2.2,
+ * §9.45): ten match rounds (nine with a review) and six harmony rounds,
+ * easy to hard, with the week's shape at S0 early, a step below the day's
+ * level in the middle, then twice at the day's level before the finale.
+ */
 export const slotSpecs = (
   weekday: Weekday,
   hasReview: boolean,
@@ -263,11 +277,15 @@ export const slotSpecs = (
     match(4, 'medium', 0.88),
     harmony(5, 'week', 0, 0.92),
     harmony(6, 'week', below, 0.85),
-    match(7, 'hard', 0.775),
+    match(7, 'medium', 0.85),
     match(8, 'hard', 0.775),
-    hasReview ? harmony(9, 'review', 1, 0.8) : match(9, 'hard', 0.8),
-    match(10, 'hardest', 0.675),
-    harmony(11, 'week', day, round11Target(weekday)),
+    harmony(9, 'week', below, 0.82),
+    match(10, 'hard', 0.775),
+    hasReview ? harmony(11, 'review', 1, 0.8) : match(11, 'hard', 0.8),
+    match(12, 'hard', 0.75),
+    match(13, 'hardest', 0.675),
+    harmony(14, 'week', day, dayTarget(weekday)),
+    harmony(15, 'week', day, dayTarget(weekday)),
     harmony(FINALE_SLOT, 'week', finale, FINALE_TARGET[weekday] ?? 0.55),
   ];
 };

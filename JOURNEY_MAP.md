@@ -4,15 +4,15 @@ For review by the Devvit team before Journeys telemetry is turned on for `culori
 
 ## The game
 
-Culori is a daily colour game. Everyone gets the same plate of 12 rounds each day: match a colour by eye, or complete a colour harmony drawn as a shape on a hue wheel. A visible clock counts up; there are no lives or time limit. After the run the player can comment their score, name one of the day's colours in Name Court (a short spin picks the colour, two word cards make the name, posted as their comment), look at the leaderboard, and browse the Colour Atlas of names the community has crowned.
+Culori is a daily colour game. Everyone gets the same plate of 16 rounds each day: match a colour by eye, or complete a colour harmony drawn as a shape on a hue wheel. A visible clock counts up; there are no lives or time limit. After the run the player can comment their score, name one of the day's colours they got right (a typed name, posted as their comment; the most upvoted is crowned), look at the leaderboard, and browse the Colour Atlas of names the community has crowned.
 
 ## One journey = one plate run
 
 | | |
 |---|---|
 | Start | The player taps **Play** on the start screen |
-| Progress | Each of the 12 rounds, once answered |
-| End | Round 12 answered. Every run that starts can finish: no lives, no fail state |
+| Progress | Each of the 16 rounds, once answered (12 on plates made before 18 Nov) |
+| End | The last round answered. Every run that starts can finish: no lives, no fail state |
 | Abandonment | A run left part-way has no End. The player can come back to it later the same day (the run resumes at the same round, in the feed or full screen); the client reuses the open journey for up to 30 minutes idle, after which the next answered round opens a new one |
 
 One plate a day, one run per player per plate, so at most one completed journey per player per day.
@@ -25,9 +25,9 @@ All events fire from the click handler of the tap they describe, never on a view
 |---|---|---|---|
 | 1 | `App.Ready` | The plate has loaded and the start screen (or the run, or the result card) is interactive. Once per view; the feed view and the full-screen view are separate documents | none |
 | 2 | `Journey.Start` | Tap on **Play** | none |
-| 3 | `Journey.Progress` | Tap on a colour chip answers a round (once per round; a double tap is ignored) | `progress` = rounds answered / 12 (0.083 … 1.0); `action` = `round`; `actionDetails` = round cell, see below |
+| 3 | `Journey.Progress` | Tap on a colour chip answers a round (once per round; a double tap is ignored) | `progress` = rounds answered / 16 (0.0625 … 1.0); `action` = `round`; `actionDetails` = round cell, see below |
 | 4 | `Journey.Interaction` | One of the taps listed below | `action`; `actionDetails` where listed |
-| 5 | `Journey.End` | Tap that answers round 12 | `complete: true`; `game.win` = the finale (round 12) answered right; `game.score` = the run's score, 0 to 3,075 |
+| 5 | `Journey.End` | Tap that answers the last round (16) | `complete: true`; `game.win` = the finale (the last round) answered right; `game.score` = the run's score, 0 to 4,275 |
 
 ### Round details (`Journey.Progress.actionDetails`)
 
@@ -44,15 +44,14 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 |---|---|---|
 | `share_comment` | **Comment your score**, once Reddit has posted the comment (the form's accept button is the commitment) | `user` (posted as the player) or `app` (posted by the app account and credited) |
 | `share_sheet` | The share icon beside it (native share sheet, or copy on desktop) | none |
-| `names_open` | **Name a colour** on the result card opens Name Court | none |
-| `name_spin` | **Spin** in Name Court | none |
-| `name_submit` | **Comment as u/…** in Name Court, once Reddit has posted the name as the player's comment | `cards` (two word cards) or `typed` (the blank card, Reddit's form) |
+| `names_open` | **Name a colour, win a crown** on the result card opens the naming spin | none |
+| `name_submit` | **Comment as u/…** in Reddit's form after **Name** on a colour, once Reddit has posted the name as the player's comment | `new` (the colour had no crown) or `challenge` (it had one) |
 | `atlas_open` | **Colour Atlas** in the header menu | none |
 | `leaderboard_open` | The Leaderboard row on the result card, or Leaderboard in the header menu | `card` or `menu` |
 | `menu_open` | The header menu button (opening only) | none |
 | `how_open` | **How to play** on the start screen | none |
 | `tip_closed` | **Got it** on the How to play card | `how|s12`: the card and whole seconds it was open, capped at 99 |
-| `colours_open` | The result card's windows, which open Today's colours | none |
+| `colours_open` | Retired 17 Nov with Today's colours (PLAN §9.47); still accepted from older views | none |
 | `join` | **Join r/Culori** in the menu, once subscribed | none |
 | `hide_toggle` | **Hide me** / **Show me** on the leaderboard | `on` (hidden) or `off` |
 | `expand` | The header's full-screen button | none |
@@ -69,7 +68,7 @@ Planned with later updates, same rules: `vote` (weekly palette vote), `practice_
 
 ## Volume
 
-About 15 to 25 events per player per day: App.Ready (1 or 2), Start (1), Progress (12), End (1) and a handful of interactions (Name Court adds at most three: open, spin, submit).
+About 15 to 25 events per player per day: App.Ready (1 or 2), Start (1), Progress (16), End (1) and a handful of interactions (naming adds at most two: open and submit).
 
 ## Receipts
 

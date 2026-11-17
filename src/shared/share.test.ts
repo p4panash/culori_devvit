@@ -14,16 +14,16 @@ test('nearest square by hue', () => {
 
 test('score line, comment and share sheet', () => {
   const plate = generatePlate('2026-11-26');
-  const correct = Array.from({ length: 12 }, (_, i) => i !== 5);
+  const correct = Array.from({ length: 16 }, (_, i) => i !== 5);
   const run = { correct, score: 2410, lit: 11, ms: 108_000 };
-  expect(scoreLine(plate, run)).toBe('2,410 points · 11/12 colours · 1:48');
-  expect(shareComment(plate, run, '')).toBe('**2,410** points · **11/12** colours · **1:48**');
+  expect(scoreLine(plate, run)).toBe('2,410 points · 11/16 colours · 1:48');
+  expect(shareComment(plate, run, '')).toBe('**2,410** points · **11/16** colours · **1:48**');
   expect(shareComment(plate, run, 'Missed the teal!')).toBe(
-    '**2,410** points · **11/12** colours · **1:48**\n\nMissed the teal!'
+    '**2,410** points · **11/16** colours · **1:48**\n\nMissed the teal!'
   );
   const lines = shareLines(plate, run);
-  expect(lines.slice(0, 2)).toEqual(['Culori · Plate № 4', '2,410 points · 11/12 colours · 1:48']);
-  expect(lines).toHaveLength(5);
+  expect(lines.slice(0, 2)).toEqual(['Culori · Plate № 4', '2,410 points · 11/16 colours · 1:48']);
+  expect(lines).toHaveLength(6); // title, score line, a 4 × 4 grid
   expect([...(lines[3] ?? '')][1]).toBe(MISS_SQUARE);
   expect(shareComment(plate, run, 'x')).not.toMatch(/—|streak/);
 });

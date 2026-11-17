@@ -1,5 +1,5 @@
 /**
- * The daily plate (PLAN §3.3): 12 rounds generated from
+ * The daily plate (PLAN §3.3): 16 rounds (12 before v3) generated from
  * `plate:v{generatorVersion}:{YYYY-MM-DD}:{attempt}`, validated, and
  * regenerated with the next attempt until every check passes.
  */

@@ -1,8 +1,9 @@
 /**
  * The share text (PLAN §2.7, §9.28). The reply under Results is the score
- * line, `**2,410** points · **11/12** colours · **1:48**`, then the player's
+ * line, `**2,410** points · **14/16** colours · **1:48**`, then the player's
  * own message if they add one. The share sheet (outside Reddit) adds the
- * twelve rounds as three rows of four squares: a lit round is the coloured
+ * sixteen rounds as four rows of four squares (twelve as three on plates
+ * before v3): a lit round is the coloured
  * square nearest its answer, a miss is ⬛. Built from the server's stored run
  * for the comment.
  */
@@ -64,7 +65,7 @@ export const shareGrid = (plate: Plate, correct: readonly boolean[]): string[] =
   return rows;
 };
 
-/** Points, colours hit and the time: `2,410 points`, `11/12 colours`, `1:48`. */
+/** Points, colours hit and the time: `2,410 points`, `14/16 colours`, `1:48`. */
 export const scoreParts = (plate: Plate, run: ShareRun): [string, string, string] => [
   `${fmt(run.score)} points`,
   `${run.lit}/${plate.rounds.length} colours`,

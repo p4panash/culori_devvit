@@ -63,7 +63,7 @@ test('share replies to the Results comment as the player, from the stored run, o
   expect(r).toMatchObject({ status: 'posted', asApp: false });
   const [results, reply] = port.all;
   expect(reply).toMatchObject({ parentId: results?.id, as: 'USER' });
-  expect(reply?.text).toMatch(/^\*\*[\d,]+\*\* points · \*\*10\/12\*\* colours · \*\*0:\d\d\*\*$/);
+  expect(reply?.text).toMatch(/^\*\*[\d,]+\*\* points · \*\*14\/16\*\* colours · \*\*0:\d\d\*\*$/);
 
   const again = await shareRun(port, plate, POST, ann);
   expect(again).toMatchObject({ status: 'already', permalink: reply?.permalink });
@@ -102,5 +102,5 @@ test('share carries the player’s message, checked first', async () => {
   });
   expect(port.all).toHaveLength(0);
   expect(await shareRun(port, plate, POST, ann, '  Clean   sweep ')).toMatchObject({ status: 'posted' });
-  expect(port.all[1]?.text).toMatch(/\*\*12\/12\*\* colours · \*\*0:\d\d\*\*\n\nClean sweep$/);
+  expect(port.all[1]?.text).toMatch(/\*\*16\/16\*\* colours · \*\*0:\d\d\*\*\n\nClean sweep$/);
 });

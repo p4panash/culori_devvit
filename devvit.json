@@ -65,6 +65,13 @@
         "endpoint": "/internal/menu/regenerate-plates"
       },
       {
+        "label": "Reroll a plate's colours",
+        "description": "Culori: rebuild one plate from a new seed (same shape and rounds, new colours); refused once played",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/reroll-plate"
+      },
+      {
         "label": "Remove from leaderboard",
         "description": "Culori: take one player's run off this plate's, the week's and the all-time board",
         "location": "post",
@@ -98,7 +105,8 @@
     "removeFromBoard": "/internal/forms/remove-from-board",
     "calibPlate": "/internal/forms/calibration-plate",
     "calibReport": "/internal/forms/calibration-done",
-    "regenerateConfirm": "/internal/forms/regenerate-plates"
+    "regenerateConfirm": "/internal/forms/regenerate-plates",
+    "rerollPlate": "/internal/forms/reroll-plate"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",

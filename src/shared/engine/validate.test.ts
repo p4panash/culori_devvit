@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { oklchToHex } from '../color/oklab';
-import { buildPlate, generatePlate } from './plate';
+import { ROUND_COUNT } from '../config';
+import { generatePlate } from './plate';
 import { validatePlate, type CheckName } from './validate';
 import type { HarmonyRound, MatchRound, Plate, Round, Swatch } from '../types';
 
@@ -186,10 +187,10 @@ describe('validator', () => {
     );
   });
 
-  it('band: rejects a finale wider than round 11', () => {
-    const r11 = harmony(base, 11);
-    const p = replaceRound(clone(base), 12, (r) =>
-      r.kind === 'harmony' ? { ...r, delta: r11.delta + 1 } : r
+  it('band: rejects a finale wider than the round before it', () => {
+    const before = harmony(base, ROUND_COUNT - 1);
+    const p = replaceRound(clone(base), ROUND_COUNT, (r) =>
+      r.kind === 'harmony' ? { ...r, delta: before.delta + 1 } : r
     );
     expect(errorsOf(p)).toContain('band');
   });
@@ -213,9 +214,18 @@ describe('validator', () => {
 
 describe('repeated answers (REVIEW shared 1)', () => {
   it('rejects a plate where two rounds share an answer colour', () => {
-    // Attempt 0 of 10 Dec repeats a harmony answer (generator v2).
-    const dup = buildPlate('2026-12-10', 0);
-    if (dup === null) throw new Error('attempt did not build');
+    // Round 2's answer copied onto round 1 (both match rounds).
+    const p = clone(base);
+    const [r1, r2] = p.rounds;
+    if (r1?.kind !== 'match' || r2?.kind !== 'match') throw new Error('rounds 1 and 2 are matches');
+    const goal = r2.goal;
+    const dup = {
+      ...p,
+      rounds: [
+        { ...r1, goal, choices: r1.choices.map((c, i) => (i === r1.answer ? goal : c)) },
+        ...p.rounds.slice(1),
+      ],
+    };
     const hexes = dup.rounds.map((r) => r.choices[r.answer]?.hex);
     expect(new Set(hexes).size).toBeLessThan(hexes.length);
     expect(errorsOf(dup)).toContain('variety');

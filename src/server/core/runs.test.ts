@@ -109,7 +109,7 @@ test('picks must come in order and be valid', async () => {
     recordPick(plate, 't2_a', 'a', OPEN + 1000, { round, choice, ms: 500 });
   await expect(pick(1, 0)).rejects.toMatchObject({ status: 409 });
   await expect(pick(0, 9)).rejects.toMatchObject({ status: 400 });
-  await expect(pick(12, 0)).rejects.toBeInstanceOf(RunError);
+  await expect(pick(ROUND_COUNT, 0)).rejects.toBeInstanceOf(RunError);
   await expect(
     finishRun(plate, 't2_a', 'a', OPEN + 2000)
   ).rejects.toMatchObject({ status: 409 });
@@ -164,12 +164,12 @@ test('a script answering instantly gets no quick bonus', async () => {
   );
 });
 
-test('a perfect fast run scores the 3,075 maximum', async () => {
+test('a perfect fast run scores the 4,275 maximum', async () => {
   const plate = await ensurePlate(DAY1);
   const { last } = await play(plate, 't2_a', OPEN, allCorrect(2500));
-  expect(MAX_SCORE).toBe(3075);
-  expect(last?.run.score).toBe(3075);
-  expect(last?.run.lit).toBe(12);
+  expect(MAX_SCORE).toBe(4275);
+  expect(last?.run.score).toBe(4275);
+  expect(last?.run.lit).toBe(16);
   expect(last?.run.done).toBe(true);
 });
 
@@ -194,7 +194,7 @@ test('the server re-scores from stored picks; a miss resets the multiplier', asy
   }
   const run = await getRun(plate, 't2_a');
   expect(run?.score).toBe(scoreRun(steps).score);
-  expect(run?.lit).toBe(11);
+  expect(run?.lit).toBe(ROUND_COUNT - 1);
   expect(await redis.hGet(keys.run(1, 't2_a'), 'score')).toBe(
     String(scoreRun(steps).score)
   );
@@ -204,16 +204,16 @@ test('finishing twice counts once', async () => {
   const plate = await ensurePlate(DAY1);
   const { now } = await play(plate, 't2_a', OPEN, allCorrect(2500));
   const again = await finishRun(plate, 't2_a', 'a', now + 5000);
-  expect(again.run.score).toBe(3075);
-  expect(await redis.hGetAll(keys.dist(1))).toEqual({ '12': '1' });
+  expect(again.run.score).toBe(4275);
+  expect(await redis.hGetAll(keys.dist(1))).toEqual({ '16': '1' });
   expect(await redis.hGet(keys.user('t2_a'), 'plays')).toBe('1');
   expect(await redis.zCard(keys.board(1))).toBe(1);
 });
 
 test('ranking orders by score, then by time', async () => {
   const plate = await ensurePlate(DAY1);
-  await play(plate, 't2_fast', OPEN, allCorrect(2500)); // 3,075, 30 s
-  await play(plate, 't2_slow', OPEN, allCorrect(2900)); // 3,075, 34.8 s
+  await play(plate, 't2_fast', OPEN, allCorrect(2500)); // 4,275, 40 s
+  await play(plate, 't2_slow', OPEN, allCorrect(2900)); // 4,275, 46.4 s
   const miss: Step[] = allCorrect(2500).map((s, i) =>
     i === 0 ? { ...s, correct: false } : s
   );
@@ -226,8 +226,8 @@ test('ranking orders by score, then by time', async () => {
 
   const top = await topOfBoard(1, 10);
   expect(top.map((r) => r.userId)).toEqual(['t2_fast', 't2_slow', 't2_miss']);
-  expect(top[0]).toMatchObject({ score: 3075, ms: 30_000 });
-  expect(await redis.zScore(keys.fastest(1), 't2_fast')).toBe(30_000);
+  expect(top[0]).toMatchObject({ score: 4275, ms: 40_000 });
+  expect(await redis.zScore(keys.fastest(1), 't2_fast')).toBe(40_000);
   expect(boardScore(100, 2_000_000)).toBe(100_000_000);
 });
 
@@ -343,12 +343,12 @@ test('concurrent misses from two views show the tip once', async () => {
   expect(results.filter((r) => r.tip === 'match')).toHaveLength(1);
 });
 
-test('a retry of round 12 finishes a run whose first finish failed (REVIEW S1)', async () => {
+test('a retry of the last round finishes a run whose first finish failed (REVIEW S1)', async () => {
   const plate = await ensurePlate(DAY1);
   const steps = allCorrect(2000);
-  // Eleven picks through the API, then round 12 stored as if the request
-  // had died after the pick's write and before finishRun.
-  const { now } = await play(plate, 't2_crash', OPEN, steps.slice(0, 11));
+  // All but the last pick through the API, then the last stored as if the
+  // request had died after the pick's write and before finishRun.
+  const { now } = await play(plate, 't2_crash', OPEN, steps.slice(0, ROUND_COUNT - 1));
   const last = ROUND_COUNT - 1;
   await redis.hSet(keys.run(plate.number, 't2_crash'), {
     [`p${last}`]: `${choiceFor(plate, last, true)},2000,${now + 2700}`,
@@ -378,14 +378,15 @@ test('a round can be reported at most FLOOR_ALLOWANCE_MS under the wall clock', 
 test('picks queued offline keep their own timing through sentAt', async () => {
   const plate = await ensurePlate(DAY1);
   await startRun(plate, 't2_off', OPEN);
-  // Twelve honest 2 s rounds, 2.7 s apart with feedback. The last four are
-  // made during a drop-out and delivered together, 100 ms apart, once the
+  // Honest 2 s rounds, 2.7 s apart with feedback. The last four are made
+  // during a drop-out and delivered together, 100 ms apart, once the
   // connection is back.
-  const back = OPEN + 12 * 2700 + 500;
+  const back = OPEN + ROUND_COUNT * 2700 + 500;
   let last;
   for (let k = 0; k < ROUND_COUNT; k++) {
     const sentAt = OPEN + (k + 1) * 2700;
-    const arrives = k < 8 ? sentAt + 50 : back + (k - 8) * 100;
+    const cut = ROUND_COUNT - 4;
+    const arrives = k < cut ? sentAt + 50 : back + (k - cut) * 100;
     last = await recordPick(plate, 't2_off', 't2_off', arrives, {
       round: k,
       choice: choiceFor(plate, k, true),

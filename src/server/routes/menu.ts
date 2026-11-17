@@ -16,7 +16,7 @@ import { canReset, resetRun } from '../core/reset';
 import { redditComments } from '../core/comments';
 import { crownByMod, disqualify } from '../core/names';
 import { resultsAfterPost } from '../core/results';
-import { regenerateToast, regenerateUnposted } from '../core/regenerate';
+import { regenerateToast, regenerateUnposted, rerollPlate, rerollToast } from '../core/regenerate';
 
 export const menu = new Hono();
 
@@ -195,6 +195,41 @@ menu.post('/regenerate-plates', (c) =>
   })
 );
 
+export const REROLL_FORM = 'rerollPlate';
+
+/**
+ * "Reroll a plate's colours" (PLAN §9.45): asks which plate, defaulting to
+ * the live one; `/internal/forms/reroll-plate` does it.
+ */
+menu.post('/reroll-plate', (c) =>
+  c.json<UiResponse>({
+    showForm: {
+      name: REROLL_FORM,
+      form: {
+        title: 'Reroll a plate’s colours',
+        description:
+          'Rebuilds one plate from a new seed: same shape and rounds, new colours. Works on a posted plate; refused once anyone has played it. This cannot be undone.',
+        acceptLabel: 'Reroll',
+        cancelLabel: 'Cancel',
+        fields: [
+          {
+            type: 'string',
+            name: 'plate',
+            label: 'Plate number',
+            defaultValue: String(plateNumberFor(plateDateAt(Date.now()))),
+          },
+          {
+            type: 'boolean',
+            name: 'confirm',
+            label: 'Yes, give this plate new colours',
+            defaultValue: false,
+          },
+        ],
+      },
+    },
+  })
+);
+
 export const CALIB_PLATE_FORM = 'calibPlate';
 export const CALIB_REPORT_FORM = 'calibReport';
 
@@ -296,6 +331,25 @@ forms.post('/regenerate-plates', async (c) => {
     return c.json<UiResponse>({
       showToast: 'Regenerating failed; see the logs',
     });
+  }
+});
+
+forms.post('/reroll-plate', async (c) => {
+  try {
+    const body: unknown = await c.req.json().catch(() => null);
+    if (typeof body !== 'object' || body === null || Reflect.get(body, 'confirm') !== true) {
+      return c.json<UiResponse>({ showToast: 'Nothing changed: tick the box to reroll' });
+    }
+    const n = Number(field(body, 'plate'));
+    if (!Number.isInteger(n)) {
+      return c.json<UiResponse>({ showToast: 'Need a plate number' });
+    }
+    const result = await rerollPlate(n);
+    console.log('reroll-plate:', JSON.stringify(result));
+    return c.json<UiResponse>({ showToast: rerollToast(result) });
+  } catch (error) {
+    console.error('reroll-plate failed:', error);
+    return c.json<UiResponse>({ showToast: 'Rerolling failed; see the logs' });
   }
 });
 

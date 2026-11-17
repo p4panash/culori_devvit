@@ -70,7 +70,7 @@ export const HOW_TO: { title: string; lines: { art: HowArt; text: string }[] } =
   lines: [
     { art: 'match', text: 'Tap the chip that matches the colour.' },
     { art: 'ring', text: 'On the wheel, pick the colour that finishes the shape.' },
-    { art: 'pips', text: 'Twelve rounds a day. Quick answers score more.' },
+    { art: 'pips', text: 'Sixteen rounds a day. Quick answers score more.' },
   ],
 };
 export type HowArt = 'match' | 'ring' | 'pips';

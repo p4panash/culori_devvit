@@ -3,7 +3,6 @@
  * the whole plate, answers included, so feedback is instant; the server keeps
  * its own copy and re-scores every run from it.
  */
-import type { Card } from './deck';
 import type { Plate, Round, Shape } from './types';
 
 /**
@@ -210,33 +209,43 @@ export type MyName = {
   name: string;
   hex: string;
   permalink: string;
-  source: NameSource;
   /** It holds its colour's crown. */
   crowned: boolean;
 };
 
-export type NameSource = 'cards' | 'typed';
+/** A colour's current crown, with its comment's upvotes now. */
+export type ColourCrown = {
+  name: string;
+  by: string;
+  votes: number;
+  /** The plate it was crowned on. */
+  plate: number;
+};
 
-/** Name Court on this plate, for this player (PLAN §9.42, §9.44). */
+/** One of today's colours in the naming list (PLAN §9.46). */
+export type CourtColour = {
+  hex: string;
+  /** You got this round right: the spin lands on one of these. */
+  lit: boolean;
+  /** Its crown from any plate, or null. A new name must beat its votes. */
+  crown: ColourCrown | null;
+};
+
+/** Naming on this plate, for this player (PLAN §9.42, §9.46). */
 export type CourtView = {
   type: 'court';
   plate: number;
   /** Until the plate closes, and only after the run is finished. */
   open: boolean;
-  /** Today's colours with no crowned name yet: where the spin can land. */
-  nameable: string[];
-  /** Where your spin landed, or null before the spin. */
+  /** The spin's colour: one you got right, fixed per player and plate. */
   colour: string | null;
-  /** 0, or 1 after the one redraw. */
-  draw: number;
-  /** Five cards once spun, empty before. */
-  hand: Card[];
+  /** Today's colours, once each, in round order. */
+  colours: CourtColour[];
   mine: MyName | null;
 };
 
-export type CourtNameRequest =
-  | { source: 'cards'; cards: [string, string] }
-  | { source: 'typed'; name: string };
+/** Name the spin's colour: a typed name. */
+export type CourtNameRequest = { hex: string; name: string };
 
 export type CourtNameResponse =
   | { type: 'court-name'; status: 'posted'; court: CourtView; asApp: boolean }

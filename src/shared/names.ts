@@ -12,12 +12,11 @@ export const NAME_ERRORS = {
   length: 'Use 2 to 24 letters.',
   chars: 'Letters, spaces, hyphens and apostrophes only.',
   words: 'Three words at most.',
-  taken: 'Someone already gave this colour that name.',
+  taken: 'Someone already gave this colour that name. Upvote theirs instead.',
   banned: 'Pick another name.',
   once: 'One name per plate.',
   closed: 'Naming for this plate has closed.',
-  spin: 'Spin for a colour first.',
-  hand: 'Those cards aren’t in your hand.',
+  spun: 'Name the colour your spin landed on.',
 } as const;
 
 export type NameError = keyof typeof NAME_ERRORS;

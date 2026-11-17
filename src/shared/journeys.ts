@@ -14,14 +14,12 @@ export const JOURNEY_ACTIONS = [
   /** The share icon beside it: the share sheet or the clipboard. */
   'share_sheet',
   /**
-   * Name Court: a name was posted as the player's comment. Details `cards`
-   * (two cards) / `typed` (the blank card).
+   * A colour name was posted as the player's comment. Details `new` (the
+   * colour had no crown) / `challenge` (it had one, §9.46).
    */
   'name_submit',
-  /** Name Court opened from the result card. */
+  /** "Name a colour, win a crown" on the result card. */
   'names_open',
-  /** Name Court's Spin tap. */
-  'name_spin',
   /** The Colour Atlas opened from the header menu. */
   'atlas_open',
   /** The leaderboard opened. Details `card` (the row) / `menu`. */

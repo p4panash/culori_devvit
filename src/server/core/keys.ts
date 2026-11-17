@@ -18,6 +18,12 @@ export const keys = {
    * "Regenerate unposted plates" refuse a plate anyone has played.
    */
   plateStarted: 'plate:started',
+  /**
+   * Hash: userId → ms the run started, one per run on plate `n`. "Reset my
+   * run" removes the player, so a reset plate counts as unplayed again
+   * (`plate:started` alone never forgets, PLAN §9.45).
+   */
+  plateRuns: (n: number) => `plate:runs:${n}`,
   /** String with expiry: held while one rollover creates a post. */
   postLock: (n: number) => `lock:post:${n}`,
   /** Hash: p{k} = `choice,ms,arrivedAt`, startedAt, doneAt, lit, score, ms. */
@@ -66,8 +72,8 @@ export const keys = {
   /** Hash: normalised name → commentId, per colour (duplicate check). */
   nameNorm: (n: number, colour: string) => `names:${n}:${colour}:norm`,
   /**
-   * Hash: `userId`, `username`, `text`, `norm`, `plate`, `colour`, `source`
-   * (`cards` / `typed`), `permalink`, `createdAt`,
+   * Hash: `userId`, `username`, `text`, `norm`, `plate`, `colour`,
+   * `permalink`, `createdAt`,
    * `disqualified`. Deleted with its comment.
    */
   name: (commentId: string) => `name:${commentId}`,
@@ -79,11 +85,6 @@ export const keys = {
   atlas: 'atlas',
   /** Sorted set: userId → crowns × 10⁶ + names posted. The Namers board. */
   namers: 'namers',
-  /**
-   * Hash: `colour` (spin), `redrawn`. One per player per plate, so a
-   * reload gets the same spin and hand.
-   */
-  court: (n: number, userId: string) => `court:${n}:${userId}`,
 
   // ---------------------------------------------------------------- M7
   /** Hash, per slot s = 1–12: `r{s}:n`, `r{s}:c`, `r{s}:pick{k}`, `r{s}:ms`. */

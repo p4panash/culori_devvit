@@ -3,50 +3,52 @@
  * band, chosen by plate number so everyone in a band sees the same line that
  * day. Deadpan, never cruel. DRAFT: awaiting approval (M5).
  */
-import { ROUND_COUNT } from './config';
+export type Band = 'perfect' | 'oneOff' | 'twoOff' | 'good' | 'middle' | 'low';
 
-export type Band = 'perfect' | 'eleven' | 'ten' | 'good' | 'middle' | 'low';
-
-export const bandFor = (lit: number): Band =>
-  lit >= ROUND_COUNT
+/**
+ * The band for `lit` of `total` rounds (16 from generator v3, 12 before),
+ * so the same lines read right on either. No line names a number of rounds.
+ */
+export const bandFor = (lit: number, total: number): Band =>
+  lit >= total
     ? 'perfect'
-    : lit === 11
-      ? 'eleven'
-      : lit === 10
-        ? 'ten'
-        : lit >= 8
+    : lit === total - 1
+      ? 'oneOff'
+      : lit === total - 2
+        ? 'twoOff'
+        : lit >= Math.ceil((total * 2) / 3)
           ? 'good'
-          : lit >= 5
+          : lit >= Math.ceil((total * 5) / 12)
             ? 'middle'
             : 'low';
 
 export const LINES: Readonly<Record<Band, readonly string[]>> = {
   perfect: [
     'Every window lit. The building is suspicious.',
-    'Twelve of twelve. Nothing to add.',
+    'All of them. Nothing to add.',
     'A clean plate. Rinse and return tomorrow.',
     'All lit. The wheel has no notes.',
     'Perfect. Try not to mention it to everyone.',
-    'Twelve for twelve. Your eyes may leave early today.',
+    'Every one. Your eyes may leave early today.',
     'Nothing missed. The colours feel seen.',
   ],
-  eleven: [
-    'Eleven lit. One window is having a quiet night.',
+  oneOff: [
+    'All but one lit. One window is having a quiet night.',
     'One off perfect, which is a kind of perfect.',
-    'Eleven. The twelfth will think about what it did.',
+    'All but one. The last will think about what it did.',
     'Nearly all of them. Nearly is a respectable word.',
-    'Eleven lit. The odd one out knows who it is.',
+    'One dark window. The odd one out knows who it is.',
     'One miss. It happens to wheels too.',
-    'Eleven. A single colour got the better of you.',
+    'A single colour got the better of you.',
   ],
-  ten: [
-    'Ten windows lit. The other two are still deciding.',
-    'Ten. About what the wheel expected, and it means that kindly.',
-    'Ten lit. Two colours kept their secrets.',
-    'Ten of twelve. A solid evening for the building.',
-    'Ten. Most players land here, and so did you.',
+  twoOff: [
+    'Two windows dark. They are still deciding.',
+    'About what the wheel expected, and it means that kindly.',
+    'Two colours kept their secrets.',
+    'Two short. A solid evening for the building.',
+    'Two off. Plenty of players land here, and so did you.',
     'Two dark windows. Curtains, probably.',
-    'Ten lit. Respectable from the street.',
+    'Nearly all lit. Respectable from the street.',
   ],
   good: [
     'Most of the lights are on.',
@@ -75,8 +77,8 @@ export const LINES: Readonly<Record<Band, readonly string[]>> = {
 };
 
 /** The day's line for a band: the same for everyone on that plate. */
-export const resultLine = (plateNumber: number, lit: number): string => {
-  const pool = LINES[bandFor(lit)];
+export const resultLine = (plateNumber: number, lit: number, total: number): string => {
+  const pool = LINES[bandFor(lit, total)];
   const i = ((Math.abs(Math.trunc(plateNumber)) % pool.length) + pool.length) % pool.length;
   return pool[i] ?? '';
 };

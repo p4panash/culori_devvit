@@ -58,7 +58,7 @@ test('the report shows one read-only line per round', async () => {
   const form: unknown = Reflect.get(Object(res.showForm), 'form');
   const fields: unknown = Reflect.get(Object(form), 'fields');
   if (!Array.isArray(fields)) throw new Error('no fields');
-  expect(fields).toHaveLength(12);
+  expect(fields).toHaveLength(16);
   expect(fields[0]).toMatchObject({
     type: 'string',
     disabled: true,

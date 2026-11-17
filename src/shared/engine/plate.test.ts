@@ -45,7 +45,7 @@ describe('calendar', () => {
   });
 
   it('seeds as plate:v{version}:{date}:{attempt} (PLAN §3.3)', () => {
-    expect(plateSeed('2026-11-23', 0)).toBe('plate:v2:2026-11-23:0');
+    expect(plateSeed('2026-11-23', 0)).toBe('plate:v3:2026-11-23:0');
   });
 
   it('teaches one shape a week and reviews earlier ones', () => {
@@ -84,7 +84,7 @@ describe('determinism', () => {
   it('golden: Plate № 1 is frozen (if this fails, bump GENERATOR_VERSION)', () => {
     const plate = generatePlate(EPOCH);
     expect(sha(JSON.stringify(plate))).toBe(
-      '68033142336f1b95e0a1135f7202656c70b4634841a9004189390b99f5212c53'
+      '15bd9ea89e3d874e6600649ac2a0de71ff22d0eb0b11bbafeb34d72a2a9035bd'
     );
   });
 });
@@ -113,13 +113,13 @@ describe('60 plates (PLAN §6, M2)', () => {
     }
   });
 
-  it('follow the 12-round arc for their weekday', () => {
+  it('follow the 16-round arc for their weekday', () => {
     for (const p of plates) {
       expect(p.rounds.map((r) => r.slot)).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
       ]);
       expect(p.rounds.filter((r) => r.kind === 'harmony').length).toBe(
-        p.review ? 5 : 4
+        p.review ? 7 : 6
       );
       expect(p.chipCount).toBe(p.weekday === 0 ? 3 : 4);
       const r5 = p.rounds[4];
@@ -127,7 +127,7 @@ describe('60 plates (PLAN §6, M2)', () => {
     }
   });
 
-  it('the finale is at the day level, tighter than round 11, and is the featured colour', () => {
+  it('the finale is at the day level, tighter than round 15, and is the featured colour', () => {
     for (const p of plates) {
       const finale = p.rounds.find((r) => r.slot === FINALE_SLOT);
       const r11 = p.rounds.find((r) => r.slot === FINALE_SLOT - 1);
@@ -148,7 +148,7 @@ describe('60 plates (PLAN §6, M2)', () => {
     expect(sundays.length).toBeGreaterThanOrEqual(8);
     expect(sundays.some((p) => p.shape === 'square')).toBe(true);
     for (const p of sundays) {
-      const finale = p.rounds[11];
+      const finale = p.rounds[FINALE_SLOT - 1];
       expect(finale?.kind === 'harmony' && finale.scaffold).toBe(
         p.shape === 'square' ? 3 : 4
       );
@@ -156,13 +156,13 @@ describe('60 plates (PLAN §6, M2)', () => {
     }
   });
 
-  it('expected windows lit stay near the plan (about 10 of 12)', () => {
+  it('expected windows lit stay near the plan (about 13 of 16)', () => {
     const lit = plates.map((p) =>
       p.rounds.reduce((a, r) => a + r.predicted, 0)
     );
     const mean = lit.reduce((a, b) => a + b, 0) / lit.length;
-    expect(mean).toBeGreaterThan(9.3);
-    expect(mean).toBeLessThan(10.7);
+    expect(mean).toBeGreaterThan(12);
+    expect(mean).toBeLessThan(14);
   });
 });
 
@@ -181,20 +181,23 @@ describe('Square week, 7–13 Dec (PLAN §9.4)', () => {
     }
   });
 
-  it('reviews bridge or triangle in round 9', () => {
+  it('reviews bridge or triangle in round 11', () => {
     for (const p of week) {
       expect(['bridge', 'triangle']).toContain(p.review);
-      const r9 = p.rounds[8];
-      expect(r9?.kind === 'harmony' && r9.shape).toBe(p.review);
+      const r11 = p.rounds[10];
+      expect(r11?.kind === 'harmony' && r11.shape).toBe(p.review);
     }
   });
 
   it('runs square rounds one scaffold lower from S2 up; Sunday boss S3', () => {
     expect(
-      week.map((p) => p.rounds[10]?.kind === 'harmony' && p.rounds[10].scaffold)
+      week.map((p) => p.rounds[13]?.kind === 'harmony' && p.rounds[13].scaffold)
     ).toEqual([0, 1, 1, 1, 1, 2, 2]);
     expect(
-      week.map((p) => p.rounds[11]?.kind === 'harmony' && p.rounds[11].scaffold)
+      week.map((p) => p.rounds[14]?.kind === 'harmony' && p.rounds[14].scaffold)
+    ).toEqual([0, 1, 1, 1, 1, 2, 2]);
+    expect(
+      week.map((p) => p.rounds[15]?.kind === 'harmony' && p.rounds[15].scaffold)
     ).toEqual([0, 1, 1, 1, 1, 2, 3]);
     // Other shapes keep the plan's ladder.
     expect(DAY_SCAFFOLD.map((s) => weekScaffold('triangle', s))).toEqual([

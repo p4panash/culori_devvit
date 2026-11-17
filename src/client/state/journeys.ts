@@ -10,7 +10,6 @@
  * each receipt's status goes to the console (the server logs them too).
  */
 import type { TelemetryClient } from '@devvit/analytics/client/reddit';
-import { ROUND_COUNT } from '../../shared/config';
 import { ROUND_ACTION, roundDetail, type JourneyAction } from '../../shared/journeys';
 import type { Round } from '../../shared/types';
 
@@ -58,18 +57,18 @@ export const journeyStart = (): void => {
   send('start', (t) => t.startJourney());
 };
 
-/** After each answered round: `progress` (i+1)/12 and the round's cell. */
-export const journeyRound = (index: number, round: Round, correct: boolean): void => {
+/** After each answered round: `progress` (i+1)/total and the round's cell. */
+export const journeyRound = (index: number, total: number, round: Round, correct: boolean): void => {
   send('progress', (t) =>
     t.progress({
-      progress: (index + 1) / ROUND_COUNT,
+      progress: (index + 1) / total,
       action: ROUND_ACTION,
       actionDetails: roundDetail(round, correct),
     })
   );
 };
 
-/** Round 12 answered: `win` is the finale, `score` the run's. */
+/** The last round answered: `win` is the finale, `score` the run's. */
 export const journeyEnd = (win: boolean, score: Promise<number>): void => {
   send('end', async (t) => t.endJourney({ complete: true, game: { win, score: await score } }));
 };

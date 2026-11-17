@@ -1,17 +1,19 @@
 /**
  * Colour names (PLAN §2.7, §9.42). A name is a top-level comment by the
  * player, so Reddit's report and removal tools apply; the app keeps an
- * index of them per plate and per colour. Since M8b any of today's colours
- * can be named (the spin picks one), and names come from cards or are
- * typed. Votes are the comments' upvotes (duels were dropped, §9.44).
+ * index of them per plate and per colour. Since M8b a player names one of
+ * today's colours they got right, crowned or not, in a typed name (§9.46).
+ * Votes are the comments' upvotes.
  *
- * At rollover the tally crowns each named colour of the plate that just
- * closed: the highest comment score, earliest on ties. Moderators
+ * At rollover the tally takes each named colour of the plate that just
+ * closed: its most upvoted name (earliest on ties) is crowned if the colour
+ * has no crown, or if it has more upvotes than the current crown's comment
+ * has now (a crown whose comment is gone always yields). Moderators
  * can crown or disqualify by hand, and a deleted comment takes its entry,
  * its text and any crown with it (`onCommentDelete`).
  */
 import { redis } from '@devvit/web/server';
-import type { CrownedName, MyName, NameSource } from '../../shared/api';
+import type { CrownedName, MyName } from '../../shared/api';
 import { colourId, plateColours } from '../../shared/court';
 import { addDays, dateInfo, plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
 import { EPOCH } from '../../shared/config';
@@ -39,7 +41,6 @@ export type Entry = {
   plate: number;
   /** Upper-case `#RRGGBB`. Names from before M8b are the featured colour's. */
   hex: string | null;
-  source: NameSource;
   permalink: string;
   createdAt: number;
   disqualified: boolean;
@@ -55,7 +56,6 @@ export const readEntry = async (commentId: string): Promise<Entry | null> => {
     text: h.text,
     plate: Number(h.plate),
     hex: h.colour === undefined ? null : `#${h.colour}`,
-    source: h.source === 'cards' ? 'cards' : 'typed',
     permalink: h.permalink ?? '',
     createdAt: Number(h.createdAt ?? 0),
     disqualified: h.disqualified === '1',
@@ -69,7 +69,6 @@ export const myNameOf = async (e: Entry, plate: Plate): Promise<MyName> => ({
   name: e.text,
   hex: entryHex(e, plate),
   permalink: e.permalink,
-  source: e.source,
   crowned: (await crownFor(entryHex(e, plate)))?.commentId === e.commentId,
 })
 
@@ -211,10 +210,12 @@ export type SuggestResult =
 const reject = (message: string): SuggestResult => ({ status: 'rejected', message });
 
 /** Until the plate closes, for a colour of this plate with no crown yet. */
-export const namingOpen = async (plate: Plate, hex: string, nowMs: number): Promise<boolean> =>
-  nowMs < plateClosesAt(plate.date) &&
-  plateColours(plate).includes(hex.toUpperCase()) &&
-  (await crownFor(hex)) === null;
+/**
+ * Until the plate closes, for a colour of this plate. A crowned colour can
+ * be named again: the new name has to beat the crown's upvotes (§9.46).
+ */
+export const namingOpen = (plate: Plate, hex: string, nowMs: number): boolean =>
+  nowMs < plateClosesAt(plate.date) && plateColours(plate).includes(hex.toUpperCase());
 
 /**
  * Checks the name, reserves it (one per player per plate, no duplicates
@@ -228,12 +229,11 @@ export const suggestName = async (
   user: { userId: string; username: string },
   raw: string,
   hex: string,
-  source: NameSource,
   nowMs: number
 ): Promise<SuggestResult> => {
   const n = plate.number;
   const colour = colourId(hex);
-  if (!(await namingOpen(plate, hex, nowMs))) return reject(NAME_ERRORS.closed);
+  if (!namingOpen(plate, hex, nowMs)) return reject(NAME_ERRORS.closed);
   const check = checkName(raw);
   if (!check.ok) return reject(NAME_ERRORS[check.error]);
   if (isBannedName(check.name)) return reject(NAME_ERRORS.banned);
@@ -276,7 +276,6 @@ export const suggestName = async (
     norm: check.norm,
     plate: String(n),
     colour,
-    source,
     permalink: comment.permalink,
     createdAt: String(createdAt),
   });
@@ -317,7 +316,12 @@ const scoreEntries = async (port: CommentPort, ids: readonly string[]): Promise<
 export const crownOrder = (a: Scored, b: Scored): number =>
   b.votes - a.votes || a.createdAt - b.createdAt;
 
-export type TallyResult = { crowned: CrownedName[]; already: number };
+/**
+ * `crowned`: new crowns. `already`: colours already crowned on this plate
+ * (a moderator's crown, or a second tally). `kept`: colours whose crown
+ * from an earlier plate beat this plate's best name.
+ */
+export type TallyResult = { crowned: CrownedName[]; already: number; kept: number };
 
 /**
  * Crowns every colour of the plate that has names and no crown yet.
@@ -333,16 +337,31 @@ export const tallyNames = async (port: CommentPort, plate: Plate): Promise<Tally
     const hex = entryHex(s, plate);
     byColour.set(hex, [...(byColour.get(hex) ?? []), s]);
   }
-  const result: TallyResult = { crowned: [], already: 0 };
+  const result: TallyResult = { crowned: [], already: 0, kept: 0 };
   for (const [hex, entries] of byColour) {
-    if ((await crownFor(hex)) !== null) {
+    const [winner] = entries.sort(crownOrder);
+    if (winner === undefined) continue;
+    const held = await crownFor(hex);
+    if (held !== null && held.plate === plate.number) {
       result.already += 1;
       continue;
     }
-    const [winner] = entries.sort(crownOrder);
-    if (winner !== undefined) result.crowned.push(await writeCrown(plate, winner, false));
+    if (held !== null && winner.votes <= (await crownVotes(port, held.commentId))) {
+      result.kept += 1;
+      continue;
+    }
+    result.crowned.push(await writeCrown(plate, winner, false));
   }
   return result;
+};
+
+/**
+ * A crown's comment score now. A crown whose comment is gone (deleted or
+ * removed) counts as no votes, so any challenger takes it.
+ */
+export const crownVotes = async (port: CommentPort, commentId: string): Promise<number> => {
+  const c = await port.get(commentId);
+  return c === null || c.gone ? Number.NEGATIVE_INFINITY : c.score;
 };
 
 /** At rollover: tally the plate that just closed (yesterday's). */
@@ -352,7 +371,7 @@ export const tallyClosed = async (
 ): Promise<TallyResult & { plate: number }> => {
   const n = dateInfo(addDays(plateDateAt(nowMs), -1)).number;
   const plate = await getPlate(n);
-  if (plate === null) return { crowned: [], already: 0, plate: n };
+  if (plate === null) return { crowned: [], already: 0, kept: 0, plate: n };
   return { ...(await tallyNames(port, plate)), plate: n };
 };
 

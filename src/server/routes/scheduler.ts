@@ -9,7 +9,8 @@ export const scheduler = new Hono();
 
 /**
  * `daily-rollover`, cron 0 9 * * * UTC (PLAN §3.5): crown yesterday's colour
- * names first (one per colour named, by Name Court's duels, §9.42), so the new plate's start screen can show it, then post the new
+ * names first (one per colour named, by upvotes; a crown is taken only by
+ * beating its votes, §9.46), so the new plate's start screen can show it, then post the new
  * plate and its stickied Results comment.
  */
 scheduler.post('/daily-rollover', async (c) => {
@@ -17,7 +18,7 @@ scheduler.post('/daily-rollover', async (c) => {
   try {
     const tally = await tallyClosed(redditComments, now);
     console.log(
-      `names-tally: plate ${tally.plate}: ${tally.crowned.length} crowned (${tally.crowned.map((c) => c.hex).join(' ')}), ${tally.already} already`
+      `names-tally: plate ${tally.plate}: ${tally.crowned.length} crowned (${tally.crowned.map((c) => c.hex).join(' ')}), ${tally.kept} kept their crown, ${tally.already} already`
     );
   } catch (error) {
     console.error('names-tally failed:', error);

@@ -1449,3 +1449,70 @@ Built, in four commits: the deck (`shared/deck.ts`, 150 adjectives and 150 nouns
 | "Why so complicated" (naming started from a friend saying this) | **Duels dropped.** Naming is spin, two cards, Comment as u/you: four taps. Crowning goes back to comment upvotes (most upvoted per colour, earliest on ties). Gone: `pair:*` keys, the duel fields on `name:{id}`, `/api/court/vote`, the `duel_vote` journey, "N% agreed with you", "Your X won N of M duels". The spin, cards, per-colour crowns, Atlas and Namers tab stay. Namers ranks by crowns, then names posted. §9.42's step 4 and step 5's formula are superseded |
 | Naming isn't incentivised: a player doesn't know they'll be rewarded | The result card button says the prize: a gold crown and **Name a colour, win a crown** ("Name it, win a crown" on posts 340 px wide and under). After posting: "The most upvoted name for this colour is crowned at 09:00 UTC and goes in the Colour Atlas with your name". Next day, if crowned, the start screen says "Your *X* was crowned" |
 | At least 15 rounds | **16 rounds: +2 match, +2 harmony**, a 4×4 grid. See §9.45 |
+
+### 9.45 Sixteen rounds, and rerolling a plate (17 Nov 2026)
+
+**Sixteen rounds** (decided 17 Nov: "at least 15"; picked 16, +2 match, +2 harmony). `GENERATOR_VERSION` 3, `ROUND_COUNT` 16, the finale is slot 16.
+
+| Slot | Round | Target (Monday) |
+|---|---|---|
+| 1–2 | Match, easy | 95% |
+| 3–4 | Match, medium | 88% |
+| 5 | Week shape, S0 | 92% |
+| 6 | Week shape, a step below the day | 85% |
+| 7 | **Match, medium (new)** | 85% |
+| 8 | Match, hard | 77.5% |
+| 9 | **Week shape, a step below the day (new)** | 82% |
+| 10 | Match, hard | 77.5% |
+| 11 | Review (bridge or triangle, S1), or match hard in week 1 | 80% |
+| 12 | **Match, hard (new)** | 75% |
+| 13 | Match, hardest | 67.5% |
+| 14 | Week shape at the day's level (was round 11) | finale + 10 |
+| 15 | **Week shape at the day's level (new)** | finale + 10 |
+| 16 | Finale (boss on Sunday), counts double, the featured colour | 85% Mon → 55% Sun |
+
+| Item | Result |
+|---|---|
+| Score | Maximum 4,275 (16 fast and right; was 3,075) |
+| Expected windows lit | About 13 of 16 by the simulated player across 60 plates (was about 10 of 12) |
+| Result card and share | A 4 × 4 grid. The share sheet's grid is four rows of four |
+| Result lines | Bands are relative now (all, one off, two off, two thirds, five twelfths), and no line names a number, so they read right on 12 and 16 |
+| Plates made before v3 | Keep 12 rounds. Play, scoring, the finale, trophies, stats and journeys read `plate.rounds.length`, and the finale is always the last round, so rehearsal posts on r/Culori_dev still work |
+| **Your action** | Run **Regenerate unposted plates** on r/Culori_dev, then on r/Culori before Plate № 1 (by Sat 21 Nov), so the queue is 16-round plates. Restart `npm run dev` first: the menu has a new item (below) |
+| Run length | About 16 × 3 s plus feedback: roughly a minute, your target |
+| Not changed | The observer refit, the quick-bonus window and the weekday ramp are as §9.38–§9.39 |
+
+**Reroll a plate's colours** (asked 17 Nov). A new subreddit menu item for moderators, with a form `rerollPlate`: plate number (defaults to the live one) and a confirm box. It rebuilds that plate from the next seed attempts with the current generator and keeps the first that validates: same date, shape and slot table, new colours. It works on a posted plate (reopen the post to see it). It refuses a plate anyone has played, because stored picks would point at other colours; on r/Culori_dev use "Reset my run" first. Registered in `devvit.json`.
+
+**Fixed the same day:** the played check read `plate:started`, which records the first start ever and is never cleared, plus stats fields that a reset sets to zero rather than deletes. So a plate whose only run was reset (rehearsal −5 on r/Culori_dev) was refused for ever. Now `startRun` adds the player to `plate:runs:{n}` and "Reset my run" removes them; a plate counts as played only with a player there, a board entry, or a stats count above zero. This also fixes "Regenerate unposted plates", which used the same check.
+
+### 9.46 Naming: a text box, only colours you got right, challenges (17 Nov 2026)
+
+Feedback: the cards don't help ("just a text box would be even simpler"); name only colours the player matched, whether or not they are named already; a colour already named has to be won by beating the old comment's upvotes.
+
+| Item | Built |
+|---|---|
+| Entry | **Name a colour, win a crown** opens Today's colours (the windows open it too). A line on top: "Name a colour you got right. The best name wins a crown." |
+| Rows | Every round's answer, in order: the crowned name with a gold crown and "u/x · 12 upvotes" when it has one, else the pool name, ≈ nearest, or Unnamed. Each colour you got right has **Name**; the rest say Missed (or Right once you have named one) |
+| Name | Reddit's own form, one text box, today's validation, accept "Comment as u/you". Its description says where it posts and, on a crowned colour, the crown's name, namer and upvotes to beat. One name per player per plate |
+| Server | `GET /api/court` lists the plate's colours with `lit` (from the stored run) and each crown with its comment's upvotes now. `POST /api/court/name {hex, name}` refuses a colour you missed ("Name a colour you got right today.") |
+| Crowning | At rollover, per named colour: the most upvoted name (earliest on ties) is crowned if the colour has no crown, or if it has **more** upvotes than the crown's comment has then. A tie keeps the old crown. A crown whose comment is gone (deleted or removed) yields to any challenger. A taken crown moves in the Atlas to the new plate and its Namers points move with it |
+| Gone | The spin and its ring, the word cards and `shared/deck.ts` (the 300-word list stays in commit 9b8742a's message), `court:{n}:{userId}`, `/api/court/spin` and `/redraw`, the `name_spin` journey. `name_submit` details are now `new` / `challenge` |
+| Kept | Per-colour crowns, the Colour Atlas, the Namers tab (crowns, then names posted), "Your X was crowned" on the next start screen |
+| Layout | `layout:check` opens the naming list at every size and checks for a Name button and a crowned row; Reddit's form can't open in the harness |
+
+### 9.47 Naming: the spin again, and no Today's colours (17 Nov 2026)
+
+Feedback: the colour to name should still be random, as with the spin; drop the Today's colours screen; keep missed colours off the wheel. And the result card's windows no longer made a square with sixteen rounds.
+
+| Item | Built |
+|---|---|
+| Entry | **Name a colour, win a crown** opens a naming panel in the card's place: header "Name a colour", the hue ring, **Name #HEX** |
+| Spin | Only the colours you got right sit on the ring, at their hues. The marker runs two turns and stops on one (1.4 s; reduced motion: it has landed from the first frame), and the centre fills with it. A crowned colour shows its crown under the wheel: the name, then "12 upvotes to beat · u/x" |
+| Pick | Server side: `spinColour` takes the lit colours in round order and picks one with `createRng('spin:{n}:{userId}')`. Nothing is stored, since the lit set is fixed once the run is done, so a reload lands on the same colour. `GET /api/court` returns it as `colour`; `POST /api/court/name` refuses any other hex ("Name the colour your spin landed on.") |
+| Name | Unchanged from §9.46: Reddit's form, one text box, challenge rule at 09:00 UTC. After posting, the panel shows your name, what happens next and **See your comment** |
+| Sync | The panel asks for the court only once the server has the whole run (`serverRun.done`), since picks can still be in flight when the card shows |
+| Gone | Today's colours (`Colours.tsx`, `colourRows.ts`) and the windows as a button: they are a picture again. `colours_open` stays in the allowlist for older views |
+| Windows | Each window's aspect is rows/4 (`--rows` = ceil(rounds/4)): sixteen are square tiles in a 4×4 square, twelve stay 3:4 in a 4×3 square |
+| Layout | `layout:check` checks the windows are square, the spin while turning and landed, the ring a circle, one dot per colour you got right, and the crown line |
+

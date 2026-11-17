@@ -5,7 +5,7 @@
  */
 import { redis } from '@devvit/web/server';
 import type { Trophy, TrophySlot } from '../../shared/api';
-import { EPOCH, FINALE_SLOT, SHAPE_CALENDAR } from '../../shared/config';
+import { EPOCH, SHAPE_CALENDAR } from '../../shared/config';
 import { addDays, plateClosesAt } from '../../shared/engine/calendar';
 import type { Plate, Shape } from '../../shared/types';
 import { keys } from './keys';
@@ -29,8 +29,9 @@ export const finaleCorrect = (
   plate: Plate,
   choices: readonly number[]
 ): boolean => {
-  const r = plate.rounds[FINALE_SLOT - 1];
-  return r !== undefined && choices[FINALE_SLOT - 1] === r.answer;
+  const last = plate.rounds.length - 1;
+  const r = plate.rounds[last];
+  return r !== undefined && choices[last] === r.answer;
 };
 
 /** Awards the week's trophy. Returns true only for the call that wrote it. */

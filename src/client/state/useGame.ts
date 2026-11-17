@@ -25,7 +25,6 @@ import {
   type RunResult,
   type RunState,
 } from '../../shared/engine/runReducer';
-import { FINALE_SLOT, ROUND_COUNT } from '../../shared/config';
 import { scoreRun } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import { api, type ApiResult } from './api';
@@ -340,16 +339,17 @@ export const useGame = (
       apply(next);
       clearClock();
       const reply = send({ round: s.round, choice, ms, sentAt: Date.now() });
+      const total = plateRef.current?.rounds.length ?? 0;
       const round = plateRef.current?.rounds[s.round];
-      if (round !== undefined) journeyRound(s.round, round, result.correct);
-      if (next.results.length === ROUND_COUNT) {
+      if (round !== undefined) journeyRound(s.round, total, round, result.correct);
+      if (total > 0 && next.results.length === total) {
         // The server's score when it answers in time; it clamps round times.
-        const local = scoreRun(next.results).score;
+        const local = scoreRun(next.results, total).score;
         const score = Promise.race([
           reply.then((r) => r?.run.score ?? local),
           wait(END_WAIT_MS).then(() => local),
         ]);
-        journeyEnd(next.results[FINALE_SLOT - 1]?.correct ?? false, score);
+        journeyEnd(next.results[total - 1]?.correct ?? false, score);
       }
       return { result, reply };
     },

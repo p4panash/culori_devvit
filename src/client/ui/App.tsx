@@ -11,7 +11,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { GAME_NAME, ROUND_COUNT } from '../../shared/config';
+import { GAME_NAME } from '../../shared/config';
 import { runClockMs } from '../../shared/engine/runReducer';
 import { scoreRun } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
@@ -29,7 +29,6 @@ import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
 import { Trophies } from './Trophies';
 import { Atlas } from './Atlas';
-import { Court } from './Court';
 import { HarmonyStage } from './HarmonyStage';
 import { MatchStage } from './MatchStage';
 import { HeaderControls, RunHeader, type Pip } from './RunHeader';
@@ -40,7 +39,7 @@ const answerHex = (plate: Plate, i: number): string => {
 };
 
 const pipsFor = (game: Game, plate: Plate): Pip[] =>
-  Array.from({ length: ROUND_COUNT }, (_, i) => {
+  Array.from({ length: plate.rounds.length }, (_, i) => {
     const hex = answerHex(plate, i);
     if (i < game.shown) {
       return { state: game.run.results[i]?.correct ? 'lit' : 'miss', hex };
@@ -49,7 +48,7 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
     return { state: now ? 'now' : 'todo', hex };
   });
 
-type Panel = 'board' | 'trophies' | 'atlas' | 'court' | null;
+type Panel = 'board' | 'trophies' | 'atlas' | null;
 
 /** Stage and tray side by side from 600 px (PLAN §5.2, §9.15). */
 const WIDE = '(min-width: 600px)';
@@ -209,7 +208,7 @@ export const App = ({
   }
 
   const { plate } = boot;
-  const shownScore = scoreRun(run.results.slice(0, game.shown));
+  const shownScore = scoreRun(run.results.slice(0, game.shown), plate.rounds.length);
   const loggedIn = boot.user !== null;
 
   // The board on a wide result card takes only the card's half (§9.15).
@@ -256,14 +255,6 @@ export const App = ({
       </>
     );
   }
-  if (panel === 'court' && run.status === 'done' && boot.user !== null) {
-    return frame(
-      <>
-        {top}
-        <Court username={boot.user.username} onClose={closePanel} />
-      </>
-    );
-  }
   if (panel === 'board' && !halfBoard) {
     return frame(
       <>
@@ -296,10 +287,6 @@ export const App = ({
           onBoard={() => {
             if (!halfBoard) journeyTap('leaderboard_open', 'card');
             setPanel(halfBoard ? null : 'board');
-          }}
-          onName={() => {
-            journeyTap('names_open');
-            setPanel('court');
           }}
           onShared={actions.markShared}
         />

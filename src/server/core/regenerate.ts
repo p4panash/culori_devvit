@@ -4,15 +4,16 @@
  * generator. A plate with a post, or with any run, is never touched.
  */
 import { redis } from '@devvit/web/server';
-import { QUEUE_DAYS } from '../../shared/config';
+import { MAX_ATTEMPTS, QUEUE_DAYS } from '../../shared/config';
 import {
   addDays,
   plateDateAt,
   unbuildableReason,
 } from '../../shared/engine/calendar';
-import { generatePlate } from '../../shared/engine/plate';
+import { buildPlate, generatePlate } from '../../shared/engine/plate';
+import { validatePlate } from '../../shared/engine/validate';
 import { keys } from './keys';
-import { getPlateForDate } from './plates';
+import { getPlate, getPlateForDate } from './plates';
 
 export type RegenerateReport = {
   /** Plate numbers rewritten with the current generator. */
@@ -26,14 +27,17 @@ export type RegenerateReport = {
 };
 
 /**
- * Any sign of play: the start marker written by `startRun`, or, for runs
- * started before that marker existed, a board entry or a counted pick.
+ * Any run on the plate now: a player in `plate:runs:{n}` (written by
+ * `startRun`, removed by "Reset my run"), or, for runs started before that
+ * key existed, a board entry or a stats count above zero. `plate:started`
+ * is not used: it records the first start ever and survives resets, so a
+ * reset plate looked played forever (PLAN §9.45).
  */
 export const hasRuns = async (n: number): Promise<boolean> => {
-  if ((await redis.hGet(keys.plateStarted, String(n))) !== undefined)
-    return true;
+  if ((await redis.hLen(keys.plateRuns(n))) > 0) return true;
   if ((await redis.zCard(keys.board(n))) > 0) return true;
-  return (await redis.hLen(keys.stats(n))) > 0;
+  const stats = await redis.hGetAll(keys.stats(n));
+  return Object.values(stats).some((v) => Number(v) !== 0);
 };
 
 /** How far ahead to look: the queue, with room for a longer one. */
@@ -83,4 +87,46 @@ export const regenerateToast = (r: RegenerateReport): string => {
   ];
   if (r.current.length > 0) parts.push(`${r.current.length} already current`);
   return `${parts.join(', ')}.`;
+};
+
+export type RerollResult =
+  | { status: 'rerolled'; plate: number; attempt: number }
+  | { status: 'missing' | 'played' | 'exhausted'; plate: number };
+
+/**
+ * "Reroll a plate's colours" (PLAN §9.45): rebuilds one stored plate from
+ * the next seed attempts (`attempt + 1` onward) with the current generator,
+ * keeping the first that passes validation. The shape, week and slot table
+ * stay; the colours and their dials change. Allowed on a posted plate (the
+ * post reads the new one), refused once anyone has played it, since stored
+ * picks would then point at other colours.
+ */
+export const rerollPlate = async (n: number): Promise<RerollResult> => {
+  const stored = await getPlate(n);
+  if (stored === null) return { status: 'missing', plate: n };
+  if (await hasRuns(n)) return { status: 'played', plate: n };
+  const before = JSON.stringify(stored);
+  for (let attempt = stored.attempt + 1; attempt <= stored.attempt + MAX_ATTEMPTS; attempt++) {
+    const fresh = buildPlate(stored.date, attempt);
+    if (fresh === null || !validatePlate(fresh).ok) continue;
+    const json = JSON.stringify(fresh);
+    if (json === before) continue;
+    await redis.set(keys.plate(n), json);
+    return { status: 'rerolled', plate: n, attempt };
+  }
+  return { status: 'exhausted', plate: n };
+};
+
+/** The toast: no em dash, it is shown on Reddit. */
+export const rerollToast = (r: RerollResult): string => {
+  switch (r.status) {
+    case 'rerolled':
+      return `Plate ${r.plate} has new colours (attempt ${r.attempt}). Reopen its post to see them.`;
+    case 'missing':
+      return `There is no stored plate ${r.plate}.`;
+    case 'played':
+      return `Plate ${r.plate} has runs, so its colours stay. On r/Culori_dev, reset your run first.`;
+    case 'exhausted':
+      return `No other valid colours found for plate ${r.plate}.`;
+  }
 };

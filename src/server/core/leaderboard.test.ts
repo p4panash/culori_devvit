@@ -163,7 +163,7 @@ test('a correct Sunday finale awards the week trophy once', async () => {
 test('a missed boss, a weekday finale and a late Sunday earn nothing', async () => {
   const sun = await ensurePlate(SUN);
   const mon = await ensurePlate(MON);
-  const missed = await play(sun, 't2_m', noon(SUN), { miss: [11] });
+  const missed = await play(sun, 't2_m', noon(SUN), { miss: [ROUND_COUNT - 1] });
   expect(missed.trophy).toBeNull();
   const weekday = await play(mon, 't2_w', noon(MON));
   expect(weekday.trophy).toBeNull();
@@ -175,7 +175,7 @@ test('a missed boss, a weekday finale and a late Sunday earn nothing', async () 
 
 test('the fallback disc is a lit round’s colour', async () => {
   const mon = await ensurePlate(MON);
-  const r12 = mon.rounds[11];
+  const r12 = mon.rounds[ROUND_COUNT - 1];
   const r1 = mon.rounds[0];
   if (r12 === undefined || r1 === undefined) throw new Error('rounds');
   const picks = mon.rounds.map((r) => ({ choice: r.answer, ms: 1000 }));

@@ -4,7 +4,7 @@
  * later engine change cannot alter a published or queued day (PLAN §9.2).
  */
 import { redis } from '@devvit/web/server';
-import { QUEUE_DAYS, ROUND_COUNT } from '../../shared/config';
+import { QUEUE_DAYS } from '../../shared/config';
 import {
   addDays,
   dateInfo,
@@ -25,7 +25,8 @@ const isPlate = (x: unknown): x is Plate =>
   typeof x.date === 'string' &&
   typeof x.featured === 'string' &&
   Array.isArray(x.rounds) &&
-  x.rounds.length === ROUND_COUNT &&
+  // 16 rounds from generator v3; 12 on plates stored before it.
+  x.rounds.length > 0 &&
   x.rounds.every(
     (r) =>
       isRecord(r) && typeof r.answer === 'number' && Array.isArray(r.choices)

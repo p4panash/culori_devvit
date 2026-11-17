@@ -4,8 +4,8 @@
  * finish counted: the three boards, the fastest line, `dist`, `fin`, `plays`,
  * the streak day and a trophy won on this plate, and it clears the
  * first-miss tip flags so they show again. It also forgets the player's
- * share and colour name on this plate (PLAN §9.28) and its Name Court spin
- * and duels (§9.43), so they can be tried again; the comments stay on Reddit for a moderator to remove. `bestStreak` is left alone
+ * share and colour name on this plate (PLAN §9.28), so both can be tried
+ * again; the comments stay on Reddit for a moderator to remove. `bestStreak` is left alone
  * (there's no history to recompute it from).
  *
  * Allowed on rehearsal plates anywhere, and on real plates only outside the
@@ -13,7 +13,6 @@
  * score.
  */
 import { redis } from '@devvit/web/server';
-import { FINALE_SLOT } from '../../shared/config';
 import { addDays, plateClosesAt } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
@@ -41,9 +40,6 @@ export const resetRun = async (
   if (named !== undefined) {
     if (!(await removeName(named))) await redis.hDel(keys.nameUsers(plate.number), [userId]);
   }
-  // Name Court's spin, hand and duels start over too. Votes already cast
-  // stay counted on the names they judged.
-  await redis.del(keys.court(plate.number, userId));
 
   const key = keys.run(plate.number, userId);
   const hash = await redis.hGetAll(key);
@@ -58,8 +54,9 @@ export const resetRun = async (
       await redis.hIncrBy(keys.dist(plate.number), hash.lit, -1);
     }
     await redis.hIncrBy(keys.finale(plate.number), 'n', -1);
-    const finale = plate.rounds[FINALE_SLOT - 1];
-    const pick = hash[`p${FINALE_SLOT - 1}`]?.split(',')[0];
+    const last = plate.rounds.length - 1;
+    const finale = plate.rounds[last];
+    const pick = hash[`p${last}`]?.split(',')[0];
     if (finale !== undefined && Number(pick) === finale.answer) {
       await redis.hIncrBy(keys.finale(plate.number), 'c', -1);
     }
@@ -96,6 +93,7 @@ export const resetRun = async (
     await countPick(plate, round.slot, userId, { choice, ms }, -1);
   }
   await redis.del(key);
+  await redis.hDel(keys.plateRuns(plate.number), [userId]);
   // Testing needs the first-miss tips again too (PLAN §9.11's planned
   // "Reset my tutorial flags", folded in here).
   await redis.hDel(keys.user(userId), [...TIP_KINDS.map(tipField), 'joined', 'onboarded']);

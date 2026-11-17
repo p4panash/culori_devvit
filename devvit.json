@@ -32,7 +32,8 @@
       "scope": "user",
       "asUser": ["SUBMIT_COMMENT"]
     },
-    "journeys": true
+    "journeys": true,
+    "media": true
   },
   "menu": {
     "items": [

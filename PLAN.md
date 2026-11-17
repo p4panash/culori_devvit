@@ -1516,3 +1516,14 @@ Feedback: the colour to name should still be random, as with the spin; drop the 
 | Windows | Each window's aspect is rows/4 (`--rows` = ceil(rounds/4)): sixteen are square tiles in a 4×4 square, twelve stay 3:4 in a 4×3 square |
 | Layout | `layout:check` checks the windows are square, the spin while turning and landed, the ring a circle, one dot per colour you got right, and the crown line |
 
+
+### 9.48 A swatch in every name comment (17 Nov 2026)
+
+Feedback: the comment says a hex code, which gives the thread nothing to look at before upvoting.
+
+| Item | Built |
+|---|---|
+| Text | "My name for the round 7 colour (#9AA56A) on Plate № 12: **Dusty Plum**": the round lets players place it |
+| Swatch | `server/core/swatch.ts` draws a 240×120 PNG of the colour (1-bit palette, stored deflate, no dependencies, about 4 KB), uploads it as a data URL with `media.upload` (the `media` permission; apps can only show Reddit-hosted media) and keeps its URL in `swatch:{RRGGBB}`, so each colour uploads once |
+| Comment | Rich text: the line with the name in bold, then the image. If Reddit refuses it (images in comments can be off in a subreddit) or the upload failed, the text goes alone. The app-credit edit keeps the image |
+| Check | On r/Culori and r/Culori_dev, turn on **Images** under Mod tools, Settings, Posts and comments, "Media in comments", or the comments stay text only |

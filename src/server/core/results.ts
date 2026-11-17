@@ -130,17 +130,19 @@ export const postAsUser = async (
   parentId: string,
   text: string,
   username: string,
-  credit: (username: string) => string
+  credit: (username: string) => string,
+  /** A media URL to show under the text (a name's swatch). */
+  image: string | null = null
 ): Promise<{ comment: Awaited<ReturnType<CommentPort['submit']>>; asApp: boolean } | null> => {
   let comment;
   try {
-    comment = await port.submit(parentId, text, 'USER');
+    comment = await port.submit(parentId, text, 'USER', image);
   } catch (error) {
     console.warn('Comment as the user refused; nothing posted:', error);
     return null;
   }
   if (comment.authorName.toLowerCase() !== username.toLowerCase()) {
-    await port.edit(comment.id, text + credit(username));
+    await port.edit(comment.id, text + credit(username), image);
     return { comment, asApp: true };
   }
   return { comment, asApp: false };

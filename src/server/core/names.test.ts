@@ -31,6 +31,9 @@ const POST = 't3_plate1';
 const ann = { userId: 't2_ann', username: 'ann' };
 const bob = { userId: 't2_bob', username: 'bob' };
 const user = (i: number) => ({ userId: `t2_u${i}`, username: `u${i}` });
+/** The round, from 1, whose answer is `hex`. */
+const roundOf = (plate: Plate, hex: string): number =>
+  plate.rounds.findIndex((r) => r.choices[r.answer]?.hex.toUpperCase() === hex) + 1;
 
 const name = async (
   port: FakeComments,
@@ -57,7 +60,7 @@ test('a name posts as a top-level comment by the player, for one colour', async 
   expect(port.byId(r.entry.commentId)).toMatchObject({
     parentId: POST,
     as: 'USER',
-    text: `My name for ${hex} on Plate № 1: **feral Pistachio**`,
+    text: `My name for the round ${roundOf(plate, hex)} colour (${hex}) on Plate № 1: **feral Pistachio**`,
   });
   expect(await redis.zCard(keys.names(1))).toBe(1);
   expect(await redis.zCard(keys.namesFor(1, colourId(hex)))).toBe(1);

@@ -60,11 +60,11 @@ export const checkName = (raw: string): NameCheck => {
 };
 
 /**
- * The comment a name posts (PLAN §2.7, §9.42). Any of today's colours can
- * be named now, so the comment says which one by its hex.
+ * The comment a name posts (PLAN §2.7, §9.42, §9.48): which colour by its
+ * round and hex, so the thread can find it; a swatch image goes under it.
  */
-export const nameCommentText = (name: string, plateLabel: string, hex: string): string =>
-  `My name for ${hex.toUpperCase()} on ${plateLabel}: **${name}**`;
+export const nameCommentText = (name: string, plateLabel: string, hex: string, round: number): string =>
+  `My name for the round ${round} colour (${hex.toUpperCase()}) on ${plateLabel}: **${name}**`;
 
 /** Appended when the comment had to go out as the app (PLAN §3.7). */
 export const suggestedBy = (username: string): string =>

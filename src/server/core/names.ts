@@ -23,6 +23,7 @@ import type { Plate } from '../../shared/types';
 import { isBannedName } from './banned';
 import type { CommentInfo, CommentPort } from './comments';
 import { keys } from './keys';
+import { swatchUrl } from './swatch';
 import { getPlate } from './plates';
 import { postAsUser } from './results';
 
@@ -252,12 +253,14 @@ export const suggestName = async (
 
   let posted: { comment: CommentInfo; asApp: boolean } | null;
   try {
+    const round = plate.rounds.findIndex((r) => r.choices[r.answer]?.hex.toUpperCase() === `#${colour}`) + 1;
     posted = await postAsUser(
       port,
       postId,
-      nameCommentText(check.name, plateName(plate), `#${colour}`),
+      nameCommentText(check.name, plateName(plate), `#${colour}`, round),
       user.username,
-      suggestedBy
+      suggestedBy,
+      await swatchUrl(`#${colour}`)
     );
   } catch (error) {
     await release();

@@ -17,9 +17,13 @@ export type CommentInfo = {
 };
 
 export type CommentPort = {
-  /** Comments on a post (t3_) or replies to a comment (t1_). */
-  submit: (parentId: string, text: string, as: 'USER' | 'APP') => Promise<CommentInfo>;
-  edit: (id: string, text: string) => Promise<void>;
+  /**
+   * Comments on a post (t3_) or replies to a comment (t1_). With `image`
+   * (a Reddit-hosted media URL) the comment is rich text: the text, then
+   * the image; if Reddit refuses that, the text alone.
+   */
+  submit: (parentId: string, text: string, as: 'USER' | 'APP', image?: string | null) => Promise<CommentInfo>;
+  edit: (id: string, text: string, image?: string | null) => Promise<void>;
   /** Null when Reddit no longer has it. */
   get: (id: string) => Promise<CommentInfo | null>;
   /** Distinguish as the app and sticky it at the top of the post. */
@@ -37,17 +41,54 @@ const infoOf = (c: Comment): CommentInfo => ({
   permalink: c.permalink,
 });
 
+/**
+ * Rich text for a comment: `text` as one paragraph, where `**x**` is bold
+ * (the only markdown name comments use), then the image.
+ */
+export const richComment = (text: string, image: string) => {
+  const f: [number, number, number][] = [];
+  let plain = '';
+  text.split('**').forEach((part, i) => {
+    if (i % 2 === 1 && part !== '') f.push([1, plain.length, part.length]);
+    plain += part;
+  });
+  return {
+    document: [
+      { e: 'par', c: [{ e: 'text', t: plain, ...(f.length > 0 ? { f } : {}) }] },
+      { e: 'img', mediaUrl: image },
+    ],
+  };
+};
+
 const isT1 = (id: string): id is `t1_${string}` => id.startsWith('t1_');
 const isT3 = (id: string): id is `t3_${string}` => id.startsWith('t3_');
 
 export const redditComments: CommentPort = {
-  submit: async (parentId, text, as) => {
+  submit: async (parentId, text, as, image) => {
     if (!isT1(parentId) && !isT3(parentId)) throw new Error(`Bad parent ${parentId}`);
+    if (image !== undefined && image !== null) {
+      try {
+        return infoOf(
+          await reddit.submitComment({ id: parentId, richtext: richComment(text, image), runAs: as })
+        );
+      } catch (error) {
+        // Images in comments can be off in a subreddit: the text still goes.
+        console.warn('Comment with an image refused; posting text alone:', error);
+      }
+    }
     return infoOf(await reddit.submitComment({ id: parentId, text, runAs: as }));
   },
-  edit: async (id, text) => {
+  edit: async (id, text, image) => {
     if (!isT1(id)) throw new Error(`Bad comment ${id}`);
     const c = await reddit.getCommentById(id);
+    if (image !== undefined && image !== null) {
+      try {
+        await c.edit({ richtext: richComment(text, image) });
+        return;
+      } catch (error) {
+        console.warn('Comment edit with an image refused; text alone:', error);
+      }
+    }
     await c.edit({ text });
   },
   get: async (id) => {

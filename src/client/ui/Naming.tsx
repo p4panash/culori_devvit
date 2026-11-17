@@ -50,12 +50,10 @@ export const Naming = ({
   const pool = landed?.pool ?? null;
   const current =
     crown !== null
-      ? { name: crown.name, line: `${upvotes(crown.votes)} to beat · u/${crown.by}`, crowned: true }
+      ? { name: crown.name, line: `${upvotes(crown.votes)} to beat`, crowned: true }
       : pool === null
         ? null
-        : pool.near
-          ? { name: `≈ ${pool.name}`, line: 'The nearest named colour. Give it its own.', crowned: false }
-          : { name: pool.name, line: 'Its name today. Yours can take its place.', crowned: false };
+        : { name: `${pool.near ? '≈ ' : ''}${pool.name}`, line: null, crowned: false };
   const stops = court?.colours.filter((c) => c.lit).map((c) => c.hex) ?? [];
   const mine = court?.mine ?? null;
 
@@ -71,8 +69,8 @@ export const Naming = ({
           problem !== ''
             ? problem
             : crown === null
-              ? 'Posts as a comment by you on this post. The most upvoted name is crowned at 09:00 UTC and goes in the Colour Atlas.'
-              : `Crowned now: ${crown.name}, by u/${crown.by}, ${upvotes(crown.votes)}. Posts as a comment by you; it takes the crown at 09:00 UTC with more upvotes.`,
+              ? 'Posts as your comment. Most upvotes by 09:00 UTC wins the crown.'
+              : `Posts as your comment. Beat ${crown.name}'s ${upvotes(crown.votes)} by 09:00 UTC to take the crown.`,
         label: 'Colour name',
         helpText: `Up to ${NAME_MAX} letters, three words at most`,
         value,
@@ -119,7 +117,7 @@ export const Naming = ({
           <p className="naming-note">
             {mine.crowned
               ? 'Crowned. It is in the Colour Atlas with your name.'
-              : 'Posted as your comment. The most upvoted name for this colour is crowned at 09:00 UTC and goes in the Colour Atlas with your name.'}
+              : 'Posted. Most upvotes by 09:00 UTC wins the crown.'}
           </p>
           <button className="act act-primary naming-go" type="button" onClick={() => openPermalink(mine.permalink)}>
             See your comment

@@ -39,7 +39,7 @@ export const Spin = ({
    * What the colour is called now, shown under the wheel once it lands: its
    * crown (with the upvotes to beat), or its name before any crown (§9.49).
    */
-  current: { name: string; line: string; crowned: boolean } | null;
+  current: { name: string; line: string | null; crowned: boolean } | null;
   busy: boolean;
   onName: (event: MouseEvent) => void;
 }) => {
@@ -69,7 +69,7 @@ export const Spin = ({
   return (
     <div className="spin">
       <p className="spin-lede">
-        {landed ? 'Your colour to name. The best name wins a crown.' : 'Spinning for one of the colours you got right…'}
+        {landed ? 'Your colour. Best name wins a crown.' : 'Spinning your colours…'}
       </p>
       <div className="spin-box">
         <RingSvg ref={null} glow={GLOW} label="The colours you got right today">
@@ -96,10 +96,11 @@ export const Spin = ({
       {current !== null ? (
         <p className="spin-crown" data-on={landed ? '1' : '0'}>
           <span className="spin-crown-name">
+            <span className="spin-now">Now:</span>
             {current.crowned ? <CrownIcon className="act-crown" /> : null}
             <span className="spin-cut">{current.name}</span>
           </span>
-          <span className="spin-crown-by">{current.line}</span>
+          {current.line === null ? null : <span className="spin-crown-by">{current.line}</span>}
         </p>
       ) : null}
       <button

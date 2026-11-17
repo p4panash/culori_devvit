@@ -112,8 +112,8 @@ test('the spin lands on a colour you got right, the same every time; only it can
   const r = await nameColour(port, plate, POST, me, { hex: spun.toLowerCase(), name: 'Dusty Plum' }, T);
   expect(r).toMatchObject({ status: 'posted', court: { mine: { name: 'Dusty Plum', hex: spun, crowned: false } } });
   const round = plate.rounds.findIndex((r) => r.choices[r.answer]?.hex.toUpperCase() === spun) + 1;
-  expect(port.all[0]?.text).toBe(nameCommentText('Dusty Plum', 'Plate № 1', spun, round, nowOf(plate, spun)));
-  expect(port.all[0]?.text).toContain(`round ${round} colour (${spun})`);
+  expect(port.all[0]?.text).toBe(nameCommentText('Dusty Plum', spun, round, nowOf(plate, spun)));
+  expect(port.all[0]?.text).toContain(`Round ${round} · ${spun}`);
   expect(port.all[0]?.image).not.toBeNull();
   const again = await nameColour(port, plate, POST, me, { hex: spun, name: 'Old Brass' }, T);
   expect(again).toEqual({ status: 'rejected', message: NAME_ERRORS.once });

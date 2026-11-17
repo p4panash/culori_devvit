@@ -67,7 +67,7 @@ test('a name posts as a top-level comment by the player, for one colour', async 
   expect(port.byId(r.entry.commentId)).toMatchObject({
     parentId: POST,
     as: 'USER',
-    text: nameCommentText('feral Pistachio', 'Plate № 1', hex, roundOf(plate, hex), nowOf(plate, hex)),
+    text: nameCommentText('feral Pistachio', hex, roundOf(plate, hex), nowOf(plate, hex)),
   });
   expect(await redis.zCard(keys.names(1))).toBe(1);
   expect(await redis.zCard(keys.namesFor(1, colourId(hex)))).toBe(1);

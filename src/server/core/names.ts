@@ -18,7 +18,7 @@ import { colourId, plateColours, poolName } from '../../shared/court';
 import { addDays, dateInfo, plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
 import { EPOCH } from '../../shared/config';
 import { NAME_ERRORS, checkName, nameCommentText, suggestedBy, type NowName } from '../../shared/names';
-import { NOT_AS_YOU, plateName } from '../../shared/share';
+import { NOT_AS_YOU } from '../../shared/share';
 import type { Plate } from '../../shared/types';
 import { isBannedName } from './banned';
 import type { CommentInfo, CommentPort } from './comments';
@@ -265,7 +265,7 @@ export const suggestName = async (
     posted = await postAsUser(
       port,
       postId,
-      nameCommentText(check.name, plateName(plate), `#${colour}`, round, now),
+      nameCommentText(check.name, `#${colour}`, round, now),
       user.username,
       suggestedBy,
       await swatchUrl(`#${colour}`)

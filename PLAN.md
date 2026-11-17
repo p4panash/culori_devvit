@@ -1538,3 +1538,15 @@ Feedback: show what the colour is called now, so a namer (and the thread) can se
 | Panel | Once the spin lands, under the wheel: a crown shows its name with "12 upvotes to beat · u/x"; a named colour "Moss / Its name today. Yours can take its place."; a nearest name "≈ Moss / The nearest named colour. Give it its own." `GET /api/court` carries `pool` per colour |
 | Comment | "My name for the round 7 colour (#9AA56A), now called Moss, on Plate № 12: **Dusty Plum**", or "crowned Old Brass", or "nearest name Moss"; then the swatch (§9.48) |
 | Layout | The harness crowns the spin's colour on light runs and not on dark ones; the check needs the current-name line on both and the crown only on light |
+
+### 9.50 Shorter naming text (17 Nov 2026)
+
+Feedback: §9.49 is too wordy; it should be straightforward.
+
+| Where | Now |
+|---|---|
+| Comment | Two lines and the swatch: **Dusty Plum**, then "Round 7 · #9AA56A · now Moss" ("· crown: Old Brass", "· ≈ Moss"). The plate is the post it sits on, so it is no longer said. Rich text gets one paragraph per line |
+| Under the wheel | "Now: Moss" (≈ for a nearest name); a crown: "Now: 👑 Old Brass" and "12 upvotes to beat" |
+| Lede | "Your colour. Best name wins a crown." (while spinning: "Spinning your colours…") |
+| Form | "Posts as your comment. Most upvotes by 09:00 UTC wins the crown." On a crowned colour: "Beat Old Brass's 12 upvotes by 09:00 UTC to take the crown." After posting: "Posted. Most upvotes by 09:00 UTC wins the crown." |
+

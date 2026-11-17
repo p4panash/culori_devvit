@@ -42,10 +42,11 @@ test('a colour uploads once; later names reuse its URL', async ({ mocks }) => {
   expect(mocks.media.uploads[0]?.url.startsWith('data:image/png;base64,')).toBe(true);
 });
 
-test('rich text: the line with the name in bold, then the swatch', () => {
-  expect(richComment('My name for X: **Dusty Plum**', 'https://i.redd.it/a.png')).toEqual({
+test('rich text: the name in bold, the line under it, then the swatch', () => {
+  expect(richComment('**Dusty Plum**\n\nRound 7 · #9AA56A', 'https://i.redd.it/a.png')).toEqual({
     document: [
-      { e: 'par', c: [{ e: 'text', t: 'My name for X: Dusty Plum', f: [[1, 15, 10]] }] },
+      { e: 'par', c: [{ e: 'text', t: 'Dusty Plum', f: [[1, 0, 10]] }] },
+      { e: 'par', c: [{ e: 'text', t: 'Round 7 · #9AA56A' }] },
       { e: 'img', mediaUrl: 'https://i.redd.it/a.png' },
     ],
   });

@@ -41,24 +41,25 @@ const infoOf = (c: Comment): CommentInfo => ({
   permalink: c.permalink,
 });
 
-/**
- * Rich text for a comment: `text` as one paragraph, where `**x**` is bold
- * (the only markdown name comments use), then the image.
- */
-export const richComment = (text: string, image: string) => {
+/** One rich-text paragraph from a line where `**x**` is bold. */
+const paragraph = (line: string) => {
   const f: [number, number, number][] = [];
   let plain = '';
-  text.split('**').forEach((part, i) => {
+  line.split('**').forEach((part, i) => {
     if (i % 2 === 1 && part !== '') f.push([1, plain.length, part.length]);
     plain += part;
   });
-  return {
-    document: [
-      { e: 'par', c: [{ e: 'text', t: plain, ...(f.length > 0 ? { f } : {}) }] },
-      { e: 'img', mediaUrl: image },
-    ],
-  };
+  return { e: 'par', c: [{ e: 'text', t: plain, ...(f.length > 0 ? { f } : {}) }] };
 };
+
+/**
+ * Rich text for a comment: each blank-line-separated part of `text` as a
+ * paragraph (`**x**` bold, the only markdown name comments use), then the
+ * image.
+ */
+export const richComment = (text: string, image: string) => ({
+  document: [...text.split('\n\n').map(paragraph), { e: 'img', mediaUrl: image }],
+});
 
 const isT1 = (id: string): id is `t1_${string}` => id.startsWith('t1_');
 const isT3 = (id: string): id is `t3_${string}` => id.startsWith('t3_');

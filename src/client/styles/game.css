@@ -1824,9 +1824,11 @@ button:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.spin-crown-by {
+.spin-crown-by,
+.spin-now {
   color: var(--ink-2);
   font-size: 14px;
+  font-weight: 600;
 }
 .spin-box {
   display: grid;

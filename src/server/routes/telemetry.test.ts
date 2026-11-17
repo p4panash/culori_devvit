@@ -120,3 +120,24 @@ test('unknown actions and free text are refused before they reach Reddit', async
   const refused = log.mock.calls.filter((c) => String(c[0]).includes('JOURNEY_RECEIPT_INVALID'));
   expect(refused).toHaveLength(cases.length);
 });
+
+test('Name Court actions pass: name_spin, name_submit cards/typed, duel_vote d1–d3, atlas_open', async ({ mocks }) => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  const journeyId = await journeyIdOf(await post('start'));
+  const taps: [string, string | undefined][] = [
+    ['names_open', undefined],
+    ['name_spin', undefined],
+    ['name_submit', 'cards'],
+    ['name_submit', 'typed'],
+    ['duel_vote', 'd1'],
+    ['duel_vote', 'd3'],
+    ['atlas_open', undefined],
+  ];
+  for (const [action, actionDetails] of taps) {
+    const body = actionDetails === undefined ? { journeyId, action } : { journeyId, action, actionDetails };
+    expect((await post('interaction', body)).status, action).toBe(200);
+  }
+  expect(mocks.telemetry.getJourney(journeyId)?.interactionEvents.map((e) => e.action)).toEqual(
+    taps.map(([a]) => a)
+  );
+});

@@ -37,33 +37,12 @@ export type RunView = {
   onTime: boolean;
   /** Set once the run is done and on time. */
   standing: Standing | null;
-  /** The week's boss trophy, when this run's Sunday finale earned it. */
-  trophy: Trophy | null;
+  /**
+   * The Sunday boss bonus in `score` (PLAN §9.59): `SCORING.bossBonus` when
+   * this run's Sunday finale was right, else 0.
+   */
+  bossBonus: number;
 };
-
-/** A boss trophy: the Sunday finale of a week, answered right (PLAN §2.6). */
-export type Trophy = {
-  /** 0-based week since the epoch. */
-  week: number;
-  shape: Shape;
-  /** The finale's colour (the plate's featured hex). */
-  hex: string;
-  /** The Sunday plate's date. */
-  date: string;
-};
-
-/** One slot on the shelf per calendar week, in order (PLAN §2.6). */
-export type TrophySlot = {
-  week: number;
-  shape: Shape;
-  /** Monday and Sunday of the week, `YYYY-MM-DD`. */
-  monday: string;
-  sunday: string;
-  state: 'earned' | 'missed' | 'open' | 'upcoming';
-  trophy: Trophy | null;
-};
-
-export type TrophiesResponse = { type: 'trophies'; slots: TrophySlot[] };
 
 /**
  * `namers` (M8b): ranked by crowned names, then names posted. Its rows
@@ -264,7 +243,7 @@ export type AtlasEntry = {
   date: string;
 };
 
-/** The Colour Atlas: every crowned colour, newest first (PLAN §9.42). */
+/** The Swatch Book: every crowned colour, newest first (PLAN §9.42). */
 export type AtlasResponse = { type: 'atlas'; entries: AtlasEntry[]; count: number };
 
 /**
@@ -295,3 +274,40 @@ export type ShareResponse =
   | { type: 'share'; status: 'rejected'; message: string };
 
 export type ErrorResponse = { type: 'error'; message: string };
+
+// ---------------------------------------------------------------- M9 vote
+
+/** One palette on the vote post, with what the strip needs to draw it. */
+export type VoteCandidate = {
+  id: string;
+  name: string;
+  /** Ring colours at the palette's L and C, eight hues 45° apart. */
+  strip: string[];
+  /** The paper tone on Lantern's light and dark grounds. */
+  paper: { light: string; dark: string };
+};
+
+export type VoteStatus = 'preparing' | 'open' | 'locked';
+
+export type VoteResponse = {
+  type: 'vote';
+  /** Monday of the week the vote decides. */
+  monday: string;
+  status: VoteStatus;
+  candidates: VoteCandidate[];
+  /** The candidate you voted for, or null. */
+  mine: string | null;
+  /**
+   * Votes per candidate id: shown once you've voted, and to everyone after
+   * the lock (PLAN §9.57); null otherwise.
+   */
+  tally: Record<string, number> | null;
+  /** The winning palette's id, after the lock. */
+  winner: string | null;
+  /** Plate № of the decided week's Monday ("Starts Monday with Plate № 8"). */
+  startsWith: number;
+  /** When the vote locks, ms. */
+  locksAt: number;
+};
+
+export type VoteRequest = { candidate: string };

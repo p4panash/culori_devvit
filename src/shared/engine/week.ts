@@ -10,13 +10,12 @@ import {
   FINALE_SLOT,
   GENERATOR_VERSION,
   PALETTES,
-  SHAPE_CALENDAR,
   chipCountFor,
   slotSpecs,
 } from '../config';
 import { createRng } from '../rng';
 import type { HarmonyRound } from '../types';
-import { dateInfo, mondayOf, weekShapes } from './calendar';
+import { dateInfo, dayShape, mondayOf } from './calendar';
 import { generateHarmonyRound } from './rounds/harmony';
 import { validateRound } from './validate';
 
@@ -26,12 +25,15 @@ const DEMO_ATTEMPTS = 20;
 export const demoSeed = (date: string, attempt: number): string =>
   `demo:v${GENERATOR_VERSION}:${mondayOf(date)}:${dateInfo(date).weekday}:${attempt}`;
 
-/** The stand-in finale for `date`, or null if none validates. */
-export const demoFinale = (date: string): HarmonyRound | null => {
-  const { week, weekday } = dateInfo(date);
-  const { shape } = weekShapes(week, SHAPE_CALENDAR);
-  const spec = slotSpecs(weekday, false, shape).find((s) => s.slot === FINALE_SLOT);
-  const palette = PALETTES[DEFAULT_PALETTE];
+/**
+ * The stand-in finale for `date` in the week's palette, or null if none
+ * validates. The seed doesn't name the palette, so dawn's demos are as before.
+ */
+export const demoFinale = (date: string, paletteId: string = DEFAULT_PALETTE): HarmonyRound | null => {
+  const { weekday } = dateInfo(date);
+  const shape = dayShape(date);
+  const spec = slotSpecs(weekday, shape).find((s) => s.slot === FINALE_SLOT);
+  const palette = PALETTES[paletteId] ?? PALETTES[DEFAULT_PALETTE];
   if (spec?.kind !== 'harmony' || palette === undefined) return null;
   for (let attempt = 0; attempt < DEMO_ATTEMPTS; attempt++) {
     const seed = demoSeed(date, attempt);

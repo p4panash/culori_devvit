@@ -1,7 +1,7 @@
 /**
  * One game UI in two sizes (PLAN §3.1, §5.2): the same App is mounted by the
  * inline entry (default) and the expanded one. Start screen, run, result
- * card; the header menu opens the leaderboard and the trophy shelf.
+ * card; the header menu opens the leaderboard, the week and the Swatch Book.
  */
 import {
   useCallback,
@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { GAME_NAME } from '../../shared/config';
 import { runClockMs } from '../../shared/engine/runReducer';
-import { scoreRun } from '../../shared/engine/scoring';
+import { isBossDay, scoreRun } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import type { InitResponse } from '../../shared/api';
 import type { ApiResult } from '../state/api';
@@ -29,7 +29,6 @@ import { Prologue } from './Prologue';
 import { Menu, type MenuItem } from './Menu';
 import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
-import { Trophies } from './Trophies';
 import { Atlas } from './Atlas';
 import { HarmonyStage } from './HarmonyStage';
 import { MatchStage } from './MatchStage';
@@ -50,7 +49,7 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
     return { state: now ? 'now' : 'todo', hex };
   });
 
-type Panel = 'board' | 'week' | 'trophies' | 'atlas' | null;
+type Panel = 'board' | 'week' | 'atlas' | null;
 
 export const App = ({
   entry,
@@ -105,9 +104,6 @@ export const App = ({
       case 'week':
         journeyTap('week_open');
         setPanel('week');
-        return;
-      case 'trophies':
-        setPanel('trophies');
         return;
       case 'atlas':
         journeyTap('atlas_open');
@@ -197,7 +193,7 @@ export const App = ({
   }
 
   const { plate } = boot;
-  const shownScore = scoreRun(run.results.slice(0, game.shown), plate.rounds.length);
+  const shownScore = scoreRun(run.results.slice(0, game.shown), plate.rounds.length, isBossDay(plate));
   const loggedIn = boot.user !== null;
 
   // On the result card the board takes the card's place at every size, so
@@ -229,14 +225,6 @@ export const App = ({
     ) : (
       header
     );
-  if (panel === 'trophies') {
-    return frame(
-      <>
-        {top}
-        <Trophies onClose={closePanel} />
-      </>
-    );
-  }
   if (panel === 'week') {
     return frame(
       <>

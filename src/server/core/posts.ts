@@ -9,14 +9,13 @@
  * Plate № 1 (PLAN §9.3).
  */
 import { reddit, redis } from '@devvit/web/server';
-import { GAME_NAME, SHAPE_CALENDAR } from '../../shared/config';
+import { GAME_NAME } from '../../shared/config';
 import {
   addDays,
   dateInfo,
   mondayOf,
   plateDateAt,
   unbuildableReason,
-  weekShapes,
 } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
@@ -204,10 +203,8 @@ export const testWeeks = (nowMs: number): TestWeek[] => {
     const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
     if (days.some((d) => unbuildableReason(d) !== null)) break;
     const sun = addDays(monday, 6);
-    const shape = weekShapes(Math.max(0, dateInfo(monday).week), SHAPE_CALENDAR).shape;
-    const name = shape.charAt(0).toUpperCase() + shape.slice(1);
-    const rehearsal = dateInfo(sun).number < 1 ? ', rehearsal' : '';
-    out.push({ monday, label: `${shortDate(dateOnly(monday))} to ${shortDate(dateOnly(sun))} · ${name}${rehearsal}` });
+    const rehearsal = dateInfo(sun).number < 1 ? ' · rehearsal' : '';
+    out.push({ monday, label: `${shortDate(dateOnly(monday))} to ${shortDate(dateOnly(sun))}${rehearsal}` });
   }
   return out;
 };

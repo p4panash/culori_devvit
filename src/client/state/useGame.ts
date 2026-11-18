@@ -26,7 +26,7 @@ import {
   type RunState,
 } from '../../shared/engine/runReducer';
 import { prologueDay } from '../../shared/engine/prologue';
-import { scoreRun } from '../../shared/engine/scoring';
+import { isBossDay, scoreRun } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import { api, type ApiResult } from './api';
 import { journeyEnd, journeyRound, journeyStart } from './journeys';
@@ -353,7 +353,7 @@ export const useGame = (
       if (round !== undefined) journeyRound(s.round, total, round, result.correct);
       if (total > 0 && next.results.length === total) {
         // The server's score when it answers in time; it clamps round times.
-        const local = scoreRun(next.results, total).score;
+        const local = scoreRun(next.results, total, plateRef.current !== null && isBossDay(plateRef.current)).score;
         const score = Promise.race([
           reply.then((r) => r?.run.score ?? local),
           wait(END_WAIT_MS).then(() => local),

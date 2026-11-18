@@ -7,12 +7,10 @@
  * the goal is under C 0.03, where hue means little). Ends with per-slot means
  * over the range.
  */
-import { SHAPE_CALENDAR } from '../src/shared/config';
 import { hexToOklch } from '../src/shared/color/oklab';
 import {
   addDays,
   dateInfo,
-  withBuiltShapes,
 } from '../src/shared/engine/calendar';
 import { generatePlate } from '../src/shared/engine/plate';
 
@@ -22,7 +20,6 @@ const arg = (name: string): string | undefined => {
 };
 const from = arg('from') ?? '2026-12-07';
 const days = Number(arg('days') ?? '7');
-const calendar = withBuiltShapes(SHAPE_CALENDAR);
 const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const hueGap = (a: number, b: number): number => {
@@ -42,7 +39,7 @@ const bySlot = new Map<number, Acc>();
 
 for (let k = 0; k < days; k++) {
   const date = addDays(from, k);
-  const plate = generatePlate(date, { calendar });
+  const plate = generatePlate(date);
   console.log(`\n${date} ${DAY[dateInfo(date).weekday] ?? ''}`);
   for (const r of plate.rounds) {
     if (r.kind !== 'match') continue;

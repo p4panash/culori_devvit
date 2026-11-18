@@ -385,14 +385,16 @@ Devvit Redis cannot list keys, so every collection has an index ([Redis key desi
 | `court:{n}:{userId}` | hash | `colour` (spin), `redrawn`, `d{k}` (duel k: `idA,idB,colour`), `v{k}` (side picked), `a{k}` (`agreed,others`). 60-day expiry |
 | `pair:{n}:{a}|{b}` | hash | `side id → votes` for one pair of names (ids sorted). 60-day expiry |
 | `vote:{week}` | string | Candidates JSON and status |
-| `vote:{week}:voters` | hash | `userId → candidateId` (`hSetNX` enforces one vote) |
+| `vote:{week}:voters` | hash | `userId → candidateId`, one vote each, movable until the lock (§9.57) |
+| `week:{monday}` | string | `WeekConfig` JSON: palette, `poolVersion`, source, lock cursor (§9.57) |
+| `pool:order`, `pool:byHex`, `pool:len` | hash, hash, string | The append-only crowned-colour pool (§9.57) |
 | `vote:{week}:tally` | hash | `candidateId → count` (`hIncrBy`) |
 
 ### 3.5 Scheduler jobs
 
 The live plate at any moment is the one dated `now − 9 h` (UTC), so between midnight and 09:00 it is still yesterday's. A plate closes at 09:00 UTC the day after its date, whether or not the next post exists yet. Install and upgrade triggers run the same rollover as `daily-rollover`, so an upload that adds a shape also extends the queue.
 
-Limit is 10 recurring jobs per installation; this uses three.
+Limit is 10 recurring jobs per installation; this uses three, plus the one-off `palette-work` that carries on a dry-run or lock past its time budget (§9.57).
 
 | Task | Cron (UTC, see §9) | Does |
 |---|---|---|
@@ -588,8 +590,8 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M7b | Harder and longer | **Engine part done 16 Nov** (§9.38, remote session); feedback beat and animations written up in `ANIMATIONS.md`, not built | Same-family match distractors; weekday ramp on match targets; quick bonus full at ≤5 s, zero at 15 s; `GENERATOR_VERSION` 2; mod action "Regenerate unposted plates"; a feedback beat after each pick and the first Chromatic Valley animations, each with a reduced-motion path. Acceptance: the contact sheet shows greys with grey distractors and blues with blue ones; simulated run time and success per slot reported before and after; layout rules hold. Not in it: more rounds, observer refit (your calls) |
 | M8 | Full harmony arc (**trimmed 17 Nov, §9.42:** Fan, S3/S4 rendering, prologue and week view only; Arrow, Stair, Crossing, remixes, field guide and practice move after judging) | **Built 18 Nov** (§9.52–§9.55): Fan at 45° with relief, S4 swatch row, week view, prologue. Was planned Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
 | M8b | Name Court (decided 17 Nov, §9.42) | **Built 17 Nov** (§9.43), **simplified 17 Nov** (§9.44–§9.51); your play-test on Reddit is pending | As built: a spin over the colours you got right picks one; one text box names it, posted as your comment with a swatch and its current name; most upvotes by 09:00 UTC wins the crown, and a crowned colour must be beaten on upvotes. Colour Atlas and the Namers tab. No cards and no duels (dropped, §9.44) |
-| M9 | Palette vote and weekly lock | Tue–Wed 1–2 Dec (moved 17 Nov, §9.42) | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
-| M10 | Flair | Mon 30 Nov | Opt-in prompt on first trophy or first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
+| M9 | Palette vote and weekly lock | **Server side built 18 Nov** (§9.57): pool, week configs, dry-run, vote API, weekly lock, watchdog, queue switch, dev vote actions, test weeks in a palette. The vote post UI waits on your design decisions. Was Tue–Wed 1–2 Dec (moved 17 Nov, §9.42) | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
+| M10 | Flair | Mon 30 Nov | Opt-in prompt on the first Sunday boss beaten (`user:{id}.bosses`, §9.59; trophies are gone) or the first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`, and the boss count shown in the flair; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
 | M11 | Accessibility | Tue–Wed 1–2 Dec | Hue marks mode. Colour-vision check in the validator. Keyboard play (1–4, Enter) on desktop. Every chip has an accessible name. Text contrast at least 4.5:1 in both themes. Reduced-motion path |
 | M12 | Polish | Thu–Sun 3–6 Dec | (Sound synth moved to later, if needed, §9.36.) Share image per plate. Logged-out flow with login prompt and migration. Watchdog job. Manual pass on iOS app, Android app, mobile web and desktop in both themes, inline and expanded. Lighthouse re-run |
 | M13 | Submission | Mon 7 Dec | Checklist in §7 complete. Tuesday 8 Dec is buffer only |
@@ -1627,3 +1629,60 @@ Feedback: today's run shows none of M8 (it's a Wednesday, Bridge, at S1), so the
 | Not the day's post | Test posts are mapped post → plate only: not pinned, not recorded as the plate's post, `currentPlate` untouched. The daily rollover still posts as usual, and an earlier real post keeps working |
 | Caveat | A run on a test post is a real run on that plate in r/Culori_dev: it counts on that day's boards, as on time, and in streaks. "Reset my run on this plate" undoes it, and also clears `joined` and `onboarded`, so the prologue shows again on a Friday to Sunday post |
 | Tests | Weeks offered on 18 Nov; seven posts with titles in order, each mapped to its plate, none recorded as the day's post, `currentPlate` unset, and the day's rollover still creates its post |
+
+### 9.57 M9 server side: pool, week configs, dry-run, vote, lock, watchdog (18 Nov 2026)
+
+Built the server half of M9. The vote post itself (entrypoint, UI, the menu item, `vote` telemetry) waits for your decisions on the design (`M9_DECISIONS.md`). Until then a vote opens in Redis only and nothing is posted.
+
+| Item | Now |
+|---|---|
+| Plan was wrong: "crowned names are only ever appended" | Since M8b a crown can be taken by a better name or removed, so a count of `crowned` can't name a plate's pool. **Fix:** an append-only pool, `pool:order` (index → hex), `pool:byHex`, `pool:len`. A colour enters once and never leaves. A plate's `poolVersion` is a prefix length of it |
+| Plan gap: names frozen in plates | A plate stored `goalName` as text, so a name a moderator removed would stay in every stored plate. **Fix:** a goal from the pool stores `goalPool` (its index) and `goalName: null`. `/api/init` fills in the colour's current crowned name (`withPoolNames`), or none once uncrowned. Static-pool goals keep their stored names |
+| Determinism | `buildPlate` takes `pool` (hexes in pool order). Pool 0 is the static pool draw for draw, and `poolVersion` and `goalPool` are left out of the JSON when absent. The golden hash and every stored plate are unchanged, and **no `GENERATOR_VERSION` bump** was needed |
+| Palettes | `Palette` gains `name`, `region` (an OKLCH hue arc) and `paper` (hue and chroma, C ≤ 0.015). Library: Dawn, Noon, Tide, Moss, Ember, Dusk (`PALETTE_ORDER`). Values are provisional until you've played them. Once offered, a palette's values never change: a new look gets a new id |
+| Region lean | With a region, 40% of match-goal draws (`REGION_SHARE`) come from the region's unused colours instead of the least-used hue zones. The variety check still applies. Measured: 18–34 of 63 match goals in the region per week. Dawn has no region and makes no extra rng draw |
+| Plan was wrong: ring L/C as a free dial | The most chroma a ring can have at every hue is 0.126, at L 0.74. Below about C 0.12 Fan week fails. Dry-runs: Noon, Tide and Moss build 30 Nov, 7 Dec and 14 Dec; **Ember fails Fan week and Dusk fails Square and Fan**, so the dry-run doesn't offer them those weeks |
+| Plan was wrong: generation time | §9.14 said about 85 ms a plate. Now 0.14–2 s a plate and 2–5 s a good week on a laptop. A failing day runs 50 attempts, about 17 s. **Fix:** `generateFrom` is resumable per attempt. The dry-run and the lock stop at a 15 s budget (8 s after the daily rollover), save a cursor and schedule the one-off `palette-work` task. The watchdog picks up a broken chain |
+| Week config | `week:{monday}`: `palette`, `poolVersion`, `source` (`vote`, `kept`, `test`), the lock's `cursor`, `kept` (posted or played days left alone) and `fallback` (days built in Dawn). Every path that builds a plate reads it: the rollover, test weeks, the week view's demos (`demo:{date}:{palette}`; Dawn keeps the old key), regenerate and reroll. A week with no config gets the last locked palette and pool 0, which is exactly what the old queue built |
+| Queue switch | **`QUEUE_DAYS` retired.** `topUpQueue` builds from the live plate through its Sunday. Next week's plates come from the lock. A day the week's palette can't build gets Dawn (`buildForDate`), so a failed vote never costs a plate |
+| Plan gap: pre-queued plates | The 14-day queue had already built next week when the first lock runs. The lock **replaces** a day's plate that has no day's post and no runs, if its palette, pool or generator differ, and keeps the rest (`kept`). On r/Culori this means the Sun 22 Nov lock rebuilds 23–29 Nov in Dawn with the current pool, if M9 is deployed by then |
+| State machine | `paletteWork(now)`. **Wednesday** (09:00 rollover): set up the vote (`vote:{monday}`, pool snapshot, three candidates from the rotation, never the live week's palette, turned one step a week), and dry-run each for all seven days. A failure is replaced by the next palette in rotation. **Thursday 09:00 on:** open it. **Sunday 20:00 to Monday 09:00:** lock it. A lock still going at Monday's rollover is finished by the next run |
+| Vote rules (defaults, easy to change) | One vote each, movable until the lock (`hIncrBy` −1/+1 under a 5 s per-player lock, not `hSetNX` as §3.4 said). The tally shows once you've voted, and to everyone after the lock. Logged out you can read it but not vote. Most votes wins, ties go to the candidate listed first, and no votes keeps the live week's palette (`kept`) |
+| Jobs | `weekly-lock` (`0 20 * * 0`), `watchdog` (`15 * * * *`: posts a missing day's plate from Plate № 1 on, then any palette work due), and the one-off `palette-work`. Three recurring jobs out of 10 |
+| API | `GET /api/vote[?monday=]` (open to logged-out players) and `POST /api/vote {candidate}` → `VoteResponse` with the candidates' strips and paper tones (`shared/vote.ts`) |
+| Moderators (r/Culori_dev only) | **Open palette vote now** (set up, dry-run and open next week's vote) and **Lock palette vote now** (lock it and build the week). "Post a test week" gains a **Palette** field: another palette writes a `test` config and rebuilds the week's unplayed plates in it before posting (today's plate keeps its own). The lock overwrites a `test` config |
+| Calibration step | Not built: your call (decision 6) |
+| Tests | 349 (was 317). Engine: palettes in gamut, the strip, wrapping arcs, the region lean, pool goals by index and reproducing, no fields when there is no pool, resumable generation equal to `generatePlate`. Server: the pool only grows, live names, week inputs and fallback, phases, rotation, the dry-run and its failures, voting, the winner, the lock (replace, keep, idempotent, no votes, Dawn fallback), the budget and the chain, the watchdog, both moderator actions and their refusal in r/Culori, test-week palettes, regenerate and reroll keeping the palette, the vote API |
+| Not yet | The vote post (entrypoint, design, posting on Thursday, the header menu item), `vote` telemetry and `JOURNEY_MAP.md`, pinning, harness stubs for the vote. No UI changed, so no layout check this round |
+
+### 9.58 Shapes are mixed: a shape of the day (decided 18 Nov 2026)
+
+You decided plates shouldn't teach one shape a week. Of the three options (shape of the day, fully mixed, gradual unlock) you picked **a shape of the day**, landing **before launch**.
+
+| Item | Decision / Now |
+|---|---|
+| Shape of the day | `dayShape(date)`: `SHAPE_ROTATION` (Bridge, Triangle, Square, Fan) in turn from the epoch, so Plate № 1 is a Bridge. Seven days over four shapes means every weekday meets every shape within four weeks. Launch week: Mon Bridge, Tue Triangle, Wed Square, Thu Fan, Fri Bridge, Sat Triangle, Sun Square |
+| The 16 rounds | Slot 5 teaches the day's shape at S0; slots 14, 15 and the finale are the day's shape at the day's level. **Slots 6, 9 and 11 mix in the other three shapes, once each**, in an order drawn from the seed (`plate.mix`). Slot 11 is now always a harmony round (the old week-1 match round is gone): nine match rounds and seven harmony rounds every day |
+| Difficulty | The Monday-to-Sunday ramp is unchanged (chips, scaffold, targets). A mixed Square or Fan round gets the same one-level relief as its own days (`slotScaffold`). The Sunday boss is S4 except on Square and Fan Sundays (S3); the first S4 boss is Sun 6 Dec (Triangle) |
+| Arrow gap gone | Every day draws on the built shapes, so the queue no longer stops at 21 Dec. Arrow, Stair and Crossing join `SHAPE_ROTATION` when built; that only moves plates generated afterwards. `SHAPE_CALENDAR`, `weekShapes`, `withBuiltShapes` and the `calendar` option are removed |
+| Generator | **`GENERATOR_VERSION` 4.** New golden hash for Plate № 1. All 60 plates from the epoch and every day of 23 Nov – 20 Dec validate. Slowest: Tue 8 Dec at attempt 27 (about 10 s), which the resumable lock handles (§9.57) |
+| **You must run** | **"Regenerate unposted plates" on r/Culori_dev now and on r/Culori by Sat 21 Nov**, after uploading. If M9 is deployed by Sun 22 Nov 20:00, the weekly lock also rebuilds 23–29 Nov at v4 (it replaces unplayed plates whose generator differs) |
+| Elsewhere | The week view shows each day's shape (glyph and name per row); its caption is now "Each day's shape and finale, not scored". Test weeks are labelled by dates only. The prologue's third round uses the day's shape. The first-miss tip shows for each shape's first miss, so a run can now show up to five (match plus four shapes). The layout check's default date is now Sun 6 Dec, a Triangle Sunday, so the S4 boss is still checked |
+| Plan text | §2.2–§2.4 ("one harmony per week") are superseded by this section |
+
+### 9.59 Trophies dropped; the Sunday boss pays points and (M10) flair (decided 18 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Trophies | **Dropped**: the trophy shelf (menu item, panel, `/api/trophies`), the trophy line on the result card, `trophies.ts`. `trophies:{id}` is no longer read or written |
+| The boss | Sunday stays the hardest day and keeps its S4 swatch-row finale (§9.53). **A right Sunday finale adds `SCORING.bossBonus` = 500 points** (unmultiplied, once; a perfect finale is 600), so a perfect Sunday scores 4,775. It counts on the day's, week's and all-time boards. The amount is a dial; say if you want it changed |
+| Result card | On a Sunday: "Boss beaten +500" with the day's shape glyph in the finale's colour, or the empty glyph when missed |
+| Flair | Each on-time boss win is recorded once per Sunday (`bosses:{id}`: date → `shape,hex`, and `user:{id}.bosses`) for M10, which now gives flair for bosses beaten as well as for streaks. "Reset my run" undoes it |
+| Scoring | `scoreRun(picks, count, boss)` and `isBossDay(plate)` in `shared/engine/scoring.ts`, used by the server, the client's running score and the end-of-run journey score |
+
+### 9.60 The Colour Atlas is the Swatch Book (decided 18 Nov 2026)
+
+| Item | Now |
+|---|---|
+| Name | **Swatch Book**, like a painter's swatch book: every crowned colour with its name and namer. The menu item, the panel title, the naming confirmation ("Crowned. It is in the Swatch Book with your name.") and the journey map's description |
+| Kept | The code identifiers (`Atlas.tsx`, `/api/atlas`, Redis `atlas`) and the journey action `atlas_open`, so no data or event names move |

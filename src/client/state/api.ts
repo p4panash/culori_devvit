@@ -14,7 +14,6 @@ import type {
   BoardTab,
   HideResponse,
   SubscribeResponse,
-  TrophiesResponse,
   InitResponse,
   PickRequest,
   PickResponse,
@@ -80,7 +79,6 @@ export const api = {
     call<BoardResponse>(`/api/leaderboard?tab=${tab}`),
   hide: (hidden: boolean) =>
     call<HideResponse>('/api/leaderboard/hide', { hidden }),
-  trophies: () => call<TrophiesResponse>('/api/trophies'),
   subscribe: () => call<SubscribeResponse>('/api/subscribe', {}),
   court: () => call<CourtView>('/api/court'),
   nameColour: (req: CourtNameRequest) =>

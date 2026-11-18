@@ -11,15 +11,14 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
-import { EPOCH, SHAPE_CALENDAR } from '../../src/shared/config';
+import { EPOCH } from '../../src/shared/config';
 import {
   addDays,
   plateClosesAt,
-  withBuiltShapes,
 } from '../../src/shared/engine/calendar';
 import { generatePlate } from '../../src/shared/engine/plate';
 import { demoFinale } from '../../src/shared/engine/week';
-import { scoreRun } from '../../src/shared/engine/scoring';
+import { isBossDay, scoreRun } from '../../src/shared/engine/scoring';
 import {
   tipKindFor,
   type AtlasResponse,
@@ -41,8 +40,7 @@ const TYPES: Record<string, string> = {
   '.map': 'application/json',
 };
 
-const calendar = withBuiltShapes(SHAPE_CALENDAR);
-let plate: Plate = generatePlate(EPOCH, { calendar });
+let plate: Plate = generatePlate(EPOCH);
 let picks: StoredPick[] = [];
 /** First-miss captions claimed, as the server's `tip:{kind}` fields. */
 let tips = new Set<string>();
@@ -115,7 +113,7 @@ const week = () => {
     const real = date < plate.date || (date === plate.date && done);
     let round = null;
     if (real) {
-      const p = date === plate.date ? plate : (weekPlates.get(date) ?? generatePlate(date, { calendar }));
+      const p = date === plate.date ? plate : (weekPlates.get(date) ?? generatePlate(date));
       weekPlates.set(date, p);
       const r = p.rounds[p.rounds.length - 1];
       round = r?.kind === 'harmony' ? r : null;
@@ -132,7 +130,9 @@ const view = (): RunView => {
     picks.map((p, i) => ({
       correct: p.choice === plate.rounds[i]?.answer,
       ms: p.ms,
-    }))
+    })),
+    plate.rounds.length,
+    isBossDay(plate)
   );
   const done = picks.length === plate.rounds.length;
   return {
@@ -145,7 +145,7 @@ const view = (): RunView => {
     multiplierTenths: 10,
     onTime: true,
     standing: done ? { rank: 1, of: 1 } : null,
-    trophy: null,
+    bossBonus: s.bossBonus,
   };
 };
 
@@ -280,7 +280,6 @@ const api = (path: string, body: unknown): unknown => {
     prologueOn = false;
     return { type: 'ok' };
   }
-  if (path === '/api/trophies') return { type: 'trophies', slots: [] };
   return { type: 'ok' };
 };
 
@@ -288,7 +287,7 @@ createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
   if (url.pathname === '/harness/reset') {
     const date = url.searchParams.get('date') ?? EPOCH;
-    plate = generatePlate(date, { calendar });
+    plate = generatePlate(date);
     picks = [];
     tips = new Set();
     started = false;

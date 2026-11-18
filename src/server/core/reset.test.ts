@@ -13,7 +13,8 @@ import { canReset, resetRun } from './reset';
 import { getShared, shareRun } from './results';
 import { getRun, recordPick, startRun } from './runs';
 import { currentStreak } from './streaks';
-import { shelf } from './trophies';
+import { SCORING } from '../../shared/config';
+import { bossesBeaten } from './bosses';
 
 const test = createDevvitTest();
 vi.setConfig({ testTimeout: 60_000 });
@@ -55,7 +56,8 @@ test('a reset undoes the run, and the plate can be played again', async () => {
   await play(sat, 't2_other', noon(SAT));
   const first = await play(sun, 't2_me', noon(SUN));
   await play(sun, 't2_other', noon(SUN));
-  expect(first.trophy?.week).toBe(0);
+  expect(first.bossBonus).toBe(SCORING.bossBonus);
+  expect(await bossesBeaten('t2_me')).toBe(1);
   expect(await currentStreak('t2_me', SUN)).toBe(2);
 
   await redis.hSet(keys.user('t2_me'), { 'tip:match': '1', 'tip:bridge': '2' });
@@ -74,13 +76,14 @@ test('a reset undoes the run, and the plate can be played again', async () => {
   expect(week.you?.plays).toBe(1);
   expect(await redis.hGet(keys.dist(sun.number), '16')).toBe('1');
   const user = await redis.hGetAll(keys.user('t2_me'));
-  expect(user).toMatchObject({ plays: '1', trophies: '0', streak: '1', streakDate: SAT });
+  expect(user).toMatchObject({ plays: '1', bosses: '0', streak: '1', streakDate: SAT });
   expect(await currentStreak('t2_me', SUN)).toBe(1);
-  expect((await shelf('t2_me', noon(SUN)))[0]?.state).toBe('open');
+  expect(await bossesBeaten('t2_me')).toBe(0);
 
-  // Played again, with the finale missed this time: counted once, no trophy.
+  // Played again, with the finale missed this time: counted once, no boss.
   const again = await play(sun, 't2_me', noon(SUN) + 600_000, [ROUND_COUNT - 1]);
-  expect(again.trophy).toBeNull();
+  expect(again.bossBonus).toBe(0);
+  expect(await bossesBeaten('t2_me')).toBe(0);
   const after = await readBoard(sun, 'today', 't2_me', SUN);
   expect(after.of).toBe(2);
   expect(after.finale).toEqual({ n: 2, correct: 1 });

@@ -8,7 +8,7 @@
  */
 import { redis } from '@devvit/web/server';
 import type { WeekDay, WeekResponse } from '../../shared/api';
-import { FINALE_SLOT } from '../../shared/config';
+import { DEFAULT_PALETTE, FINALE_SLOT } from '../../shared/config';
 import { addDays, dateInfo, mondayOf } from '../../shared/engine/calendar';
 import { demoFinale } from '../../shared/engine/week';
 import type { HarmonyRound, Plate } from '../../shared/types';
@@ -21,15 +21,18 @@ const DEMO_TTL_SECONDS = 21 * 86_400;
 const isHarmonyRound = (v: unknown): v is HarmonyRound =>
   typeof v === 'object' && v !== null && Reflect.get(v, 'kind') === 'harmony';
 
-/** The demo finale for `date`, from Redis or built and kept. */
-export const cachedDemo = async (date: string): Promise<HarmonyRound | null> => {
-  const key = keys.demo(date);
+/**
+ * The demo finale for `date` in `palette`, from Redis or built and kept.
+ * Dawn's keep the old key; other palettes' get their own (PLAN §9.57).
+ */
+export const cachedDemo = async (date: string, palette: string = DEFAULT_PALETTE): Promise<HarmonyRound | null> => {
+  const key = palette === DEFAULT_PALETTE ? keys.demo(date) : `${keys.demo(date)}:${palette}`;
   const raw = await redis.get(key);
   if (raw !== undefined && raw !== '') {
     const parsed: unknown = JSON.parse(raw);
     if (isHarmonyRound(parsed)) return parsed;
   }
-  const round = demoFinale(date);
+  const round = demoFinale(date, palette);
   if (round !== null) {
     await redis.set(key, JSON.stringify(round));
     await redis.expire(key, DEMO_TTL_SECONDS);
@@ -63,7 +66,7 @@ export const readWeek = async (
     Array.from({ length: 7 }, async (_, i): Promise<WeekDay> => {
       const date = addDays(monday, i);
       const real = await shown(date, liveDate, userId);
-      const round = real === null ? await cachedDemo(date) : finaleOf(real);
+      const round = real === null ? await cachedDemo(date, plate.palette) : finaleOf(real);
       return { date, weekday: dateInfo(date).weekday, today: date === liveDate, real: real !== null, round };
     })
   );

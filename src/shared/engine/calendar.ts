@@ -7,7 +7,7 @@ import {
   EPOCH,
   GENERATOR_VERSION,
   ROLLOVER_HOUR_UTC,
-  SHAPE_CALENDAR,
+  SHAPE_ROTATION,
 } from '../config';
 import type { Shape, Weekday } from '../types';
 
@@ -46,30 +46,19 @@ export const plateSeed = (date: string, attempt: number): string =>
   `plate:v${GENERATOR_VERSION}:${date}:${attempt}`;
 
 /**
- * The calendar with every unbuilt shape replaced by built ones in turn, for
- * previews and tests until M8 builds the rest. Never used for real plates.
+ * The shape of the day (PLAN §9.58): `SHAPE_ROTATION` in turn from the
+ * epoch, Plate № 1 first. Rehearsal dates before the epoch count back.
  */
-export const withBuiltShapes = (calendar: readonly Shape[]): Shape[] =>
-  calendar.map((s, i) =>
-    BUILT_SHAPES.includes(s) ? s : (BUILT_SHAPES[i % BUILT_SHAPES.length] ?? s)
-  );
-
-/** This week's shape and the shapes taught in earlier weeks. */
-export const weekShapes = (
-  week: number,
-  calendar: readonly Shape[]
-): { shape: Shape; earlier: Shape[] } => {
-  if (week >= calendar.length) {
-    throw new Error(
-      `Week ${week + 1} is past the shape calendar (remix weeks are not built)`
-    );
-  }
-  const w = Math.max(0, week);
-  const shape = calendar[w];
-  if (shape === undefined) throw new Error('Empty shape calendar');
-  const earlier = [...new Set(calendar.slice(0, w))].filter((s) => s !== shape);
-  return { shape, earlier };
+export const dayShape = (date: string): Shape => {
+  const n = SHAPE_ROTATION.length;
+  const offset = dayNumber(date) - dayNumber(EPOCH);
+  const shape = SHAPE_ROTATION[((offset % n) + n) % n];
+  if (shape === undefined) throw new Error('Empty shape rotation');
+  return shape;
 };
+
+/** The built shapes other than the day's, mixed into its middle rounds. */
+export const otherShapes = (shape: Shape): Shape[] => SHAPE_ROTATION.filter((s) => s !== shape);
 
 const HOUR_MS = 3_600_000;
 
@@ -85,18 +74,13 @@ export const plateClosesAt = (date: string): number =>
   (dayNumber(date) + 1) * DAY_MS + ROLLOVER_HOUR_UTC * HOUR_MS;
 
 /**
- * Why `generatePlate(date)` cannot build this date yet, or null if it can:
- * the week is past the calendar, or its shape (or a review shape) has no
- * generator. The queue stops at the first such date (PLAN §9.2).
+ * Why `generatePlate(date)` cannot build this date, or null if it can: a
+ * shape in the rotation has no generator. With every day drawing on the
+ * same built shapes (PLAN §9.58) this is null for every date; it stays so
+ * a shape added to the rotation before its generator is caught.
  */
-export const unbuildableReason = (
-  date: string,
-  calendar: readonly Shape[] = SHAPE_CALENDAR
-): string | null => {
-  const { week } = dateInfo(date);
-  if (week >= calendar.length) return `week ${week + 1} is past the calendar`;
-  const { shape, earlier } = weekShapes(week, calendar);
-  const missing = [shape, ...earlier].filter((s) => !BUILT_SHAPES.includes(s));
+export const unbuildableReason = (_date: string): string | null => {
+  const missing = SHAPE_ROTATION.filter((s) => !BUILT_SHAPES.includes(s));
   return missing.length === 0 ? null : `no generator for ${missing.join(', ')}`;
 };
 

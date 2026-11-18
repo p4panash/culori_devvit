@@ -20,44 +20,32 @@ const at = (iso: string): number => Date.parse(iso);
 
 vi.setConfig({ testTimeout: 60_000 });
 
-test('the queue fills 14 days from the live plate, once', async () => {
+test('the queue fills through the live week’s Sunday, once (M9)', async () => {
   const first = await topUpQueue(at('2026-11-23T10:00:00Z'));
-  expect(first.added).toHaveLength(14);
+  expect(first.added).toHaveLength(7);
   expect(first.added[0]).toBe('2026-11-23');
-  expect(first.through).toBe('2026-12-06');
+  expect(first.through).toBe('2026-11-29');
   expect(first.blocked).toBeNull();
+  // Next week waits for the weekly lock.
+  expect(await getPlateForDate('2026-11-30')).toBeNull();
 
   const again = await topUpQueue(at('2026-11-23T12:00:00Z'));
   expect(again.added).toEqual([]);
 });
 
-test('the queue runs through Fan week and stops at Arrow', async () => {
-  // From 30 Nov the 14-day window ends exactly on 13 Dec, Square's last day.
-  const q = await topUpQueue(at('2026-11-30T10:00:00Z'));
-  expect(q.added).toHaveLength(14);
-  expect(q.added[7]).toBe('2026-12-07');
-  expect(q.through).toBe('2026-12-13');
+test('mid-week the queue still ends on Sunday', async () => {
+  const q = await topUpQueue(at('2026-11-26T10:00:00Z'));
+  expect(q.added).toEqual(['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29']);
+  expect(await redis.hGet(keys.cfg, 'queuedThrough')).toBe('2026-11-29');
+});
+
+test('with mixed shapes the queue never stops for Arrow (§9.58)', async () => {
+  const q = await topUpQueue(at('2026-12-21T09:00:30Z'));
+  expect(q.added).toHaveLength(7);
+  expect(q.through).toBe('2026-12-27');
   expect(q.blocked).toBeNull();
-  expect((await getPlateForDate('2026-12-13'))?.shape).toBe('square');
-
-  // Fan is built (§9.52): the next rollover adds its Monday.
-  const fan = await topUpQueue(at('2026-12-01T09:00:30Z'));
-  expect(fan.added).toEqual(['2026-12-14']);
-  expect((await getPlateForDate('2026-12-14'))?.shape).toBe('fan');
-
-  // A week on, the window reaches Arrow week and reports it.
-  const next = await topUpQueue(at('2026-12-08T09:00:30Z'));
-  expect(next.added.at(-1)).toBe('2026-12-20');
-  expect(next.through).toBe('2026-12-20');
-  expect(next.blocked).toEqual({
-    date: '2026-12-21',
-    reason: 'no generator for arrow',
-  });
-  expect(await redis.hGet(keys.cfg, 'queueBlocked')).toBe(
-    '2026-12-21: no generator for arrow'
-  );
-  expect(await redis.hGet(keys.cfg, 'queuedThrough')).toBe('2026-12-20');
-  await expect(ensurePlate('2026-12-21')).rejects.toThrow(/arrow/);
+  expect(await redis.hGet(keys.cfg, 'queueBlocked')).toBe('');
+  expect((await ensurePlate('2026-12-21')).shape).toBe('bridge');
 });
 
 test('before 09:00 UTC the live plate is still yesterday’s', async () => {
@@ -150,7 +138,7 @@ test('a post’s plate comes from the lookup, with postData only a hint', async 
   expect(await plateForPost('t3_none', b.number)).toBeNull();
 });
 
-test('test weeks run from the live week while every day builds (§9.56)', () => {
+test('test weeks run from the live week, six weeks out (§9.56)', () => {
   const weeks = testWeeks(at('2026-11-18T12:00:00Z'));
   expect(weeks.map((w) => w.monday)).toEqual([
     '2026-11-16',
@@ -158,9 +146,10 @@ test('test weeks run from the live week while every day builds (§9.56)', () => 
     '2026-11-30',
     '2026-12-07',
     '2026-12-14',
+    '2026-12-21',
   ]);
-  expect(weeks[0]?.label).toBe('Mon 16 Nov to Sun 22 Nov · Bridge, rehearsal');
-  expect(weeks[4]?.label).toBe('Mon 14 Dec to Sun 20 Dec · Fan');
+  expect(weeks[0]?.label).toBe('Mon 16 Nov to Sun 22 Nov · rehearsal');
+  expect(weeks[4]?.label).toBe('Mon 14 Dec to Sun 20 Dec');
 });
 
 test('a test week posts seven unpinned posts, Monday on top, and leaves the daily post alone', async ({ mocks }) => {

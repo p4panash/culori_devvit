@@ -10,25 +10,23 @@ import {
   FINALE_SCAFFOLD,
   FINALE_SLOT,
   ROUND_TOLERANCE,
+  MIX_SLOTS,
   SCAFFOLD_RELIEF,
-  SHAPE_CALENDAR,
+  SHAPE_ROTATION,
   TARGET_TOLERANCE,
   weekScaffold,
 } from '../config';
 import {
   addDays,
   dateInfo,
+  dayShape,
+  otherShapes,
   plateSeed,
-  weekShapes,
-  withBuiltShapes,
 } from './calendar';
 import { buildPlate, generatePlate } from './plate';
 import { validatePlate } from './validate';
 import type { Plate } from '../types';
 
-// Real calendar with unbuilt weeks (and two remix weeks past it) stood in by
-// built shapes, so 60 days span every weekday and both review directions.
-const calendar = withBuiltShapes([...SHAPE_CALENDAR, 'square', 'fan']);
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
 describe('calendar', () => {
@@ -46,22 +44,27 @@ describe('calendar', () => {
   });
 
   it('seeds as plate:v{version}:{date}:{attempt} (PLAN §3.3)', () => {
-    expect(plateSeed('2026-11-23', 0)).toBe('plate:v3:2026-11-23:0');
+    expect(plateSeed('2026-11-23', 0)).toBe('plate:v4:2026-11-23:0');
   });
 
-  it('teaches one shape a week and reviews earlier ones', () => {
-    expect(weekShapes(0, SHAPE_CALENDAR)).toEqual({
-      shape: 'bridge',
-      earlier: [],
-    });
-    expect(weekShapes(1, SHAPE_CALENDAR)).toEqual({
-      shape: 'triangle',
-      earlier: ['bridge'],
-    });
+  it('gives each day a shape in turn from the epoch, Plate № 1 a bridge (§9.58)', () => {
+    expect(SHAPE_ROTATION).toEqual(['bridge', 'triangle', 'square', 'fan']);
+    expect([0, 1, 2, 3, 4, 5, 6].map((i) => dayShape(addDays(EPOCH, i)))).toEqual([
+      'bridge', 'triangle', 'square', 'fan', 'bridge', 'triangle', 'square',
+    ]);
+    expect(dayShape(addDays(EPOCH, -1))).toBe('fan');
+    expect(otherShapes('square')).toEqual(['bridge', 'triangle', 'fan']);
   });
 
-  it('refuses shapes without a generator on the real calendar', () => {
-    expect(() => generatePlate('2026-12-21')).toThrow(/arrow/);
+  it('every weekday meets every shape within four weeks', () => {
+    for (let w = 0; w < 7; w++) {
+      const shapes = new Set([0, 1, 2, 3].map((k) => dayShape(addDays(EPOCH, w + 7 * k))));
+      expect(shapes.size, `weekday ${w}`).toBe(4);
+    }
+  });
+
+  it('builds past the old calendar: no week waits for Arrow', () => {
+    expect(generatePlate('2026-12-21').shape).toBe(dayShape('2026-12-21'));
   });
 });
 
@@ -85,7 +88,7 @@ describe('determinism', () => {
   it('golden: Plate № 1 is frozen (if this fails, bump GENERATOR_VERSION)', () => {
     const plate = generatePlate(EPOCH);
     expect(sha(JSON.stringify(plate))).toBe(
-      '15bd9ea89e3d874e6600649ac2a0de71ff22d0eb0b11bbafeb34d72a2a9035bd'
+      '053c0daf2e0633c869b3c083d53d9a50345ccc751fbf0b23b157de3fc9b6a441'
     );
   });
 });
@@ -94,7 +97,7 @@ describe('60 plates (PLAN §6, M2)', () => {
   let plates: Plate[] = [];
   beforeAll(() => {
     plates = Array.from({ length: 60 }, (_, i) =>
-      generatePlate(addDays(EPOCH, i), { calendar })
+      generatePlate(addDays(EPOCH, i))
     );
   }, 120_000);
 
@@ -119,9 +122,7 @@ describe('60 plates (PLAN §6, M2)', () => {
       expect(p.rounds.map((r) => r.slot)).toEqual([
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
       ]);
-      expect(p.rounds.filter((r) => r.kind === 'harmony').length).toBe(
-        p.review ? 7 : 6
-      );
+      expect(p.rounds.filter((r) => r.kind === 'harmony').length).toBe(7);
       expect(p.chipCount).toBe(p.weekday === 0 ? 3 : 4);
       const r5 = p.rounds[4];
       expect(r5?.kind === 'harmony' && r5.scaffold).toBe(0);
@@ -148,6 +149,7 @@ describe('60 plates (PLAN §6, M2)', () => {
     const sundays = plates.filter((p) => p.weekday === 6);
     expect(sundays.length).toBeGreaterThanOrEqual(8);
     expect(sundays.some((p) => p.shape === 'square')).toBe(true);
+    expect(sundays.some((p) => p.shape === 'bridge')).toBe(true);
     for (const p of sundays) {
       const finale = p.rounds[FINALE_SLOT - 1];
       expect(finale?.kind === 'harmony' && finale.scaffold).toBe(
@@ -167,7 +169,7 @@ describe('60 plates (PLAN §6, M2)', () => {
   });
 });
 
-describe('Square week, 7–13 Dec (PLAN §9.4)', () => {
+describe('mixed shapes, 7–13 Dec (PLAN §9.58)', () => {
   let week: Plate[] = [];
   beforeAll(() => {
     week = Array.from({ length: 7 }, (_, i) =>
@@ -175,35 +177,41 @@ describe('Square week, 7–13 Dec (PLAN §9.4)', () => {
     );
   }, 60_000);
 
-  it('builds on the real calendar and passes validation every day', () => {
+  it('each day is its shape of the day and passes validation', () => {
     for (const p of week) {
-      expect(p.shape, p.date).toBe('square');
+      expect(p.shape, p.date).toBe(dayShape(p.date));
       expect(validatePlate(p).ok, p.date).toBe(true);
     }
   });
 
-  it('reviews bridge or triangle in round 11', () => {
+  it('teaches the day’s shape early and closes with it; the other shapes come once each in between', () => {
     for (const p of week) {
-      expect(['bridge', 'triangle']).toContain(p.review);
-      const r11 = p.rounds[10];
-      expect(r11?.kind === 'harmony' && r11.shape).toBe(p.review);
+      const shapeAt = (slot: number) => {
+        const r = p.rounds[slot - 1];
+        return r?.kind === 'harmony' ? r.shape : null;
+      };
+      for (const slot of [5, 14, 15, 16]) expect(shapeAt(slot), `${p.date} r${slot}`).toBe(p.shape);
+      const mixed = MIX_SLOTS.map(shapeAt);
+      expect(mixed).toEqual(p.mix);
+      expect([...mixed].sort()).toEqual([...otherShapes(p.shape)].sort());
     }
   });
 
-  it('runs square rounds one scaffold lower from S2 up; Sunday boss S3', () => {
-    expect(
-      week.map((p) => p.rounds[13]?.kind === 'harmony' && p.rounds[13].scaffold)
-    ).toEqual([0, 1, 1, 1, 1, 2, 2]);
-    expect(
-      week.map((p) => p.rounds[14]?.kind === 'harmony' && p.rounds[14].scaffold)
-    ).toEqual([0, 1, 1, 1, 1, 2, 2]);
-    expect(
-      week.map((p) => p.rounds[15]?.kind === 'harmony' && p.rounds[15].scaffold)
-    ).toEqual([0, 1, 1, 1, 1, 2, 3]);
-    // Other shapes keep the plan's ladder.
-    expect(DAY_SCAFFOLD.map((s) => weekScaffold('triangle', s))).toEqual([
-      ...DAY_SCAFFOLD,
-    ]);
+  it('a mixed square or fan round runs one scaffold lower from S2 up, like its own days', () => {
+    for (const p of week) {
+      for (const slot of MIX_SLOTS) {
+        const r = p.rounds[slot - 1];
+        if (r?.kind !== 'harmony') throw new Error('mix slot is not a harmony');
+        // Slots 6 and 9 sit a step below the day (S0 on Mon–Tue); 11 is S1.
+        const level = DAY_SCAFFOLD[p.weekday] ?? 0;
+        const raw = slot === 11 ? 1 : level <= 1 ? 0 : level - 1;
+        if (raw !== 0 && raw !== 1 && raw !== 2) throw new Error('unexpected level');
+        expect(r.scaffold, `${p.date} r${slot} ${r.shape}`).toBe(weekScaffold(r.shape, raw));
+      }
+    }
+    // Shapes without relief keep the plan's ladder.
+    expect(DAY_SCAFFOLD.map((s) => weekScaffold('triangle', s))).toEqual([...DAY_SCAFFOLD]);
+    expect(SCAFFOLD_RELIEF).toEqual(['square', 'fan']);
   });
 
   it('keeps each design within ±7 of target and each drawn round within ±15', () => {
@@ -212,11 +220,12 @@ describe('Square week, 7–13 Dec (PLAN §9.4)', () => {
         const at = `${p.date} r${r.slot}`;
         if (r.kind === 'match') {
           expect(Math.abs(r.predicted - r.target), at).toBeLessThanOrEqual(
-            TARGET_TOLERANCE
+            TARGET_TOLERANCE + 1e-9
           );
         } else {
+          // 1e-9: 0.62 − 0.55 is 0.07000000000000006 in floating point.
           expect(Math.abs(r.designed - r.target), at).toBeLessThanOrEqual(
-            TARGET_TOLERANCE
+            TARGET_TOLERANCE + 1e-9
           );
           expect(Math.abs(r.predicted - r.target), at).toBeLessThanOrEqual(
             ROUND_TOLERANCE
@@ -229,8 +238,8 @@ describe('Square week, 7–13 Dec (PLAN §9.4)', () => {
 
 describe('regeneration', () => {
   it('an attempt is rebuilt identically from its seed', () => {
-    const p = generatePlate('2026-12-01', { calendar });
-    expect(JSON.stringify(buildPlate(p.date, p.attempt, { calendar }))).toBe(
+    const p = generatePlate('2026-12-01');
+    expect(JSON.stringify(buildPlate(p.date, p.attempt))).toBe(
       JSON.stringify(p)
     );
   });

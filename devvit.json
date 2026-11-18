@@ -59,6 +59,20 @@
         "endpoint": "/internal/menu/post-test-week"
       },
       {
+        "label": "Open palette vote now",
+        "description": "Culori (r/Culori_dev only): dry-run next week's palettes and open the vote today",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/open-vote-now"
+      },
+      {
+        "label": "Lock palette vote now",
+        "description": "Culori (r/Culori_dev only): close next week's vote, pick the winner and build its plates",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/lock-vote-now"
+      },
+      {
         "label": "Calibration report",
         "description": "Culori: per-round success rate and median time for any plate",
         "location": "subreddit",
@@ -127,6 +141,17 @@
       "daily-rollover": {
         "endpoint": "/internal/scheduler/daily-rollover",
         "cron": "0 9 * * *"
+      },
+      "weekly-lock": {
+        "endpoint": "/internal/scheduler/weekly-lock",
+        "cron": "0 20 * * 0"
+      },
+      "watchdog": {
+        "endpoint": "/internal/scheduler/watchdog",
+        "cron": "15 * * * *"
+      },
+      "palette-work": {
+        "endpoint": "/internal/scheduler/palette-work"
       }
     }
   },

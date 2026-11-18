@@ -6,9 +6,10 @@
  * finale. The multiplier is ×1.0 on the first round and rises by 0.1 for each
  * consecutive correct answer before this one, capped at ×2.0; a miss scores 0
  * and resets it. Sixteen fast correct answers give the maximum of 4,275
- * (twelve gave 3,075 on plates before v3).
+ * (twelve gave 3,075 on plates before v3). On Sunday a right finale beats the
+ * boss and adds `SCORING.bossBonus` once (PLAN §9.59), so 4,775 there.
  */
-import { FINALE_SLOT, ROUND_COUNT, SCORING } from '../config';
+import { BOSS_WEEKDAY, FINALE_SLOT, ROUND_COUNT, SCORING } from '../config';
 
 export type RoundPick = { correct: boolean; ms: number };
 
@@ -26,6 +27,8 @@ export type RunScore = {
   rounds: ScoredRound[];
   /** Multiplier the next round would get, in tenths. */
   nextMultiplierTenths: number;
+  /** The boss bonus in `score`: `SCORING.bossBonus` or 0. */
+  bossBonus: number;
 };
 
 /** +50 within 5 s, straight down to 0 at 15 s; none under 400 ms. */
@@ -62,8 +65,13 @@ export const roundPoints = (
 /**
  * Scores picks in round order. `count` is the plate's round count (16 from
  * generator v3; plates made before it have 12), and its last is the finale.
+ * `boss`: the plate is a Sunday's (`isBossDay`).
  */
-export const scoreRun = (picks: readonly RoundPick[], count: number = ROUND_COUNT): RunScore => {
+export const scoreRun = (
+  picks: readonly RoundPick[],
+  count: number = ROUND_COUNT,
+  boss = false
+): RunScore => {
   let streak = 0;
   let score = 0;
   let lit = 0;
@@ -81,12 +89,15 @@ export const scoreRun = (picks: readonly RoundPick[], count: number = ROUND_COUN
       streak = 0;
     }
   });
+  const beaten = boss && picks.length >= count && picks[count - 1]?.correct === true;
+  const bossBonus = beaten ? SCORING.bossBonus : 0;
   return {
-    score,
+    score: score + bossBonus,
     lit,
     ms,
     rounds,
     nextMultiplierTenths: multiplierTenths(streak),
+    bossBonus,
   };
 };
 
@@ -97,3 +108,6 @@ export const MAX_SCORE = scoreRun(
     ms: SCORING.quickFullMs,
   }))
 ).score;
+
+/** Is this plate the Sunday boss's? Its right finale earns the boss bonus. */
+export const isBossDay = (plate: { weekday: number }): boolean => plate.weekday === BOSS_WEEKDAY;

@@ -51,8 +51,11 @@ export const keys = {
   hidden: (n: number) => `lb:${n}:hidden`,
   /** Hash: `n` on-time finishers, `c` of them got the finale. */
   finale: (n: number) => `fin:${n}`,
-  /** Hash: week index → `shape,hex,date` for each boss trophy earned. */
-  trophies: (userId: string) => `trophies:${userId}`,
+  /**
+   * Hash: Sunday plate date → `shape,hex`, each boss beaten (PLAN §9.59).
+   * Replaces `trophies:{id}`, which is no longer read.
+   */
+  bosses: (userId: string) => `bosses:${userId}`,
   /** Bitfield: one u1 per day of the year, bit 0 = 1 January. */
   streak: (userId: string, year: number) => `streak:${userId}:${year}`,
 
@@ -81,12 +84,39 @@ export const keys = {
   named: 'named',
   /** Hash: colour id → crown JSON (`CrownedName` plus the namer's userId). */
   crowned: 'crowned',
-  /** Sorted set: colour id → plate number it was crowned on. The Colour Atlas. */
+  /** Sorted set: colour id → plate number it was crowned on. The Swatch Book. */
   atlas: 'atlas',
   /** String: a day's week-view demo finale, JSON (PLAN §9.54). 21-day TTL. */
   demo: (date: string) => `demo:${date}`,
   /** Sorted set: userId → crowns × 10⁶ + names posted. The Namers board. */
   namers: 'namers',
+
+  // ---------------------------------------------------------------- M9
+  /**
+   * Hash: pool index → crowned hex (`#RRGGBB`). Append-only: an entry is
+   * never changed or removed, so a plate's `poolVersion` (a prefix length)
+   * always names the same colours (PLAN §9.57).
+   */
+  poolOrder: 'pool:order',
+  /** Hash: colour id → pool index (`hSetNX` reserves the colour first). */
+  poolByHex: 'pool:byHex',
+  /** String counter: entries handed out in `pool:order`. */
+  poolLen: 'pool:len',
+  /**
+   * String: JSON `WeekConfig` for the Monday–Sunday week from `monday`:
+   * palette, `poolVersion`, where it came from, and the lock's progress.
+   */
+  week: (monday: string) => `week:${monday}`,
+  /** String: JSON `VoteRecord` for the vote deciding the week from `monday`. */
+  vote: (monday: string) => `vote:${monday}`,
+  /** Hash: userId → candidate id, one vote each (may be moved until the lock). */
+  voters: (monday: string) => `vote:${monday}:voters`,
+  /** Hash: candidate id → votes. */
+  tally: (monday: string) => `vote:${monday}:tally`,
+  /** String with expiry: held while one invocation does palette work. */
+  paletteLock: 'lock:palette',
+  /** String with expiry: held while one vote of this user is counted. */
+  voteLock: (monday: string, userId: string) => `lock:vote:${monday}:${userId}`,
 
   // ---------------------------------------------------------------- M7
   /** Hash, per slot s = 1–12: `r{s}:n`, `r{s}:c`, `r{s}:pick{k}`, `r{s}:ms`. */

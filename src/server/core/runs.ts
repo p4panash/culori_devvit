@@ -18,11 +18,11 @@ import {
 } from '../../shared/api';
 import { ROUND_COUNT } from '../../shared/config';
 import { plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
-import { scoreRun } from '../../shared/engine/scoring';
+import { isBossDay, scoreRun } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 import { addToBoard, getStanding } from './leaderboard';
-import { awardTrophy, finaleCorrect, isBossPlate, trophyFor } from './trophies';
+import { finaleCorrect, recordBossWin } from './bosses';
 import { getStreak, recordStreakDay } from './streaks';
 import { countPick } from './stats';
 
@@ -109,7 +109,8 @@ const toView = (
       correct: p.choice === plate.rounds[i]?.answer,
       ms: p.ms,
     })),
-    plate.rounds.length
+    plate.rounds.length,
+    isBossDay(plate)
   );
   const doneAt = hash.doneAt === undefined ? null : Number(hash.doneAt);
   return {
@@ -122,7 +123,7 @@ const toView = (
     multiplierTenths: scored.nextMultiplierTenths,
     onTime: doneAt !== null && doneAt < plateClosesAt(plate.date),
     standing,
-    trophy: null,
+    bossBonus: scored.bossBonus,
   };
 };
 
@@ -137,11 +138,7 @@ export const getRun = async (
   if (Object.keys(hash).length === 0) return null;
   const view = toView(plate, hash, null);
   if (!view.done || !view.onTime) return view;
-  const [standing, trophy] = await Promise.all([
-    getStanding(plate.number, userId),
-    trophyFor(plate, userId),
-  ]);
-  return { ...view, standing, trophy };
+  return { ...view, standing: await getStanding(plate.number, userId) };
 };
 
 const touch = (plate: Plate, userId: string): Promise<void> =>
@@ -421,14 +418,13 @@ export const finishRun = async (
         streakDate: plate.date,
       });
       await redis.hIncrBy(keys.user(userId), 'plays', 1);
-      if (finale && isBossPlate(plate)) await awardTrophy(plate, userId);
+      if (finale) await recordBossWin(plate, userId);
     }
   }
 
-  const [standing, streak, trophy] = await Promise.all([
+  const [standing, streak] = await Promise.all([
     view.onTime ? getStanding(plate.number, userId) : Promise.resolve(null),
     getStreak(userId, plateDateAt(nowMs)),
-    view.onTime ? trophyFor(plate, userId) : Promise.resolve(null),
   ]);
-  return { run: { ...view, standing, trophy }, streak };
+  return { run: { ...view, standing }, streak };
 };

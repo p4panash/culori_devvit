@@ -7,7 +7,8 @@ import { keys } from './keys';
 import { getStanding, readBoard, removeRun, setHidden, shownStreak } from './leaderboard';
 import { ensurePlate } from './plates';
 import { discHex, finishRun, getRun, recordPick, startRun } from './runs';
-import { shelf } from './trophies';
+import { SCORING } from '../../shared/config';
+import { bossesBeaten } from './bosses';
 
 const test = createDevvitTest();
 vi.setConfig({ testTimeout: 60_000 });
@@ -144,33 +145,35 @@ test('a moderator removal subtracts the run from all three boards, once', async 
   expect(after.of).toBe(1);
 });
 
-test('a correct Sunday finale awards the week trophy once', async () => {
+test('a right Sunday finale beats the boss: bonus points once, recorded for flair', async () => {
   const sun = await ensurePlate(SUN);
   const run = await play(sun, 't2_boss', noon(SUN));
-  expect(run.trophy).toMatchObject({ week: 0, shape: 'bridge', hex: sun.featured, date: SUN });
+  expect(run.bossBonus).toBe(SCORING.bossBonus);
+  const mon = await ensurePlate(MON);
+  const weekday = await play(mon, 't2_boss', noon(MON));
+  expect(weekday.bossBonus).toBe(0);
+  // The bonus is in the score and on the boards: a perfect Sunday beats a perfect Monday by it.
+  expect(run.score - weekday.score).toBe(SCORING.bossBonus);
+  const today = await readBoard(sun, 'today', 't2_boss', SUN);
+  expect(today.you?.points).toBe(run.score);
   const again = await finishRun(sun, 't2_boss', 'name_t2_boss', noon(SUN) + 99_000);
-  expect(again.run.trophy?.week).toBe(0);
-  expect(await redis.hGet(keys.user('t2_boss'), 'trophies')).toBe('1');
-  expect((await getRun(sun, 't2_boss'))?.trophy?.week).toBe(0);
-
-  const slots = await shelf('t2_boss', at('2026-11-30T12:00:00Z'));
-  expect(slots).toHaveLength(7);
-  expect(slots[0]).toMatchObject({ state: 'earned', shape: 'bridge' });
-  expect(slots[1]).toMatchObject({ state: 'open', shape: 'triangle' });
-  expect(slots[2]?.state).toBe('upcoming');
+  expect(again.run.bossBonus).toBe(SCORING.bossBonus);
+  expect(await bossesBeaten('t2_boss')).toBe(1);
+  expect((await getRun(sun, 't2_boss'))?.bossBonus).toBe(SCORING.bossBonus);
+  expect(await redis.hGet(keys.bosses('t2_boss'), SUN)).toBe(`${sun.shape},${sun.featured}`);
 });
 
-test('a missed boss, a weekday finale and a late Sunday earn nothing', async () => {
+test('a missed boss, a weekday finale and a late Sunday beat no boss', async () => {
   const sun = await ensurePlate(SUN);
   const mon = await ensurePlate(MON);
   const missed = await play(sun, 't2_m', noon(SUN), { miss: [ROUND_COUNT - 1] });
-  expect(missed.trophy).toBeNull();
+  expect(missed.bossBonus).toBe(0);
   const weekday = await play(mon, 't2_w', noon(MON));
-  expect(weekday.trophy).toBeNull();
+  expect(weekday.bossBonus).toBe(0);
   const late = await play(sun, 't2_l', at('2026-11-30T10:00:00Z'));
-  expect(late.trophy).toBeNull();
-  const slots = await shelf('t2_m', at('2026-11-30T12:00:00Z'));
-  expect(slots[0]?.state).toBe('missed');
+  // A late run scores like any other (practice), but no boss is recorded.
+  expect(late.bossBonus).toBe(SCORING.bossBonus);
+  for (const u of ['t2_m', 't2_w', 't2_l']) expect(await bossesBeaten(u)).toBe(0);
 });
 
 test('the fallback disc is a lit round’s colour', async () => {

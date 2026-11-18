@@ -43,6 +43,13 @@ export type MatchRound = RoundBase & {
   goal: Swatch;
   /** Name from the named-colour pool, or null. */
   goalName: string | null;
+  /**
+   * Index in the crowned-colour pool when the goal came from it (PLAN §9.57).
+   * Its name is not stored: the server fills `goalName` from the live crown
+   * when it serves the plate, so a name a moderator removes never sticks.
+   * Absent for goals from the static pool.
+   */
+  goalPool?: number;
   /** ΔE_OK from the goal to the nearest distractor, measured on the hexes. */
   nearest: number;
 };
@@ -77,10 +84,22 @@ export type Plate = {
   weekday: Weekday;
   /** 0-based week since the epoch. */
   week: number;
+  /** The shape of the day (v4) or of the week (before v4). */
   shape: Shape;
-  /** Shape of the round-9 review, or null in week 1. */
-  review: Shape | null;
+  /**
+   * The other shapes mixed into slots 6, 9 and 11, in slot order (PLAN
+   * §9.58, generator v4). Absent on earlier plates.
+   */
+  mix?: Shape[];
+  /** Before v4: the shape of the review round, or null in week 1. */
+  review?: Shape | null;
   palette: string;
+  /**
+   * How many crowned colours the generator's goal pool had (PLAN §9.13,
+   * §9.57). The pool is append-only, so this plus the date and the palette
+   * regenerates the plate. Absent means 0: every plate before M9.
+   */
+  poolVersion?: number;
   seed: string;
   attempt: number;
   chipCount: number;

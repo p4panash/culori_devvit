@@ -4,7 +4,7 @@
  * generator. A plate with a post, or with any run, is never touched.
  */
 import { redis } from '@devvit/web/server';
-import { MAX_ATTEMPTS, QUEUE_DAYS } from '../../shared/config';
+import { MAX_ATTEMPTS } from '../../shared/config';
 import {
   addDays,
   plateDateAt,
@@ -13,7 +13,9 @@ import {
 import { buildPlate, generatePlate } from '../../shared/engine/plate';
 import { validatePlate } from '../../shared/engine/validate';
 import { keys } from './keys';
-import { getPlate, getPlateForDate } from './plates';
+import { buildForDate, getPlate, getPlateForDate } from './plates';
+import { syncPool } from './pool';
+import { inputsOf, optionsFor, setWeekConfig } from './weekConfig';
 
 export type RegenerateReport = {
   /** Plate numbers rewritten with the current generator. */
@@ -40,8 +42,11 @@ export const hasRuns = async (n: number): Promise<boolean> => {
   return Object.values(stats).some((v) => Number(v) !== 0);
 };
 
-/** How far ahead to look: the queue, with room for a longer one. */
-const HORIZON_DAYS = QUEUE_DAYS * 2;
+/**
+ * How far ahead to look. The queue now runs to the week's end, but plates
+ * queued 14 days ahead before M9, and test weeks, can reach further.
+ */
+const HORIZON_DAYS = 28;
 
 export const regenerateUnposted = async (
   nowMs: number
@@ -67,7 +72,8 @@ export const regenerateUnposted = async (
       continue;
     }
     if (unbuildableReason(date) !== null) continue;
-    const fresh = JSON.stringify(generatePlate(date));
+    // Same palette and pool as before: only the generator changes (§9.57).
+    const fresh = JSON.stringify(generatePlate(date, await optionsFor(inputsOf(stored))));
     if (fresh === JSON.stringify(stored)) {
       report.current.push(n);
       continue;
@@ -106,8 +112,9 @@ export const rerollPlate = async (n: number): Promise<RerollResult> => {
   if (stored === null) return { status: 'missing', plate: n };
   if (await hasRuns(n)) return { status: 'played', plate: n };
   const before = JSON.stringify(stored);
+  const options = await optionsFor(inputsOf(stored));
   for (let attempt = stored.attempt + 1; attempt <= stored.attempt + MAX_ATTEMPTS; attempt++) {
-    const fresh = buildPlate(stored.date, attempt);
+    const fresh = buildPlate(stored.date, attempt, options);
     if (fresh === null || !validatePlate(fresh).ok) continue;
     const json = JSON.stringify(fresh);
     if (json === before) continue;
@@ -129,4 +136,52 @@ export const rerollToast = (r: RerollResult): string => {
     case 'exhausted':
       return `No other valid colours found for plate ${r.plate}.`;
   }
+};
+
+// ---------------------------------------------------------------- test palettes
+
+export type PaintReport = {
+  /** Dates rebuilt in the palette. */
+  painted: string[];
+  /** Dates left alone: posted as the day's plate, or played. */
+  kept: string[];
+  /** Dates not reached in this call's time; run it again to finish. */
+  left: string[];
+};
+
+/** Time one call may spend repainting before it stops (a form request has 30 s). */
+const PAINT_BUDGET_MS = 18_000;
+
+/**
+ * r/Culori_dev only (PLAN §9.57): gives the week from `monday` a test config
+ * in `palette` and rebuilds its plates that have no day's post and no runs,
+ * so a test week can be played in any palette. The weekly lock overwrites a
+ * test config. A day the palette can't build gets the default palette.
+ */
+export const paintWeek = async (monday: string, palette: string, nowMs: number): Promise<PaintReport> => {
+  const poolVersion = await syncPool();
+  await setWeekConfig({ monday, palette, poolVersion, source: 'test', at: nowMs, cursor: null, kept: [], fallback: [] });
+  const report: PaintReport = { painted: [], kept: [], left: [] };
+  const deadline = Date.now() + PAINT_BUDGET_MS;
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(monday, i);
+    if (unbuildableReason(date) !== null) continue;
+    if (Date.now() >= deadline) {
+      report.left.push(date);
+      continue;
+    }
+    const stored = await getPlateForDate(date);
+    if (stored !== null && stored.palette === palette && (stored.poolVersion ?? 0) === poolVersion) continue;
+    if (stored !== null) {
+      const posted = (await redis.hGet(keys.platePost, String(stored.number))) !== undefined;
+      if (posted || (await hasRuns(stored.number))) {
+        report.kept.push(date);
+        continue;
+      }
+    }
+    const fresh = await buildForDate(date);
+    await redis.set(keys.plate(fresh.number), JSON.stringify(fresh));
+    report.painted.push(date);
+  }
+  return report;
 };

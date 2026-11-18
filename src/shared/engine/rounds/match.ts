@@ -7,6 +7,8 @@
  */
 import {
   GREY_GOAL,
+  REGION_SHARE,
+  type HueArc,
   matchBand,
   coneFor,
   type MatchCone,
@@ -43,6 +45,13 @@ export type MatchParams = {
   usedAnswers: readonly string[];
   /** 0 Monday … 6 Sunday: the cone narrows through the week. */
   weekday?: Weekday;
+  /**
+   * Crowned colours, in pool order (PLAN §9.57): they join the named pool as
+   * goals. Empty or absent keeps the static pool exactly, draw for draw.
+   */
+  crowned?: readonly string[];
+  /** The palette's hue arc that goals lean towards (PLAN §9.57). */
+  region?: HueArc;
 };
 
 /** Margin kept inside the band so hex quantisation cannot push ΔE outside it. */
@@ -114,10 +123,52 @@ export const medoidIndex = (points: readonly Oklab[]): number => {
   return best;
 };
 
-/** Goal pool: unused named colours in the plate's least-used hue zones. */
-const goalPool = (used: readonly string[]): readonly NamedColor[] => {
+/** A goal candidate: a static named colour, or a crowned one (`pool` index). */
+type GoalColor = NamedColor & { pool?: number };
+
+/** Is OKLCH hue `h` on the arc? */
+export const onArc = (h: number, arc: HueArc): boolean => {
+  const span = (((arc.to - arc.from) % 360) + 360) % 360;
+  const off = (((h - arc.from) % 360) + 360) % 360;
+  return off <= span;
+};
+
+/**
+ * Every goal colour: the static pool, then the crowned colours not already
+ * in it, in pool order (PLAN §9.57). With no crowned colours it is exactly
+ * `NAMED_COLORS`, so plates before M9 draw the same goals.
+ */
+export const goalColors = (crowned: readonly string[] = []): readonly GoalColor[] => {
+  if (crowned.length === 0) return NAMED_COLORS;
+  const seen = new Set(NAMED_COLORS.map((c) => c.hex.toUpperCase()));
+  const extra: GoalColor[] = [];
+  crowned.forEach((hex, pool) => {
+    const up = hex.toUpperCase();
+    if (seen.has(up)) return;
+    seen.add(up);
+    extra.push({ hex: up, name: '', pool });
+  });
+  return [...NAMED_COLORS, ...extra];
+};
+
+/**
+ * Goal pool: unused colours in the plate's least-used hue zones. With a
+ * region, `REGION_SHARE` of draws take the region's unused colours instead
+ * (one rng draw, made only when there is a region); the plate's variety
+ * check still applies, and a plate that misses it regenerates.
+ */
+const goalPool = (
+  rng: Rng,
+  colors: readonly GoalColor[],
+  used: readonly string[],
+  region: HueArc | undefined
+): readonly GoalColor[] => {
   const usedSet = new Set(used);
-  const unused = NAMED_COLORS.filter((c) => !usedSet.has(c.hex));
+  const unused = colors.filter((c) => !usedSet.has(c.hex));
+  if (region !== undefined && rng() < REGION_SHARE) {
+    const leaning = unused.filter((c) => onArc(hexToOklch(c.hex).h, region));
+    if (leaning.length > 0) return leaning;
+  }
   const zones = new Set(findLeastUsedZones(used, VARIETY.zones));
   const inZone = unused.filter((c) =>
     zones.has(getHueZone(c.hex, VARIETY.zones))
@@ -137,8 +188,9 @@ export const generateMatchRound = (
   const tuneSeed = `${p.plateSeed}:tune:${p.slot}`;
   const cone = coneFor(p.tier, p.weekday ?? 0);
 
+  const colors = goalColors(p.crowned);
   for (let g = 0; g < GOAL_TRIES; g++) {
-    const named = pick(rng, goalPool(p.usedAnswers));
+    const named = pick(rng, goalPool(rng, colors, p.usedAnswers, p.region));
     const goal = makeSwatch(hexToOklch(named.hex));
     if (goal === null || p.usedAnswers.includes(goal.hex)) continue;
     const goalLab = hexToOklab(goal.hex);
@@ -207,7 +259,8 @@ export const generateMatchRound = (
         slot: p.slot,
         tier: p.tier,
         goal,
-        goalName: named.name,
+        goalName: named.pool === undefined ? named.name : null,
+        ...(named.pool === undefined ? {} : { goalPool: named.pool }),
         nearest: round4(nearest),
         choices: order.flatMap((i) => {
           const c = chips[i];

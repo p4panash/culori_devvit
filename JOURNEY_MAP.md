@@ -4,7 +4,7 @@ For review by the Devvit team before Journeys telemetry is turned on for `culori
 
 ## The game
 
-Culori is a daily colour game. Everyone gets the same plate of 16 rounds each day: match a colour by eye, or complete a colour harmony drawn as a shape on a hue wheel. A visible clock counts up; there are no lives or time limit. After the run the player can comment their score, name one of the day's colours they got right (a typed name, posted as their comment; the most upvoted is crowned), look at the leaderboard, and browse the Colour Atlas of names the community has crowned.
+Culori is a daily colour game. Everyone gets the same plate of 16 rounds each day: match a colour by eye, or complete a colour harmony drawn as a shape on a hue wheel. A visible clock counts up; there are no lives or time limit. After the run the player can comment their score, name one of the day's colours they got right (a typed name, posted as their comment; the most upvoted is crowned), look at the leaderboard, and browse the Swatch Book of names the community has crowned.
 
 ## One journey = one plate run
 
@@ -46,7 +46,7 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `share_sheet` | The share icon beside it (native share sheet, or copy on desktop) | none |
 | `names_open` | **Name a colour, win a crown** on the result card opens the naming spin | none |
 | `name_submit` | **Comment as u/…** in Reddit's form after **Name** on a colour, once Reddit has posted the name as the player's comment | `new` (the colour had no crown) or `challenge` (it had one) |
-| `atlas_open` | **Colour Atlas** in the header menu | none |
+| `atlas_open` | **Swatch Book** in the header menu (called the Colour Atlas until 18 Nov; the action name is kept) | none |
 | `week_open` | **This week** in the header menu (PLAN §9.54) | none |
 | `week_try` | A day in the week view, to try its finale unscored | `d0`–`d6`: Monday to Sunday |
 | `prologue` | **Play** that opens the prologue, then **Skip** or the end of its third round (PLAN §9.55) | `start`, `skip` or `done` |

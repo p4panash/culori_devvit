@@ -92,12 +92,13 @@ describe('weekday ramp on match targets (PLAN §9.36)', () => {
   it('lowers every match target monotonically from Monday to Sunday', () => {
     const weekdays: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
     const days = weekdays.map((w) =>
-      slotSpecs(w, false, 'bridge').flatMap((s) =>
+      slotSpecs(w, 'bridge').flatMap((s) =>
         s.kind === 'match' ? [s.target] : []
       )
     );
     const monday = days[0] ?? [];
-    expect(monday).toEqual([0.95, 0.95, 0.88, 0.88, 0.85, 0.775, 0.775, 0.8, 0.75, 0.675]);
+    // Nine match rounds: slot 11 is always a mixed harmony round (§9.58).
+    expect(monday).toEqual([0.95, 0.95, 0.88, 0.88, 0.85, 0.775, 0.775, 0.75, 0.675]);
     for (let w = 1; w < days.length; w++) {
       const today = days[w] ?? [];
       const before = days[w - 1] ?? [];

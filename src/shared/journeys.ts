@@ -20,7 +20,7 @@ export const JOURNEY_ACTIONS = [
   'name_submit',
   /** "Name a colour, win a crown" on the result card. */
   'names_open',
-  /** The Colour Atlas opened from the header menu. */
+  /** The Swatch Book opened from the header menu. */
   'atlas_open',
   /** "This week" opened from the header menu (§9.54). */
   'week_open',

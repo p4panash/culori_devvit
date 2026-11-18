@@ -4,7 +4,7 @@
  * later engine change cannot alter a published or queued day (PLAN §9.2).
  */
 import { redis } from '@devvit/web/server';
-import { QUEUE_DAYS } from '../../shared/config';
+import { DEFAULT_PALETTE } from '../../shared/config';
 import {
   addDays,
   dateInfo,
@@ -14,6 +14,7 @@ import {
 import { generatePlate } from '../../shared/engine/plate';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
+import { optionsFor, weekInputs } from './weekConfig';
 
 const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null;
@@ -47,6 +48,22 @@ export const getPlateForDate = (date: string): Promise<Plate | null> =>
   getPlate(plateNumberFor(date));
 
 /**
+ * A new plate for `date` with its week's palette and pool (PLAN §9.57). If
+ * that palette can't build the day, the default palette with pool 0 does,
+ * so a failed vote never costs a plate (PLAN §3.5, watchdog).
+ */
+export const buildForDate = async (date: string): Promise<Plate> => {
+  const inputs = await weekInputs(date);
+  try {
+    return generatePlate(date, await optionsFor(inputs));
+  } catch (error) {
+    if (inputs.palette === DEFAULT_PALETTE && inputs.poolVersion === 0) throw error;
+    console.warn(`Plate ${date}: ${inputs.palette} failed, building it in ${DEFAULT_PALETTE}:`, error);
+    return generatePlate(date);
+  }
+};
+
+/**
  * The stored plate for a date, generating and storing it first if needed.
  * Returns the stored copy, which wins if another request stored one first.
  * Throws if the date can't be built yet.
@@ -57,7 +74,7 @@ export const ensurePlate = async (date: string): Promise<Plate> => {
   const reason = unbuildableReason(date);
   if (reason !== null)
     throw new Error(`Can't build plate for ${date}: ${reason}`);
-  const plate = generatePlate(date);
+  const plate = await buildForDate(date);
   await redis.set(keys.plate(plate.number), JSON.stringify(plate), {
     nx: true,
   });
@@ -76,19 +93,24 @@ export type QueueReport = {
 };
 
 /**
- * Makes sure plates exist from the live plate's date for `QUEUE_DAYS` days,
- * stopping at the first date whose shapes aren't built (PLAN §9.2). Dates
+ * Makes sure plates exist from the live plate's date through the end of its
+ * week (PLAN §3.3 step 5, from M9; the 14-day queue is retired): next week's
+ * are built by the weekly lock, after the vote, with the winning palette.
+ * Stops at the first date whose shapes aren't built (PLAN §9.2). Dates
  * before the epoch are queued too; they're rehearsal plates (PLAN §9.3).
+ * `days` caps it, for tests.
  */
 export const topUpQueue = async (
   nowMs: number,
-  days: number = QUEUE_DAYS
+  days?: number
 ): Promise<QueueReport> => {
   const start = plateDateAt(nowMs);
+  const toSunday = 7 - dateInfo(start).weekday;
+  const count = days === undefined ? toSunday : Math.min(days, toSunday);
   const added: string[] = [];
   let through: string | null = null;
   let blocked: QueueReport['blocked'] = null;
-  for (let i = 0; i < days; i++) {
+  for (let i = 0; i < count; i++) {
     const date = addDays(start, i);
     const reason = unbuildableReason(date);
     if (reason !== null) {

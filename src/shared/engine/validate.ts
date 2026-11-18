@@ -13,6 +13,8 @@ import {
   TARGET_TOLERANCE,
   VARIETY,
   chipCountFor,
+  MIX_SLOTS,
+  slotScaffold,
   slotSpecs,
 } from '../config';
 import { ringMaxChroma, isInGamut } from '../color/gamut';
@@ -24,7 +26,7 @@ import {
   oklchToHex,
 } from '../color/oklab';
 import type { HarmonyRound, MatchRound, Plate, Round, Swatch } from '../types';
-import { plateSeed } from './calendar';
+import { dayShape, otherShapes, plateSeed } from './calendar';
 import { predictRound } from './observer';
 import { designedRate } from './rounds/harmony';
 import { medoidIndex } from './rounds/match';
@@ -290,7 +292,13 @@ const checkStructure = (plate: Plate, out: Issue[]): void => {
     err('chip count does not match the weekday');
   if (plate.rounds.length !== ROUND_COUNT)
     err(`${plate.rounds.length} rounds, need ${ROUND_COUNT}`);
-  const specs = slotSpecs(plate.weekday, plate.review !== null, plate.shape);
+  if (plate.shape !== dayShape(plate.date)) err(`shape ${plate.shape}, the day wants ${dayShape(plate.date)}`);
+  const others = otherShapes(plate.shape);
+  const mix = plate.mix ?? [];
+  if (mix.length !== MIX_SLOTS.length || others.some((s) => !mix.includes(s)) || new Set(mix).size !== mix.length) {
+    err(`mixed shapes ${mix.join(', ')}, want each of ${others.join(', ')} once`);
+  }
+  const specs = slotSpecs(plate.weekday, plate.shape);
   plate.rounds.forEach((r, i) => {
     const spec = specs[i];
     if (spec === undefined || spec.slot !== r.slot) {
@@ -307,11 +315,12 @@ const checkStructure = (plate: Plate, out: Issue[]): void => {
       err(`tier ${r.tier}, slot wants ${spec.tier}`, r.slot);
     }
     if (spec.kind === 'harmony' && r.kind === 'harmony') {
-      if (spec.scaffold !== r.scaffold)
-        err(`scaffold S${r.scaffold}, slot wants S${spec.scaffold}`, r.slot);
-      const want = spec.role === 'review' ? plate.review : plate.shape;
+      const want = spec.role === 'mix' ? mix[MIX_SLOTS.indexOf(spec.slot)] : plate.shape;
       if (r.shape !== want)
         err(`shape ${r.shape}, slot wants ${want ?? 'none'}`, r.slot);
+      const scaffold = slotScaffold(spec, r.shape);
+      if (scaffold !== r.scaffold)
+        err(`scaffold S${r.scaffold}, slot wants S${scaffold}`, r.slot);
     }
     if (r.choices.length !== plate.chipCount)
       err(`${r.choices.length} chips`, r.slot);

@@ -16,7 +16,9 @@ import { canReset, resetRun } from '../core/reset';
 import { redditComments } from '../core/comments';
 import { crownByMod, disqualify } from '../core/names';
 import { resultsAfterPost } from '../core/results';
-import { regenerateToast, regenerateUnposted, rerollPlate, rerollToast } from '../core/regenerate';
+import { paintWeek, regenerateToast, regenerateUnposted, rerollPlate, rerollToast } from '../core/regenerate';
+import { PALETTES, PALETTE_ORDER } from '../../shared/config';
+import { offered, paletteWork, scheduleMore, getVote } from '../core/vote';
 
 export const menu = new Hono();
 
@@ -198,6 +200,14 @@ menu.post('/regenerate-plates', (c) =>
 export const REROLL_FORM = 'rerollPlate';
 export const TEST_WEEK_FORM = 'testWeek';
 
+/** The test-week form's "keep the week's palette" choice. */
+const OWN_PALETTE = 'own';
+
+const firstOf = (body: object, name: string): unknown => {
+  const raw: unknown = Reflect.get(body, name);
+  return Array.isArray(raw) ? raw[0] : raw;
+};
+
 /** Test posts belong in r/Culori_dev, never the public subreddit (§9.56). */
 const inPublicSub = (): boolean => !canReset(1, context.subredditName ?? '');
 
@@ -228,6 +238,20 @@ menu.post('/post-test-week', (c) => {
             label: 'Week',
             options: weeks.map((w) => ({ label: w.label, value: w.monday })),
             defaultValue: [weeks[0]?.monday ?? ''],
+          },
+          {
+            type: 'select',
+            name: 'palette',
+            label: 'Palette',
+            helpText: 'Another palette rebuilds the week’s unplayed plates in it (today’s plate keeps its own).',
+            options: [
+              { label: 'The week’s own', value: OWN_PALETTE },
+              ...PALETTE_ORDER.flatMap((id) => {
+                const p = PALETTES[id];
+                return p === undefined ? [] : [{ label: p.name, value: id }];
+              }),
+            ],
+            defaultValue: [OWN_PALETTE],
           },
           {
             type: 'boolean',
@@ -391,11 +415,23 @@ forms.post('/test-week', async (c) => {
     const picked: unknown = Array.isArray(raw) ? raw[0] : raw;
     const week = testWeeks(Date.now()).find((w) => w.monday === picked);
     if (week === undefined) return c.json<UiResponse>({ showToast: 'Pick a week from the list' });
+    const palette = firstOf(body, 'palette');
+    let painted = '';
+    if (typeof palette === 'string' && palette !== OWN_PALETTE && PALETTES[palette] !== undefined) {
+      const paint = await paintWeek(week.monday, palette, Date.now());
+      console.log('test-week paint:', palette, JSON.stringify(paint));
+      if (paint.left.length > 0) {
+        return c.json<UiResponse>({
+          showToast: `Rebuilt ${paint.painted.length} plates in ${PALETTES[palette]?.name ?? palette}, ${paint.left.length} to go. Run it again to finish and post.`,
+        });
+      }
+      painted = ` in ${PALETTES[palette]?.name ?? palette}${paint.kept.length > 0 ? ` (${paint.kept.length} kept their colours: posted or played)` : ''}`;
+    }
     const result = await postTestWeek(week.monday);
     console.log('test-week:', JSON.stringify(result));
     const monday = result.posted.at(-1);
     return c.json<UiResponse>({
-      showToast: `Posted ${result.posted.length} test plates: ${week.label}`,
+      showToast: `Posted ${result.posted.length} test plates${painted}: ${week.label}`,
       ...(monday === undefined ? {} : { navigateTo: postUrl(monday.postId) }),
     });
   } catch (error) {
@@ -506,3 +542,50 @@ forms.post('/calibration-plate', async (c) => {
 
 /** Closing the report form does nothing. */
 forms.post('/calibration-done', (c) => c.json<UiResponse>({}));
+
+// ---------------------------------------------------------------- M9 vote
+
+/**
+ * "Open palette vote now" and "Lock palette vote now" (PLAN §9.57), for
+ * r/Culori_dev: run the Wednesday-to-Thursday or the Sunday step for next
+ * week straight away, so the vote can be tested on any day. Work that runs
+ * past one request carries on in `palette-work`.
+ */
+const voteNow = async (force: 'open' | 'lock'): Promise<string> => {
+  const now = Date.now();
+  const r = await paletteWork(now, { force });
+  if (r.result === 'busy') return 'Palette work is already running; try again in a minute';
+  if (r.result === 'more') {
+    await scheduleMore(Date.now());
+    return `Still building ${r.monday}; it carries on by itself. Run this again in a minute to check.`;
+  }
+  const vote = await getVote(r.monday);
+  if (force === 'open') {
+    if (vote === null) return 'No vote was set up';
+    if (vote.status === 'locked') return `The vote for ${r.monday} is already locked (${vote.winner ?? 'no winner'})`;
+    const ids = offered(vote).map((id) => PALETTES[id]?.name ?? id);
+    const failed = vote.candidates.filter((x) => x.status === 'failed').map((x) => PALETTES[x.id]?.name ?? x.id);
+    return `Vote for ${r.monday} is ${vote.status}: ${ids.join(', ') || 'no candidates'}${failed.length > 0 ? `; failed the dry-run: ${failed.join(', ')}` : ''}`;
+  }
+  return `Locked ${r.monday}: ${PALETTES[vote?.winner ?? '']?.name ?? vote?.winner ?? 'kept palette'}. Its seven plates are built.`;
+};
+
+menu.post('/open-vote-now', async (c) => {
+  if (inPublicSub()) return c.json<UiResponse>({ showToast: 'This is for r/Culori_dev; the public vote runs on its schedule' });
+  try {
+    return c.json<UiResponse>({ showToast: await voteNow('open') });
+  } catch (error) {
+    console.error('open-vote-now failed:', error);
+    return c.json<UiResponse>({ showToast: 'Opening the vote failed; see the logs' });
+  }
+});
+
+menu.post('/lock-vote-now', async (c) => {
+  if (inPublicSub()) return c.json<UiResponse>({ showToast: 'This is for r/Culori_dev; the public vote runs on its schedule' });
+  try {
+    return c.json<UiResponse>({ showToast: await voteNow('lock') });
+  } catch (error) {
+    console.error('lock-vote-now failed:', error);
+    return c.json<UiResponse>({ showToast: 'Locking the vote failed; see the logs' });
+  }
+});

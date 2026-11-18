@@ -1,5 +1,5 @@
 /**
- * The Colour Atlas (PLAN §9.42): every crowned colour, newest first, with
+ * The Swatch Book (the Swatch Book until PLAN §9.60; §9.42): every crowned colour, newest first, with
  * its name, its namer and the plate's date. It grows each day at 09:00 UTC:
  * what this community has named so far. Opened from the header menu.
  */
@@ -25,11 +25,11 @@ export const Atlas = ({ onClose }: { onClose: () => void }) => {
   }, []);
   const n = atlas?.count ?? 0;
   return (
-    <div className="panel panel-under" aria-label="Colour Atlas">
+    <div className="panel panel-under" aria-label="Swatch Book">
       <header className="hd hd-board">
-        <span className="lb-title">Colour Atlas</span>
+        <span className="lb-title">Swatch Book</span>
         <span className="hd-gap" />
-        <button className="hd-btn" type="button" aria-label="Close the Colour Atlas" onClick={onClose}>
+        <button className="hd-btn" type="button" aria-label="Close the Swatch Book" onClick={onClose}>
           <CloseIcon />
         </button>
       </header>
@@ -43,7 +43,7 @@ export const Atlas = ({ onClose }: { onClose: () => void }) => {
         </p>
         <ol className="atlas-list">
           {atlas === null ? (
-            <li className="lb-empty">{failed ? 'Could not load the Atlas' : 'Loading…'}</li>
+            <li className="lb-empty">{failed ? 'Could not load the Swatch Book' : 'Loading…'}</li>
           ) : atlas.entries.length === 0 ? (
             <li className="lb-empty">Names are crowned at 09:00 UTC: the most upvoted name wins.</li>
           ) : (

@@ -2,7 +2,7 @@
  * "Reset my run on this plate": a moderator's testing tool, so a plate can be
  * played again (PLAN §9.19). It deletes the run and undoes everything the
  * finish counted: the three boards, the fastest line, `dist`, `fin`, `plays`,
- * the streak day and a trophy won on this plate, and it clears the
+ * the streak day and a Sunday boss beaten on this plate, and it clears the
  * first-miss tip flags so they show again. It also forgets the player's
  * share and colour name on this plate (PLAN §9.28), so both can be tried
  * again; the comments stay on Reddit for a moderator to remove. `bestStreak` is left alone
@@ -21,7 +21,7 @@ import { removeName } from './names';
 import { TIP_KINDS, tipField } from './runs';
 import { countPick } from './stats';
 import { currentStreak, unmarkDay } from './streaks';
-import { trophyFor } from './trophies';
+import { forgetBossWin } from './bosses';
 
 /** The public subreddit (PLAN §1); resets are refused there for real plates. */
 export const PUBLIC_SUBREDDIT = 'Culori';
@@ -62,11 +62,7 @@ export const resetRun = async (
     }
     await redis.hIncrBy(keys.user(userId), 'plays', -1);
 
-    const trophy = await trophyFor(plate, userId);
-    if (trophy !== null) {
-      await redis.hDel(keys.trophies(userId), [String(plate.week)]);
-      await redis.hIncrBy(keys.user(userId), 'trophies', -1);
-    }
+    await forgetBossWin(plate, userId);
 
     await unmarkDay(userId, plate.date);
     const user = await redis.hGetAll(keys.user(userId));

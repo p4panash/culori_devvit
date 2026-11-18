@@ -9,12 +9,12 @@ import type {
   BoardTab,
   HideResponse,
   SubscribeResponse,
-  TrophiesResponse,
   ErrorResponse,
   FinishResponse,
   InitResponse,
   PickResponse,
   StartResponse,
+  VoteResponse,
   WeekResponse,
 } from '../../shared/api';
 import { plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
@@ -31,7 +31,6 @@ import {
 import { getStreak } from '../core/streaks';
 import { keys } from '../core/keys';
 import { playedCount, readBoard, setHidden } from '../core/leaderboard';
-import { shelf } from '../core/trophies';
 import { redditComments } from '../core/comments';
 import { getCrowned, myEntry, myNameOf } from '../core/names';
 import { getPlate } from '../core/plates';
@@ -39,6 +38,8 @@ import { nameColour, readAtlas, readCourt } from '../core/court';
 import { getShared, shareRun } from '../core/results';
 import { readWeek } from '../core/week';
 import { markPrologue, needsPrologue } from '../core/prologue';
+import { withPoolNames } from '../core/pool';
+import { VoteError, castVote, phaseAt, voteView } from '../core/vote';
 
 export const api = new Hono();
 
@@ -94,7 +95,9 @@ api.get('/init', (c) =>
   guarded(c, async () => {
     const found = await platePost();
     if (found === null) return fail(c, 400, 'postId missing from context');
-    const { postId, plate } = found;
+    const { postId } = found;
+    // Goals from the crowned pool get their colour's current name (§9.57).
+    const plate = found.plate === null ? null : await withPoolNames(found.plate);
     if (plate === null) {
       return c.json<InitResponse>({ type: 'init', status: 'no-plate', postId });
     }
@@ -248,15 +251,6 @@ api.post('/leaderboard/hide', (c) =>
   })
 );
 
-/** The trophy shelf (PLAN §2.6). Logged out sees the empty slots. */
-api.get('/trophies', (c) =>
-  guarded(c, async () =>
-    c.json<TrophiesResponse>({
-      type: 'trophies',
-      slots: await shelf(player()?.userId ?? null, Date.now()),
-    })
-  )
-);
 
 /** "Join r/…" from the menu: its own action, never merged (PLAN §2.7). */
 api.post('/subscribe', (c) =>
@@ -307,7 +301,7 @@ api.get('/week', (c) =>
   })
 );
 
-/** The Colour Atlas: open to everyone, logged in or not. */
+/** The Swatch Book: open to everyone, logged in or not. */
 api.get('/atlas', (c) =>
   guarded(c, async () => c.json<AtlasResponse>(await readAtlas()))
 );
@@ -339,5 +333,39 @@ api.post('/share', (c) =>
       default:
         return c.json<ShareResponse>({ type: 'share', ...result });
     }
+  })
+);
+
+// ---------------------------------------------------------------- M9 vote
+
+const MONDAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The vote's week: `?monday=`, else the one being decided now. */
+const voteMonday = (c: HonoContext): string => {
+  const q = c.req.query('monday');
+  return q !== undefined && MONDAY_RE.test(q) ? q : phaseAt(Date.now()).monday;
+};
+
+/** Next week's palette (PLAN §2.7, §9.57). Open to logged-out players. */
+api.get('/vote', (c) =>
+  guarded(c, async () => c.json<VoteResponse>(await voteView(voteMonday(c), player()?.userId ?? null)))
+);
+
+/** One tap votes; tapping another candidate moves the vote, until the lock. */
+api.post('/vote', (c) =>
+  guarded(c, async () => {
+    const user = player();
+    if (user === null) return fail(c, 401, 'Log in to vote');
+    const body: unknown = await c.req.json().catch(() => null);
+    const candidate: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'candidate') : null;
+    if (typeof candidate !== 'string') return fail(c, 400, 'candidate missing');
+    const monday = voteMonday(c);
+    try {
+      await castVote(monday, user.userId, candidate, Date.now());
+    } catch (error) {
+      if (error instanceof VoteError) return fail(c, error.status, error.message);
+      throw error;
+    }
+    return c.json<VoteResponse>(await voteView(monday, user.userId));
   })
 );

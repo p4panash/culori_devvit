@@ -1,6 +1,6 @@
 /**
- * The week view (PLAN §2.2, §9.17, §9.54), from the header menu: the seven
- * finales of this post's week side by side, so the Monday-to-Sunday ramp
+ * The week view (PLAN §2.2, §9.17, §9.54, §9.58), from the header menu: the
+ * seven finales of this post's week, each day in its own shape, side by side, so the Monday-to-Sunday ramp
  * shows at once (three chips on Monday, the ring fogging and then gone,
  * the target falling). Tap a day to try its finale; nothing is scored.
  * Days you can't see yet are demos with the same shape, scaffold, chips
@@ -96,14 +96,7 @@ export const Week = ({ fx, onClose }: { fx: RefObject<HTMLDivElement | null>; on
       </header>
       <div className="week">
         <p className="lb-caption week-cap">
-          {week === null ? (
-            ' '
-          ) : (
-            <>
-              <ShapeGlyph shape={week.shape} size={20} />
-              {SHAPE_NAME[week.shape]} week · each day’s finale, not scored
-            </>
-          )}
+          {week === null ? ' ' : 'Each day’s shape and finale, not scored'}
         </p>
         <ol className="week-list">
           {week === null ? (
@@ -128,10 +121,11 @@ export const Week = ({ fx, onClose }: { fx: RefObject<HTMLDivElement | null>; on
                       <b>{DAY[d.weekday]}</b>
                       <span>{dayOfMonth(d.date)}</span>
                     </span>
+                    {r === null ? <span /> : <ShapeGlyph shape={r.shape} size={20} />}
                     <span className="week-t">
                       <span className="week-level">{r === null ? 'Not ready' : SCAFFOLD_NAME[r.scaffold]}</span>
                       <span className="week-sub">
-                        {r === null ? '' : `${r.choices.length} chips`}
+                        {r === null ? '' : `${SHAPE_NAME[r.shape]} · ${r.choices.length} chips`}
                         {d.today ? ' · today' : ''}
                       </span>
                     </span>

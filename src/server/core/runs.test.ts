@@ -297,8 +297,11 @@ test('a first-miss tip is claimed once per account and kind', async () => {
   }
   expect(tips[0]).toBe('match');
   expect(tips[1]).toBeNull();
-  expect(tips[firstHarmony + 1]).toBeNull();
-  expect(await getTipsSeen('t2_tip')).toEqual(['match', plate.shape]);
+  // The next harmony round is a mixed-in shape (§9.58): its first miss claims its own tip.
+  const mixed = plate.rounds[firstHarmony + 1];
+  if (mixed?.kind !== 'harmony' || mixed.shape === plate.shape) throw new Error('slot 6 should be a mixed shape');
+  expect(tips[firstHarmony + 1]).toBe(tipKindFor(mixed));
+  expect([...(await getTipsSeen('t2_tip'))].sort()).toEqual(['match', plate.shape, mixed.shape].sort());
 
   // A duplicate of a missed round never claims anything.
   const dup = await recordPick(plate, 't2_tip', 'tip', now + 3000, {

@@ -1733,7 +1733,7 @@ button:focus-visible {
 }
 
 /* ---------------------------------------------------------------- M8b:
-   the naming spin, the Colour Atlas (PLAN §9.42–§9.47).
+   the naming spin, the Swatch Book (PLAN §9.42–§9.47).
    Every button label stays on one line. */
 .act-crown {
   width: 20px;
@@ -1894,7 +1894,7 @@ button:focus-visible {
   width: 100%;
   margin: 0 auto;
 }
-/* The Colour Atlas. */
+/* The Swatch Book. */
 .atlas {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -2003,7 +2003,8 @@ button:focus-visible {
 }
 .week-row {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  /* day | shape glyph (§9.58) | level | mark | % */
+  grid-template-columns: 40px 20px minmax(0, 1fr) auto auto;
   gap: 10px;
   align-items: center;
   width: 100%;

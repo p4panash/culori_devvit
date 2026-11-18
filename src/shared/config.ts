@@ -11,8 +11,9 @@ export const GAME_NAME = 'Culori';
 /**
  * Part of the seed:`plate:v{GENERATOR_VERSION}:{date}:{attempt}` (PLAN §3.3).
  * 3: sixteen rounds (PLAN §9.45).
+ * 4: a shape of the day with the other shapes mixed in, not one a week (§9.58).
  */
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 
 /** Date of Plate № 1, a Monday (PLAN §2.4, first public week). */
 export const EPOCH = '2026-11-23';
@@ -30,8 +31,6 @@ export const ROUND_COUNT = 16;
  */
 export const ROLLOVER_HOUR_UTC = 9;
 
-/** Keep this many plates queued from the current one (PLAN §3.3 step 5). */
-export const QUEUE_DAYS = 14;
 
 /** Regenerate with `attempt + 1` up to this many times (PLAN §3.3). */
 export const MAX_ATTEMPTS = 50;
@@ -41,8 +40,8 @@ export const FINALE_SLOT = ROUND_COUNT;
 
 // ---------------------------------------------------------------- calendar
 
-/** One new shape per week from the epoch (PLAN §2.4). Remix weeks come later. */
-export const SHAPE_CALENDAR: readonly Shape[] = [
+/** Every harmony shape the game knows (PLAN §2.4). */
+export const ALL_SHAPES: readonly Shape[] = [
   'bridge',
   'triangle',
   'square',
@@ -55,24 +54,104 @@ export const SHAPE_CALENDAR: readonly Shape[] = [
 /** Shapes with a generator. Arrow, Stair and Crossing come after judging. */
 export const BUILT_SHAPES: readonly Shape[] = ['bridge', 'triangle', 'square', 'fan'];
 
+/**
+ * The shape of the day (PLAN §9.58, decided 18 Nov: shapes are mixed, not one
+ * a week). Days take these in turn from the epoch, so Plate № 1 is Bridge.
+ * Seven days over four shapes means each weekday meets every shape within
+ * four weeks. A new shape joins by being appended, which only moves the
+ * plates generated after it.
+ */
+export const SHAPE_ROTATION: readonly Shape[] = BUILT_SHAPES;
+
 // ---------------------------------------------------------------- palettes
+
+/** An OKLCH hue arc, `from` to `to` going up (it may wrap past 360). */
+export type HueArc = { from: number; to: number };
 
 export type Palette = {
   id: string;
+  /** Shown on the vote post. */
+  name: string;
   /** Ring lightness and chroma for every harmony colour (PLAN §2.3). */
   ringL: number;
   ringC: number;
+  /**
+   * Hue arc the match goals lean towards: `REGION_SHARE` of goal draws come
+   * from it while the plate's variety rule still holds (PLAN §9.57). None
+   * means no lean, and no extra rng draw, so dawn's plates are unchanged.
+   */
+  region?: HueArc;
+  /**
+   * Paper tone: the tint of the ground, as an OKLCH hue and chroma laid on
+   * Lantern's own ground lightness. C 0 is Lantern's neutral ground. Kept at
+   * C ≤ 0.015 so it never acts as a coloured surround (PLAN §5.2).
+   */
+  paper: { h: number; c: number };
 };
+
+/** Share of match-goal draws taken from a palette's region. */
+export const REGION_SHARE = 0.4;
 
 /**
- * C 0.12 at L 0.72 fits every hue with 0.0024 of headroom (PLAN §9.1). More
- * candidates arrive with the palette vote (M9).
+ * Every palette the vote can offer, in rotation order (PLAN §9.57). A
+ * palette's values never change once it has been offered: plates store only
+ * its id, so a changed palette would no longer regenerate them. A new look
+ * gets a new id. C 0.12 at L 0.72 fits every hue with 0.0024 of headroom
+ * (PLAN §9.1); the most any ring can have is 0.126 at L 0.74, and Fan week
+ * fails below about C 0.12 (§9.57), which the dry-run catches per week.
+ * Values are provisional until the owner has played them (test weeks).
  */
 export const PALETTES: Readonly<Record<string, Palette>> = {
-  dawn: { id: 'dawn', ringL: 0.72, ringC: 0.12 },
+  dawn: { id: 'dawn', name: 'Dawn', ringL: 0.72, ringC: 0.12, paper: { h: 0, c: 0 } },
+  noon: {
+    id: 'noon',
+    name: 'Noon',
+    ringL: 0.76,
+    ringC: 0.12,
+    region: { from: 70, to: 115 },
+    paper: { h: 85, c: 0.012 },
+  },
+  tide: {
+    id: 'tide',
+    name: 'Tide',
+    ringL: 0.74,
+    ringC: 0.12,
+    region: { from: 195, to: 260 },
+    paper: { h: 230, c: 0.012 },
+  },
+  moss: {
+    id: 'moss',
+    name: 'Moss',
+    ringL: 0.74,
+    ringC: 0.12,
+    region: { from: 120, to: 170 },
+    paper: { h: 145, c: 0.01 },
+  },
+  ember: {
+    id: 'ember',
+    name: 'Ember',
+    ringL: 0.68,
+    ringC: 0.115,
+    region: { from: 15, to: 60 },
+    paper: { h: 30, c: 0.012 },
+  },
+  dusk: {
+    id: 'dusk',
+    name: 'Dusk',
+    ringL: 0.64,
+    ringC: 0.105,
+    region: { from: 285, to: 335 },
+    paper: { h: 305, c: 0.012 },
+  },
 };
 
+/** Rotation order for the vote's candidates (PLAN §9.57). */
+export const PALETTE_ORDER: readonly string[] = ['dawn', 'noon', 'tide', 'moss', 'ember', 'dusk'];
+
 export const DEFAULT_PALETTE = 'dawn';
+
+/** Candidates offered on each vote post (PLAN §9.57). */
+export const VOTE_CANDIDATES = 3;
 
 // ---------------------------------------------------------------- dials
 
@@ -234,31 +313,37 @@ export const FINALE_TARGET: readonly number[] = [
 export const dayTarget = (weekday: Weekday): number =>
   Math.min(0.92, (FINALE_TARGET[weekday] ?? 0.55) + 0.1);
 
-/** What a slot asks for once the day is known. */
+/**
+ * What a slot asks for once the day is known. A harmony slot is either the
+ * day's shape (`day`) or one of the other shapes mixed in (`mix`). A mix
+ * slot's `scaffold` is the level before `weekScaffold`: the generator and
+ * the validator apply it for whichever shape the slot gets.
+ */
 export type SlotSpec =
   | { kind: 'match'; slot: number; tier: MatchTier; target: number }
   | {
       kind: 'harmony';
       slot: number;
-      role: 'week' | 'review';
+      role: 'day' | 'mix';
       scaffold: Scaffold;
       target: number;
     };
 
+/** Slots that mix in the other shapes, in order (PLAN §9.58). */
+export const MIX_SLOTS: readonly number[] = [6, 9, 11];
+
 /**
- * The 16-round arc for one day of a week teaching `shape` (PLAN §2.2,
- * §9.45): ten match rounds (nine with a review) and six harmony rounds,
- * easy to hard, with the week's shape at S0 early, a step below the day's
- * level in the middle, then twice at the day's level before the finale.
+ * The 16-round arc for one day whose shape is `shape` (PLAN §2.2, §9.45,
+ * §9.58): nine match rounds and seven harmony rounds, easy to hard. The
+ * day's shape is taught at S0 early (slot 5), the other built shapes come
+ * once each in the middle (6, 9, 11), and the day's shape closes the run
+ * twice at the day's level before the finale.
  */
-export const slotSpecs = (
-  weekday: Weekday,
-  hasReview: boolean,
-  shape: Shape
-): SlotSpec[] => {
-  const day = weekScaffold(shape, DAY_SCAFFOLD[weekday] ?? 0);
+export const slotSpecs = (weekday: Weekday, shape: Shape): SlotSpec[] => {
+  const dayLevel: Scaffold = DAY_SCAFFOLD[weekday] ?? 0;
+  const day = weekScaffold(shape, dayLevel);
   const finale = weekScaffold(shape, FINALE_SCAFFOLD[weekday] ?? 0);
-  const below: Scaffold = day === 0 ? 0 : day === 1 ? 0 : day === 2 ? 1 : 2;
+  const below: Scaffold = dayLevel === 0 ? 0 : dayLevel === 1 ? 0 : dayLevel === 2 ? 1 : 2;
   const match = (slot: number, tier: MatchTier, target: number): SlotSpec => ({
     kind: 'match',
     slot,
@@ -267,7 +352,7 @@ export const slotSpecs = (
   });
   const harmony = (
     slot: number,
-    role: 'week' | 'review',
+    role: 'day' | 'mix',
     scaffold: Scaffold,
     target: number
   ): SlotSpec => ({ kind: 'harmony', slot, role, scaffold, target });
@@ -276,20 +361,24 @@ export const slotSpecs = (
     match(2, 'easy', 0.95),
     match(3, 'medium', 0.88),
     match(4, 'medium', 0.88),
-    harmony(5, 'week', 0, 0.92),
-    harmony(6, 'week', below, 0.85),
+    harmony(5, 'day', 0, 0.92),
+    harmony(6, 'mix', below, 0.85),
     match(7, 'medium', 0.85),
     match(8, 'hard', 0.775),
-    harmony(9, 'week', below, 0.82),
+    harmony(9, 'mix', below, 0.82),
     match(10, 'hard', 0.775),
-    hasReview ? harmony(11, 'review', 1, 0.8) : match(11, 'hard', 0.8),
+    harmony(11, 'mix', 1, 0.8),
     match(12, 'hard', 0.75),
     match(13, 'hardest', 0.675),
-    harmony(14, 'week', day, dayTarget(weekday)),
-    harmony(15, 'week', day, dayTarget(weekday)),
-    harmony(FINALE_SLOT, 'week', finale, FINALE_TARGET[weekday] ?? 0.55),
+    harmony(14, 'day', day, dayTarget(weekday)),
+    harmony(15, 'day', day, dayTarget(weekday)),
+    harmony(FINALE_SLOT, 'day', finale, FINALE_TARGET[weekday] ?? 0.55),
   ];
 };
+
+/** A slot's scaffold once its shape is known. */
+export const slotScaffold = (spec: Extract<SlotSpec, { kind: 'harmony' }>, shape: Shape): Scaffold =>
+  spec.role === 'mix' ? weekScaffold(shape, spec.scaffold) : spec.scaffold;
 
 // ---------------------------------------------------------------- observer
 
@@ -340,4 +429,13 @@ export const SCORING = {
   multiplierStepTenths: 1,
   multiplierMaxTenths: 20,
   finaleFactor: 2,
+  /**
+   * Added once, unmultiplied, when the Sunday boss (Sunday's finale) is
+   * answered right (PLAN §9.59: replaces the trophy). A perfect finale is
+   * worth 600, so this is most of another.
+   */
+  bossBonus: 500,
 };
+
+/** Sunday: the boss day (PLAN §2.2, §9.59). */
+export const BOSS_WEEKDAY = 6;

@@ -4,7 +4,7 @@
 // at the start screen, each round, each feedback beat and the result card:
 // no page scroll, text at least 14 px, button labels on one line. Then
 // the naming spin (spinning, landed, a circle, only colours you got right),
-// the Colour Atlas and the Namers tab (M8b).
+// the Swatch Book and the Namers tab (M8b).
 // Screenshots go to $TMPDIR/culori-layout/ (LAYOUT_OUT to change). Exit code 1 on any failure.
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,8 +23,9 @@ const SIZES = [
   { w: 320, h: 568, page: 'expanded.html' },
   { w: 390, h: 844, page: 'expanded.html' },
 ];
-// A Sunday: four chips and the hardest scaffolds.
-const DATE = process.env.DATE ?? '2026-11-29';
+// A Sunday with an S4 boss: four chips and the hardest scaffolds. With
+// mixed shapes (§9.58) Sun 29 Nov is a square day at S3; 6 Dec is triangle.
+const DATE = process.env.DATE ?? '2026-12-06';
 // Outside the project: `devvit playtest` watches all of dist/ (and the
 // root), so screenshots there set off a new playtest upload apiece.
 const OUT = process.env.LAYOUT_OUT ?? join(tmpdir(), 'culori-layout');
@@ -209,13 +210,13 @@ for (const size of SIZES) {
         if ((await page.$('.sticker')) === null)
           failures.push(`${tag}: closing naming did not bring the card back`);
 
-        // The Colour Atlas, from the header menu.
+        // The Swatch Book, from the header menu.
         await page.click('[data-menu-button]');
         await wait(200);
-        await page.click('.menu-item:has-text("Colour Atlas")');
+        await page.click('.menu-item:has-text("Swatch Book")');
         await wait(500);
         if (await need('.atlas-row', 'the Atlas has no rows')) await check('atlas', true);
-        await page.click('[aria-label="Close the Colour Atlas"]');
+        await page.click('[aria-label="Close the Swatch Book"]');
         await wait(300);
 
         // The week view (§9.54): seven finales; Sunday's is tried, unscored,

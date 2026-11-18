@@ -133,7 +133,7 @@ export const nameColour = async (
 
 // ---------------------------------------------------------------- atlas
 
-/** The Colour Atlas: every crowned colour, newest plate first. */
+/** The Swatch Book: every crowned colour, newest plate first. */
 export const readAtlas = async (): Promise<AtlasResponse> => {
   const [ids, count] = await Promise.all([
     redis.zRange(keys.atlas, 0, ATLAS_PAGE - 1, { by: 'rank', reverse: true }),

@@ -1,7 +1,7 @@
 /**
  * The result card (PLAN §2.8, §9.13, §9.15): today's sixteen windows lighting
  * in order, then the score as a sticker with `14/16 in 1:48` and the streak
- * (and, on a won Sunday, the week's trophy as its last line). One result
+ * (and, on a Sunday, the boss: beaten, with its bonus, or missed). One result
  * line, the Leaderboard row (top three avatars, your rank; §9.32), the
  * finale share and countdown, then Comment your score (Reddit's form,
  * §9.31) with a share icon beside it and "Name a colour, win a crown",
@@ -13,6 +13,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { BoardResponse, RunView } from '../../shared/api';
 import { resultLine } from '../../shared/lines';
 import type { RunState } from '../../shared/engine/runReducer';
+import { isBossDay } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import { api } from '../state/api';
 import { askLogin, openPermalink } from '../state/devvit';
@@ -21,7 +22,8 @@ import type { Info } from '../state/useGame';
 import { Avatar, ChevronIcon, CrownIcon, ShapeGlyph, ShareIcon } from './bits';
 import { Naming } from './Naming';
 import { commentScore, shareScore } from './commentScore';
-import { SHAPE_NAME, clockText, countdownText, fmt, ordinal } from './copy';
+import { SCORING } from '../../shared/config';
+import { clockText, countdownText, fmt, ordinal } from './copy';
 
 const answerHex = (plate: Plate, i: number): string => {
   const r = plate.rounds[i];
@@ -96,8 +98,7 @@ export const ResultCard = ({
   const streak = today?.you?.streak ?? info.streak?.current ?? null;
   const total = plate.rounds.length;
   const finaleLit = run.results[total - 1]?.correct ?? false;
-  const boss = plate.weekday === 6 && loggedIn && serverRun?.onTime === true;
-  const trophy = serverRun?.trophy ?? null;
+  const boss = isBossDay(plate) && loggedIn && serverRun?.onTime === true;
   const top = today?.rows.slice(0, 3) ?? [];
   const finale = today === null ? null : finaleText(today);
 
@@ -137,10 +138,10 @@ export const ResultCard = ({
           </span>
           {streak === null ? null : <span className="sub-streak">Streak {streak}</span>}
         </span>
-        {boss && trophy !== null ? (
-          <span className="sub-trophy" style={{ '--c': trophy.hex }}>
-            <ShapeGlyph shape={trophy.shape} size={20} />
-            {SHAPE_NAME[trophy.shape]} trophy
+        {boss && finaleLit ? (
+          <span className="sub-trophy" style={{ '--c': plate.featured }}>
+            <ShapeGlyph shape={plate.shape} size={20} />
+            Boss beaten +{SCORING.bossBonus}
           </span>
         ) : boss && !finaleLit ? (
           <span className="sub-trophy is-empty" aria-label="Boss missed">

@@ -8,7 +8,7 @@ Prepared for you to paste in; nothing here has been published. Steps are in the 
 
 **Public description** (500 characters max):
 
-> A daily colour game. Every day at 09:00 UTC there's a new plate: sixteen rounds of matching colours by eye and finishing shapes on a colour wheel. One shape a week, easy on Monday, hard on Sunday. Keep your streak, win the Sunday boss, and name the day's colour in the comments.
+> A daily colour game. Every day at 09:00 UTC there's a new plate: sixteen rounds of matching colours by eye and finishing shapes on a colour wheel. A new shape each day, easy on Monday, hard on Sunday. Keep your streak, beat the Sunday boss, and name the day's colour in the comments.
 
 ## 2. Sidebar (Mod tools → Community appearance → Sidebar widgets)
 
@@ -16,9 +16,9 @@ Prepared for you to paste in; nothing here has been published. Steps are in the 
 
 > **One plate a day.** A new plate posts at 09:00 UTC (1 am PT, 4 am ET, 10 am CET). Sixteen rounds, about a minute, played right in the post.
 >
-> **Match** the colour, and **finish the shape** on the wheel. Each week teaches one shape: Bridge, then Triangle, then Square. Monday shows the whole wheel; by Sunday it's gone.
+> **Match** the colour, and **finish the shape** on the wheel. Each day has its shape (Bridge, Triangle, Square or Fan), with the others mixed in. Monday shows the whole wheel; by Sunday it's gone.
 >
-> **Streak and trophies.** Finish before the next plate to keep your streak. Answer the Sunday finale right to win that week's trophy.
+> **Streak and the boss.** Finish before the next plate to keep your streak. Answer the Sunday finale right to beat the boss: 500 bonus points.
 >
 > **Name the colour.** After your run, suggest a name for the day's colour in the comments. The top-voted name is crowned.
 
@@ -40,7 +40,7 @@ Prepared for you to paste in; nothing here has been published. Steps are in the 
 
 **User flair** (Mod tools → User flair):
 
-1. Turn user flair **on** for the community, and leave "Allow users to assign their own flair" **off**: the app sets it (M10, streak and trophy flair, opt-in only).
+1. Turn user flair **on** for the community, and leave "Allow users to assign their own flair" **off**: the app sets it (M10, streak and boss flair, opt-in only).
 2. No templates are needed; the app writes text and colour directly.
 
 ## 4. Before going public
@@ -59,7 +59,7 @@ Prepared for you to paste in; nothing here has been published. Steps are in the 
 >
 > **The rounds.** Most rounds are a match: tap the chip that matches the colour. Some put a shape on the colour wheel with one corner missing: pick the colour that finishes it. Quick answers score more, and a run of right answers builds a multiplier.
 >
-> **The week.** Each week teaches one shape. On Monday the whole wheel is lit; through the week it fogs, then shows only the dots, then nothing but the shape. Sunday's last round is the **boss**: get it and you take that week's trophy.
+> **The week.** Each day teaches its own shape and mixes in the others. On Monday the whole wheel is lit; through the week it fogs, then shows only the dots, then nothing but the shape. Sunday's last round is the **boss**: get it for 500 bonus points.
 >
 > **Streaks.** Finish a plate before the next one posts to keep your streak going.
 >

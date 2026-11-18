@@ -15,7 +15,6 @@ import { dirname, resolve } from 'node:path';
 import {
   EPOCH,
   ROUND_TOLERANCE,
-  SHAPE_CALENDAR,
   TARGET_TOLERANCE,
 } from '../src/shared/config';
 import {
@@ -25,9 +24,7 @@ import {
 } from '../src/shared/color/oklab';
 import {
   addDays,
-  dateInfo,
   dayNumber,
-  withBuiltShapes,
 } from '../src/shared/engine/calendar';
 import { generatePlate } from '../src/shared/engine/plate';
 import { validatePlate, type Issue } from '../src/shared/engine/validate';
@@ -158,24 +155,15 @@ const roundCard = (r: Round, issues: Issue[]): string => {
 </article>`;
 };
 
-const realCalendar = SHAPE_CALENDAR;
-const calendar = withBuiltShapes(SHAPE_CALENDAR);
-
-type Entry = { plate: Plate; issues: Issue[]; standIn: string | null };
+type Entry = { plate: Plate; issues: Issue[] };
 const entries: Entry[] = [];
 for (let i = 0; i < days; i++) {
   const date = addDays(from, i);
-  const { week } = dateInfo(date);
-  const plate = generatePlate(date, { calendar });
-  const real = realCalendar[Math.max(0, week)];
-  entries.push({
-    plate,
-    issues: validatePlate(plate).issues,
-    standIn: real !== undefined && real !== plate.shape ? real : null,
-  });
+  const plate = generatePlate(date);
+  entries.push({ plate, issues: validatePlate(plate).issues });
 }
 
-const plateSection = ({ plate, issues, standIn }: Entry): string => {
+const plateSection = ({ plate, issues }: Entry): string => {
   const expected = plate.rounds.reduce((a, r) => a + r.predicted, 0);
   const plateIssues = issues.filter((i) => i.slot === null);
   const d = new Date(`${plate.date}T00:00:00Z`);
@@ -185,7 +173,7 @@ const plateSection = ({ plate, issues, standIn }: Entry): string => {
     timeZone: 'UTC',
   });
   return `<section class="plate" id="p${plate.number}">
-  <h2>Plate № ${plate.number} <span>· ${DAY_NAMES[plate.weekday]} ${dateLabel} · ${title(plate.shape)}${standIn ? ` <em>(stand-in for ${title(standIn)}, M8)</em>` : ''}${plate.review ? ` · review ${title(plate.review)}` : ''} · ${plate.chipCount} chips · attempt ${plate.attempt}</span></h2>
+  <h2>Plate № ${plate.number} <span>· ${DAY_NAMES[plate.weekday]} ${dateLabel} · ${title(plate.shape)}${plate.mix ? ` · mixed ${plate.mix.map(title).join(', ')}` : ''} · ${plate.chipCount} chips · attempt ${plate.attempt}</span></h2>
   <p class="sub">Featured <span class="dot" style="background:${plate.featured}"></span> ${plate.featured} · expected ${expected.toFixed(1)}/12 lit${plateIssues.map((i) => ` · <span class="issue ${i.level}">${esc(i.message)}</span>`).join('')}</p>
   <div class="grid">${plate.rounds.map((r) => roundCard(r, issues)).join('')}</div>
 </section>`;

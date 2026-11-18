@@ -37,7 +37,7 @@ test('closed days are real, today and later are demos until played', async () =>
   const plate = await setup();
   const week = await readWeek(plate, 't2_a', WED);
   expect(week.monday).toBe('2026-11-23');
-  expect(week.shape).toBe('bridge');
+  expect(week.shape).toBe(plate.shape);
   expect(week.days.map((d) => d.real)).toEqual([true, true, false, false, false, false, false]);
   expect(week.days.map((d) => d.today)).toEqual([false, false, true, false, false, false, false]);
 
@@ -55,7 +55,9 @@ test('closed days are real, today and later are demos until played', async () =>
     real.target,
   ]);
   expect(demo.choices.map((c) => c.hex)).not.toEqual(real.choices.map((c) => c.hex));
-  expect(week.days[6]?.round?.scaffold).toBe(4);
+  // Sunday 29 Nov is a square day, whose boss runs at S3 (SCAFFOLD_RELIEF).
+  expect(week.days[6]?.round?.shape).toBe('square');
+  expect(week.days[6]?.round?.scaffold).toBe(3);
 });
 
 test('today turns real once you have played it, not for anyone else', async () => {

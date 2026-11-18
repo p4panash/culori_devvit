@@ -25,6 +25,7 @@ import {
   type RunResult,
   type RunState,
 } from '../../shared/engine/runReducer';
+import { prologueDay } from '../../shared/engine/prologue';
 import { scoreRun } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import { api, type ApiResult } from './api';
@@ -34,6 +35,7 @@ import {
   clearClock,
   loadClock,
   loadPending,
+  loadPrologueSeen,
   loadTips,
   saveClock,
   savePending,
@@ -64,6 +66,8 @@ export type Info = {
   lastName: InitOk['lastName'];
   /** Permalink of this player's share comment, once shared. */
   shared: string | null;
+  /** Play the three-round prologue before the run (§9.55). */
+  prologue: boolean;
 };
 
 const infoOf = (d: InitOk): Info => ({
@@ -77,6 +81,11 @@ const infoOf = (d: InitOk): Info => ({
   yesterday: d.yesterday,
   lastName: d.lastName ?? null,
   shared: d.shared,
+  // Logged out there is no account to remember it: this device does.
+  prologue:
+    d.user === null
+      ? d.run === null && prologueDay(d.plate.weekday) && !loadPrologueSeen()
+      : d.prologue === true,
 });
 
 export type PickOutcome = {
@@ -531,3 +540,5 @@ export const useGame = (
 
 export type Game = ReturnType<typeof useGame>;
 export type GameActions = Game['actions'];
+/** What a round view needs: the run's, or a practice round's (§9.54). */
+export type RoundActions = Pick<GameActions, 'drawn' | 'pick' | 'reveal' | 'next' | 'tipSeen' | 'markTip'>;

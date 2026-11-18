@@ -9,8 +9,10 @@ import {
   hintOf,
   plateForPost,
   plateNumberForPost,
+  postTestWeek,
   postTitle,
   rollover,
+  testWeeks,
 } from './posts';
 
 const test = createDevvitTest();
@@ -29,7 +31,7 @@ test('the queue fills 14 days from the live plate, once', async () => {
   expect(again.added).toEqual([]);
 });
 
-test('the queue runs through Square week and stops at Fan', async () => {
+test('the queue runs through Fan week and stops at Arrow', async () => {
   // From 30 Nov the 14-day window ends exactly on 13 Dec, Square's last day.
   const q = await topUpQueue(at('2026-11-30T10:00:00Z'));
   expect(q.added).toHaveLength(14);
@@ -38,19 +40,24 @@ test('the queue runs through Square week and stops at Fan', async () => {
   expect(q.blocked).toBeNull();
   expect((await getPlateForDate('2026-12-13'))?.shape).toBe('square');
 
-  // The next rollover reaches Fan week and reports it.
-  const next = await topUpQueue(at('2026-12-01T09:00:30Z'));
-  expect(next.added).toEqual([]);
-  expect(next.through).toBe('2026-12-13');
+  // Fan is built (§9.52): the next rollover adds its Monday.
+  const fan = await topUpQueue(at('2026-12-01T09:00:30Z'));
+  expect(fan.added).toEqual(['2026-12-14']);
+  expect((await getPlateForDate('2026-12-14'))?.shape).toBe('fan');
+
+  // A week on, the window reaches Arrow week and reports it.
+  const next = await topUpQueue(at('2026-12-08T09:00:30Z'));
+  expect(next.added.at(-1)).toBe('2026-12-20');
+  expect(next.through).toBe('2026-12-20');
   expect(next.blocked).toEqual({
-    date: '2026-12-14',
-    reason: 'no generator for fan',
+    date: '2026-12-21',
+    reason: 'no generator for arrow',
   });
   expect(await redis.hGet(keys.cfg, 'queueBlocked')).toBe(
-    '2026-12-14: no generator for fan'
+    '2026-12-21: no generator for arrow'
   );
-  expect(await redis.hGet(keys.cfg, 'queuedThrough')).toBe('2026-12-13');
-  await expect(ensurePlate('2026-12-14')).rejects.toThrow(/fan/);
+  expect(await redis.hGet(keys.cfg, 'queuedThrough')).toBe('2026-12-20');
+  await expect(ensurePlate('2026-12-21')).rejects.toThrow(/arrow/);
 });
 
 test('before 09:00 UTC the live plate is still yesterday’s', async () => {
@@ -142,3 +149,40 @@ test('a post’s plate comes from the lookup, with postData only a hint', async 
   // Not a plate post, whatever the hint says.
   expect(await plateForPost('t3_none', b.number)).toBeNull();
 });
+
+test('test weeks run from the live week while every day builds (§9.56)', () => {
+  const weeks = testWeeks(at('2026-11-18T12:00:00Z'));
+  expect(weeks.map((w) => w.monday)).toEqual([
+    '2026-11-16',
+    '2026-11-23',
+    '2026-11-30',
+    '2026-12-07',
+    '2026-12-14',
+  ]);
+  expect(weeks[0]?.label).toBe('Mon 16 Nov to Sun 22 Nov · Bridge, rehearsal');
+  expect(weeks[4]?.label).toBe('Mon 14 Dec to Sun 20 Dec · Fan');
+});
+
+test('a test week posts seven unpinned posts, Monday on top, and leaves the daily post alone', async ({ mocks }) => {
+  const submit = vi.spyOn(mocks.reddit.linksAndComments.plugin, 'SubmitCustomPost');
+  const result = await postTestWeek('2026-11-23');
+  expect(submit).toHaveBeenCalledTimes(7);
+  expect(submit.mock.calls.map((c) => c[0].title)).toEqual([
+    'Plate № 7 · Sun 29 Nov · test',
+    'Plate № 6 · Sat 28 Nov · test',
+    'Plate № 5 · Fri 27 Nov · test',
+    'Plate № 4 · Thu 26 Nov · test',
+    'Plate № 3 · Wed 25 Nov · test',
+    'Plate № 2 · Tue 24 Nov · test',
+    'Plate № 1 · Mon 23 Nov · test',
+  ]);
+  for (const p of result.posted) {
+    expect(await plateNumberForPost(p.postId)).toBe(p.plate);
+    expect(await getPostId(p.plate)).toBeNull();
+  }
+  expect(await redis.hGet(keys.cfg, 'currentPlate')).toBeUndefined();
+  // The day's rollover still makes the real post.
+  const real = await rollover(at('2026-11-26T09:00:30Z'), { allowRehearsal: false });
+  expect(real.status).toBe('created');
+});
+

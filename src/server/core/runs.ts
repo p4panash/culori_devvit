@@ -160,6 +160,8 @@ export const startRun = async (
   );
   await redis.hSetNX(keys.plateStarted, String(plate.number), String(nowMs));
   await redis.hSetNX(keys.plateRuns(plate.number), userId, String(nowMs));
+  // The first run start ever: no prologue after this (§9.11, §9.55).
+  await redis.hSetNX(keys.user(userId), 'joined', String(nowMs));
   await touch(plate, userId);
   return toView(plate, await readHash(plate, userId), null);
 };

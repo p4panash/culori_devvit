@@ -31,7 +31,7 @@ export const ShapeGlyph = ({ shape, size = 40 }: { shape: Shape; size?: number }
       case 'square':
         return <polygon points={poly([45, 135, 225, 315])} />;
       case 'fan':
-        return <polyline points={poly([-30, 0, 30])} />;
+        return <polyline points={poly([-45, 0, 45])} />;
       case 'arrow':
         return <polygon points={poly([0, 150, 210])} />;
       case 'stair':

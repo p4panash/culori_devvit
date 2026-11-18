@@ -6,7 +6,6 @@
 import {
   FINALE_SLOT,
   GENERATOR_VERSION,
-  HUE_GAP,
   matchBand,
   ROUND_COUNT,
   SEPARATION,
@@ -29,7 +28,7 @@ import { plateSeed } from './calendar';
 import { predictRound } from './observer';
 import { designedRate } from './rounds/harmony';
 import { medoidIndex } from './rounds/match';
-import { completions, shapeDef, validPositions } from './rounds/shapes';
+import { completions, gapFor, shapeDef, validPositions } from './rounds/shapes';
 
 export type CheckName =
   | 'structure'
@@ -162,12 +161,9 @@ const checkHarmony = (r: HarmonyRound, out: Issue[]): void => {
   const known = r.corners.map((c) => c.h);
   const tol = r.delta / 2;
 
-  if (r.delta < HUE_GAP.min || r.delta > HUE_GAP.max) {
-    issue(
-      'error',
-      'band',
-      `δ ${r.delta}° outside [${HUE_GAP.min}°, ${HUE_GAP.max}°]`
-    );
+  const gap = gapFor(def);
+  if (r.delta < gap.min || r.delta > gap.max) {
+    issue('error', 'band', `δ ${r.delta}° outside [${gap.min}°, ${gap.max}°]`);
   }
   if (known.length !== def.offsets.length - 1) {
     issue(

@@ -3,14 +3,14 @@
  * palette's L and C, the shape inscribed with one hidden corner, and chips
  * that differ from the answer in hue only, in steps of δ.
  */
-import { HUE_GAP, OBSERVER } from '../../config';
+import { OBSERVER } from '../../config';
 import { normalizeHue, oklchToOklab } from '../../color/oklab';
 import { createRng, randInt, shuffle, type Rng } from '../../rng';
 import type { HarmonyRound, Ring, Scaffold, Shape, Swatch } from '../../types';
 import { predictRound, roundRate, simulateHarmony } from '../observer';
 import { solveDiscrete } from '../solve';
 import { makeSwatch, round4 } from '../swatch';
-import { runOffsets, shapeDef, validPositions } from './shapes';
+import { gapFor, runOffsets, shapeDef, validPositions } from './shapes';
 
 export type HarmonyParams = {
   slot: number;
@@ -81,7 +81,9 @@ export const generateHarmonyRound = (
 ): HarmonyRound | null => {
   const def = shapeDef(p.shape);
   const base = randInt(rng, 0, 360);
-  const hidden = randInt(rng, 0, def.offsets.length);
+  // One draw either way, so shapes without `hideable` keep their plates.
+  const hideable = def.hideable ?? def.offsets.map((_, i) => i);
+  const hidden = hideable[randInt(rng, 0, hideable.length)] ?? 0;
   const positionDraw = rng();
 
   const vertices = def.offsets.map((o) => normalizeHue(base + o));
@@ -102,8 +104,9 @@ export const generateHarmonyRound = (
   };
 
   const deltas: number[] = [];
-  const maxDelta = Math.min(HUE_GAP.max, p.maxDelta ?? HUE_GAP.max);
-  for (let d = HUE_GAP.min; d <= maxDelta; d++) {
+  const gap = gapFor(def);
+  const maxDelta = Math.min(gap.max, p.maxDelta ?? gap.max);
+  for (let d = gap.min; d <= maxDelta; d++) {
     if (layout(d) !== null) deltas.push(d);
   }
 

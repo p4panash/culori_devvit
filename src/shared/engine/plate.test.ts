@@ -10,6 +10,7 @@ import {
   FINALE_SCAFFOLD,
   FINALE_SLOT,
   ROUND_TOLERANCE,
+  SCAFFOLD_RELIEF,
   SHAPE_CALENDAR,
   TARGET_TOLERANCE,
   weekScaffold,
@@ -60,7 +61,7 @@ describe('calendar', () => {
   });
 
   it('refuses shapes without a generator on the real calendar', () => {
-    expect(() => generatePlate('2026-12-14')).toThrow(/fan/);
+    expect(() => generatePlate('2026-12-21')).toThrow(/arrow/);
   });
 });
 
@@ -143,14 +144,14 @@ describe('60 plates (PLAN §6, M2)', () => {
     }
   });
 
-  it('the Sunday finale (the boss) is S4 at 55% target, S3 for the square', () => {
+  it('the Sunday finale (the boss) is S4 at 55% target, S3 for the square and the fan', () => {
     const sundays = plates.filter((p) => p.weekday === 6);
     expect(sundays.length).toBeGreaterThanOrEqual(8);
     expect(sundays.some((p) => p.shape === 'square')).toBe(true);
     for (const p of sundays) {
       const finale = p.rounds[FINALE_SLOT - 1];
       expect(finale?.kind === 'harmony' && finale.scaffold).toBe(
-        p.shape === 'square' ? 3 : 4
+        SCAFFOLD_RELIEF.includes(p.shape) ? 3 : 4
       );
       expect(finale?.target).toBe(0.55);
     }

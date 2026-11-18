@@ -52,8 +52,8 @@ export const SHAPE_CALENDAR: readonly Shape[] = [
   'crossing',
 ];
 
-/** Shapes with a generator. The other four arrive in M8. */
-export const BUILT_SHAPES: readonly Shape[] = ['bridge', 'triangle', 'square'];
+/** Shapes with a generator. Arrow, Stair and Crossing come after judging. */
+export const BUILT_SHAPES: readonly Shape[] = ['bridge', 'triangle', 'square', 'fan'];
 
 // ---------------------------------------------------------------- palettes
 
@@ -210,9 +210,10 @@ export const FINALE_SCAFFOLD: readonly Scaffold[] = [0, 1, 1, 2, 2, 3, 4];
  * With four chips the square's run must fit in the 180° between the socket's
  * neighbours, so δ stops at 36° and the answer sits mid-run; the simulated
  * player then can't reach the S2+ targets. Its Thu–Fri play at S1, Sat–Sun at
- * S2 and the Sunday boss at S3. Review rounds (always S1) are unaffected.
+ * S2 and the Sunday boss at S3. The fan's chips stop at 30° for the same
+ * reason (§9.52). Review rounds (always S1) are unaffected.
  */
-export const SCAFFOLD_RELIEF: readonly Shape[] = ['square'];
+export const SCAFFOLD_RELIEF: readonly Shape[] = ['square', 'fan'];
 
 /** A week-shape scaffold after `SCAFFOLD_RELIEF`: S0 and S1 never move. */
 export const weekScaffold = (shape: Shape, level: Scaffold): Scaffold => {

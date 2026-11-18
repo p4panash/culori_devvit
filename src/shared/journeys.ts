@@ -22,6 +22,12 @@ export const JOURNEY_ACTIONS = [
   'names_open',
   /** The Colour Atlas opened from the header menu. */
   'atlas_open',
+  /** "This week" opened from the header menu (§9.54). */
+  'week_open',
+  /** A day's finale tried in the week view. Details `d0`–`d6` (Mon–Sun). */
+  'week_try',
+  /** The prologue (§9.55). Details `start` (Play), `skip`, `done` (all three rounds). */
+  'prologue',
   /** The leaderboard opened. Details `card` (the row) / `menu`. */
   'leaderboard_open',
   /** The header menu opened. */

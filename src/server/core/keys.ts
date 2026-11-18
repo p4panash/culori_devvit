@@ -83,6 +83,8 @@ export const keys = {
   crowned: 'crowned',
   /** Sorted set: colour id → plate number it was crowned on. The Colour Atlas. */
   atlas: 'atlas',
+  /** String: a day's week-view demo finale, JSON (PLAN §9.54). 21-day TTL. */
+  demo: (date: string) => `demo:${date}`,
   /** Sorted set: userId → crowns × 10⁶ + names posted. The Namers board. */
   namers: 'namers',
 

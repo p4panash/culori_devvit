@@ -9,7 +9,7 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import { describeMiss, nearestName } from '../../shared/color/describe';
 import type { MatchRound } from '../../shared/types';
-import type { GameActions } from '../state/useGame';
+import type { RoundActions } from '../state/useGame';
 import { MATCH_LABEL } from './copy';
 import {
   TIMING,
@@ -28,7 +28,7 @@ type Phase = 'play' | 'picked' | 'right' | 'wrong';
 
 export type StageProps<R> = {
   round: R;
-  actions: GameActions;
+  actions: RoundActions;
   fx: RefObject<HTMLDivElement | null>;
 };
 
@@ -81,7 +81,7 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
     if (out.result.correct) {
       if (layer !== null && goalRef.current !== null) {
         const from = boxIn(layer, el);
-        floatGain(layer, from, scoreBox(layer), out.result.points);
+        if (out.result.points > 0) floatGain(layer, from, scoreBox(layer), out.result.points);
         await fly(layer, from, boxIn(layer, goalRef.current), hex, '0px');
       }
       if (!(await r.pause(0))) return;

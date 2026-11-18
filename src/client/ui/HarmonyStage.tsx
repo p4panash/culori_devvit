@@ -7,11 +7,14 @@
  *
  * Scaffolds: S0 lit ring (the answer shows through the socket), S1 fogged
  * round the socket (wider on harder slots, §9.16), S2 dots only, S3 open
- * shape with no socket. S4 (swatch row) is M8; until then it draws as S3.
+ * shape with no socket. S4, the Sunday boss (§9.53): no wheel at all, just
+ * the shape's glyph over its known colours in a row and an empty slot; the
+ * pick flies into the slot, then the wheel assembles and reveals as usual.
  */
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { nearestName } from '../../shared/color/describe';
 import { normalizeHue } from '../../shared/color/oklab';
+import { shapeDef } from '../../shared/engine/rounds/shapes';
 import type { HarmonyRound } from '../../shared/types';
 import {
   DOT_R,
@@ -20,12 +23,14 @@ import {
   VIEW,
   fogHalfWidth,
   outlineLength,
-  perimeterOrder,
+  placedOutline,
   ringPoint,
+  rowOrder,
   shapeOutline,
   trayOrder,
 } from '../../shared/wheel';
-import { CAPTIONS, STAGE_LABEL } from './copy';
+import { ShapeGlyph } from './bits';
+import { CAPTIONS, SHAPE_NAME, STAGE_LABEL } from './copy';
 import {
   Dot,
   PickDisc,
@@ -62,6 +67,7 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
   const svgRef = useRef<SVGSVGElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
   const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const slotRef = useRef<HTMLSpanElement>(null);
 
   const segments = useMemo(() => ringSegments(round.ring), [round.ring]);
   const order = useMemo(() => trayOrder(round), [round]);
@@ -83,12 +89,23 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
   const [placed, setPlaced] = useState<Placed[]>([]);
   const [disc, setDisc] = useState<Disc | null>(null);
   const [labelSize, setLabelSize] = useState(LABEL_UNITS);
+  // The fan is an open path, not a polygon (§9.52).
+  const path = shapeDef(round.shape).path === true;
+  /** S4: the swatch row until the pick lands, then the wheel. */
+  const row = s === 4;
+  const [assembled, setAssembled] = useState(false);
+  const rowHues = useMemo(
+    () => (row ? rowOrder(cornerHues, round.socket, path) : []),
+    [row, cornerHues, round.socket, path]
+  );
 
-  const outline = useMemo(() => {
-    if (through === null) return shapeOutline(cornerHues, round.socket, s >= 3);
-    const hues = perimeterOrder([...cornerHues, through]);
-    return { points: hues.map((h) => ringPoint(h)), closed: true };
-  }, [cornerHues, round.socket, s, through]);
+  const outline = useMemo(
+    () =>
+      through === null
+        ? shapeOutline(cornerHues, round.socket, s >= 3, path)
+        : placedOutline(cornerHues, through, path),
+    [cornerHues, round.socket, s, through, path]
+  );
 
   const onEnter = useCallback(() => {
     const svg = svgRef.current;
@@ -167,11 +184,17 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
     }
     if (layer !== null) {
       const from = boxIn(layer, el);
-      if (out.result.correct) floatGain(layer, from, scoreBox(layer), out.result.points);
-      const to = dotBox(layer, pick.h);
-      if (to !== null) await fly(layer, from, to, pick.hex, '50%');
+      if (out.result.correct && out.result.points > 0) floatGain(layer, from, scoreBox(layer), out.result.points);
+      const slot = row ? slotRef.current : null;
+      const to = slot !== null ? boxIn(layer, slot) : dotBox(layer, pick.h);
+      if (to !== null) await fly(layer, from, to, pick.hex, slot !== null ? '10px' : '50%');
     }
     if (!(await r.pause(0))) return;
+    if (row) {
+      // The wheel assembles: track, corners and the open shape, then the pick.
+      setAssembled(true);
+      if (!(await r.pause(reducedMotion() ? 150 : TIMING.assemble))) return;
+    }
 
     // The pick lands: the shape is drawn through it and the ring lights.
     setPlaced([{ hue: pick.h, hex: pick.hex, ghost: false }]);
@@ -223,7 +246,7 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
   return (
     <main className="body">
       <section className="stage stage-harmony">
-        <div className="ring-box">
+        <div className={`ring-box${row && !assembled ? ' is-away' : ''}`}>
           <RingSvg ref={svgRef} glow={glow} label={`${STAGE_LABEL[round.shape]} on the hue ring`}>
             {s >= 2 ? (
               <circle className="ring-track" cx={VIEW / 2} cy={VIEW / 2} r={RING_R} />
@@ -250,6 +273,25 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
             </g>
           </RingSvg>
         </div>
+        {row && !assembled ? (
+          <div
+            className="swatch-row"
+            role="img"
+            aria-label={`${SHAPE_NAME[round.shape]}: ${rowHues.length - 1} colours and one missing`}
+          >
+            <ShapeGlyph shape={round.shape} size={44} />
+            <div className="swatch-cells" style={{ '--n': rowHues.length }}>
+              {rowHues.map((h, i) => {
+                const corner = round.corners.find((c) => c.h === h);
+                return corner === undefined ? (
+                  <span key={`slot-${i}`} ref={slotRef} className="swatch-cell is-slot" />
+                ) : (
+                  <span key={corner.hex} className="swatch-cell" style={{ '--c': corner.hex }} />
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
         {/* On a miss the label gives way to the shape's rule (HANDOFF §1B). */}
         <span ref={labelRef} className={`stage-label${trued && rule !== undefined ? ' is-rule' : ''}`}>
           {trued && rule !== undefined ? rule : STAGE_LABEL[round.shape]}

@@ -52,6 +52,13 @@
         "endpoint": "/internal/menu/repost-plate"
       },
       {
+        "label": "Post a test week",
+        "description": "Culori (r/Culori_dev only): seven posts, Monday to Sunday, each playing that day's plate; not pinned, the daily post still goes up",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-test-week"
+      },
+      {
         "label": "Calibration report",
         "description": "Culori: per-round success rate and median time for any plate",
         "location": "subreddit",
@@ -107,7 +114,8 @@
     "calibPlate": "/internal/forms/calibration-plate",
     "calibReport": "/internal/forms/calibration-done",
     "regenerateConfirm": "/internal/forms/regenerate-plates",
-    "rerollPlate": "/internal/forms/reroll-plate"
+    "rerollPlate": "/internal/forms/reroll-plate",
+    "testWeek": "/internal/forms/test-week"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",

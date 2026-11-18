@@ -564,6 +564,41 @@ button:focus-visible {
   width: min(100cqw - 24px, 100cqh - 24px);
   aspect-ratio: 1;
   max-width: 100%;
+  transition: opacity 360ms ease-out;
+}
+/* S4 (§9.53): no wheel until the pick lands, only the swatch row. */
+.ring-box.is-away {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+.swatch-row {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(12px, 5cqh, 24px);
+  color: var(--ink);
+}
+.swatch-row .glyph-shape {
+  stroke: var(--ink);
+}
+.swatch-cells {
+  display: grid;
+  grid-template-columns: repeat(var(--n), clamp(48px, 17cqw, 80px));
+  gap: clamp(8px, 3cqw, 14px);
+}
+.swatch-cell {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--c);
+  box-shadow: 0 0 16px -4px var(--c);
+}
+.swatch-cell.is-slot {
+  border: 2px dashed var(--ink-2);
+  background: none;
+  box-shadow: none;
 }
 .ring {
   display: block;
@@ -1928,4 +1963,145 @@ button:focus-visible {
   .atlas-row {
     animation: just-fade 200ms ease-out;
   }
+}
+
+/* ---------------------------------------------------------------- M8:
+   the week view (PLAN §9.54), from the header menu. */
+.week {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  min-height: 0;
+  margin-inline: auto;
+  padding: 0 var(--pad) var(--pad);
+}
+.week-cap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.week-cap .glyph-shape {
+  stroke: var(--ink);
+}
+.week-list {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.week-list > li {
+  animation: tag-in 240ms ease-out backwards;
+  animation-delay: calc(var(--j) * 30ms);
+}
+.week-list > li + li {
+  border-top: 1px solid var(--rule);
+}
+.week-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.week-row[data-today='1'] .week-day b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.week-day {
+  display: grid;
+  justify-items: center;
+  font-size: 14px;
+  line-height: 1.15;
+}
+.week-day span {
+  color: var(--ink-2);
+}
+.week-t {
+  display: grid;
+  min-width: 0;
+}
+.week-level {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.week-sub {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.week-mark {
+  font-size: 16px;
+  font-weight: 800;
+}
+.week-mark[data-right='0'] {
+  color: var(--ink-2);
+}
+.week-pct {
+  display: grid;
+  justify-items: end;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.week-pct-l {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.week-free {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.week-play {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+@media (prefers-reduced-motion: reduce) {
+  .week-list > li {
+    animation: just-fade 200ms ease-out;
+  }
+}
+
+/* ---------------------------------------------------------------- M8:
+   the prologue (PLAN §9.55): its own header over the warm-up rounds. */
+.hd-warm {
+  gap: 8px;
+}
+.warm-t {
+  font-family: var(--font-display);
+  font-size: 20px;
+  white-space: nowrap;
+}
+.warm-n {
+  margin-left: 4px;
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+.warm-skip {
+  min-height: 34px;
+  padding: 0 18px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  background: none;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
 }

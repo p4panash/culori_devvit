@@ -94,7 +94,9 @@ for (const size of SIZES) {
       const tag = `${size.w}x${size.h}-${scheme}-${motion === 'reduce' ? 'rm' : 'm'}`;
       if (only !== undefined && !tag.includes(only)) continue;
       // Light runs land on a crowned colour, dark ones on an uncrowned one.
-      await fetch(`${BASE}/harness/reset?date=${DATE}&crown=${scheme === 'light' ? 1 : 0}`);
+      // Reduced-motion runs start as first-timers: the prologue plays first (§9.55).
+      const warm = motion === 'reduce';
+      await fetch(`${BASE}/harness/reset?date=${DATE}&crown=${scheme === 'light' ? 1 : 0}&prologue=${warm ? 1 : 0}`);
       const ctx = await browser.newContext({
         viewport: { width: size.w, height: size.h },
         colorScheme: scheme,
@@ -114,6 +116,19 @@ for (const size of SIZES) {
         };
         await check('start', true);
         await page.click('.play');
+        if (warm) {
+          // Three warm-up rounds, unscored, then the run.
+          for (let w = 1; w <= 3; w++) {
+            await page.waitForSelector('.hd-warm', { timeout: 10_000 });
+            await page.waitForSelector('.chip:not([disabled])', { timeout: 15_000 });
+            await check(`warm${w}`, true);
+            const chips = await page.$$('.chip');
+            await chips[w % chips.length].click();
+            await wait(w === 3 ? 2600 : 1800);
+          }
+          if ((await page.$('.hd-warm')) !== null)
+            failures.push(`${tag}: the prologue did not hand over to the run`);
+        }
         const init = await (await fetch(`${BASE}/api/init`)).json();
         const rounds = init.plate.rounds.length;
         for (let round = 1; round <= rounds; round++) {
@@ -121,6 +136,14 @@ for (const size of SIZES) {
             timeout: 15_000,
           });
           await check(`r${round}`, round === 1 || round === 5);
+          // S4, the Sunday boss (§9.53): the swatch row, no wheel, until the pick.
+          if (init.plate.rounds[round - 1]?.scaffold === 4) {
+            const row = await page.$('.swatch-row .swatch-cell.is-slot');
+            const away = await page.$('.ring-box.is-away');
+            if (row === null || away === null)
+              failures.push(`${tag} r${round}: S4 shows the wheel, not the swatch row`);
+            else await check(`r${round}-s4`, true);
+          }
           const chips = await page.$$('.chip');
           // Varying taps; the order is shuffled, so some are right, some wrong.
           await chips[round % chips.length].click();
@@ -171,8 +194,12 @@ for (const size of SIZES) {
             failures.push(`${tag}: the spin ring is ${ring.w}x${ring.h}`);
           const dots = await page.$$eval('.spin .dots > *', (els) => els.length);
           if (dots !== lit) failures.push(`${tag}: ${dots} dots on the spin, ${lit} right`);
-          if ((await page.$('.spin-crown[data-on="1"]')) === null)
-            failures.push(`${tag}: the landed colour shows no current name`);
+          // A colour with no crown and no name yet has no "Now:" line (§9.49).
+          const court = await (await fetch(`${BASE}/api/court`)).json();
+          const landedOn = court.colours.find((c) => c.hex === court.colour);
+          const named = landedOn?.crown != null || landedOn?.pool != null;
+          if (named !== ((await page.$('.spin-crown[data-on="1"]')) !== null))
+            failures.push(`${tag}: the current name line is ${named ? 'missing' : 'shown with no name'}`);
           const crowned = (await page.$('.spin-crown .act-crown')) !== null;
           if (crowned !== (scheme === 'light'))
             failures.push(`${tag}: crown icon ${crowned ? 'shown' : 'missing'} on the current name`);
@@ -189,6 +216,29 @@ for (const size of SIZES) {
         await wait(500);
         if (await need('.atlas-row', 'the Atlas has no rows')) await check('atlas', true);
         await page.click('[aria-label="Close the Colour Atlas"]');
+        await wait(300);
+
+        // The week view (§9.54): seven finales; Sunday's is tried, unscored,
+        // and the row comes back marked.
+        await page.click('[data-menu-button]');
+        await wait(200);
+        await page.click('.menu-item:has-text("This week")');
+        await page.waitForSelector('.week-row', { timeout: 15_000 });
+        await wait(400);
+        const days = await page.$$eval('.week-row', (els) => els.length);
+        if (days !== 7) failures.push(`${tag}: the week view has ${days} days`);
+        await check('week', true);
+        await page.click('.week-list > li:last-child .week-row');
+        await page.waitForSelector('.week-play .chip:not([disabled])', { timeout: 10_000 });
+        await check('week-try', true);
+        const sundayS4 = (await page.$('.week-play .swatch-row')) !== null;
+        await page.click('.week-play .chip');
+        await page.waitForSelector('.week-mark', { timeout: 10_000 });
+        await check('week-tried', false);
+        // On a Sunday plate the week's Sunday is this plate's own finale.
+        if (!sundayS4 && init.plate.weekday === 6 && init.plate.rounds.at(-1)?.scaffold === 4)
+          failures.push(`${tag}: the week view's Sunday finale is not a swatch row`);
+        await page.click('[aria-label="Close the week"]');
         await wait(300);
 
         // The leaderboard opens in the card's place at every size, so the

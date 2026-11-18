@@ -11,7 +11,7 @@ import {
   type RoundReport,
 } from '../core/stats';
 import { plateDateAt } from '../../shared/engine/calendar';
-import { plateNumberForPost, repostPlate, rollover } from '../core/posts';
+import { plateNumberForPost, postTestWeek, repostPlate, rollover, testWeeks } from '../core/posts';
 import { canReset, resetRun } from '../core/reset';
 import { redditComments } from '../core/comments';
 import { crownByMod, disqualify } from '../core/names';
@@ -196,6 +196,50 @@ menu.post('/regenerate-plates', (c) =>
 );
 
 export const REROLL_FORM = 'rerollPlate';
+export const TEST_WEEK_FORM = 'testWeek';
+
+/** Test posts belong in r/Culori_dev, never the public subreddit (§9.56). */
+const inPublicSub = (): boolean => !canReset(1, context.subredditName ?? '');
+
+/**
+ * "Post a test week" (§9.56): one post per day of a chosen week, so every
+ * weekday's difficulty, the Sunday boss and the weekend prologue can be
+ * played today. `/internal/forms/test-week` posts them.
+ */
+menu.post('/post-test-week', (c) => {
+  if (inPublicSub()) {
+    return c.json<UiResponse>({ showToast: 'Test weeks are for r/Culori_dev, not the public subreddit' });
+  }
+  const weeks = testWeeks(Date.now());
+  if (weeks.length === 0) return c.json<UiResponse>({ showToast: 'No week can be built yet' });
+  return c.json<UiResponse>({
+    showForm: {
+      name: TEST_WEEK_FORM,
+      form: {
+        title: 'Post a test week',
+        description:
+          'Seven posts, Monday to Sunday, each playing that day’s plate. Not pinned, and the daily post still goes up as usual. Runs on them count on that day’s boards here.',
+        acceptLabel: 'Post 7',
+        cancelLabel: 'Cancel',
+        fields: [
+          {
+            type: 'select',
+            name: 'week',
+            label: 'Week',
+            options: weeks.map((w) => ({ label: w.label, value: w.monday })),
+            defaultValue: [weeks[0]?.monday ?? ''],
+          },
+          {
+            type: 'boolean',
+            name: 'confirm',
+            label: 'Yes, post seven test posts',
+            defaultValue: false,
+          },
+        ],
+      },
+    },
+  });
+});
 
 /**
  * "Reroll a plate's colours" (PLAN §9.45): asks which plate, defaulting to
@@ -331,6 +375,32 @@ forms.post('/regenerate-plates', async (c) => {
     return c.json<UiResponse>({
       showToast: 'Regenerating failed; see the logs',
     });
+  }
+});
+
+forms.post('/test-week', async (c) => {
+  try {
+    if (inPublicSub()) {
+      return c.json<UiResponse>({ showToast: 'Test weeks are for r/Culori_dev, not the public subreddit' });
+    }
+    const body: unknown = await c.req.json().catch(() => null);
+    if (typeof body !== 'object' || body === null || Reflect.get(body, 'confirm') !== true) {
+      return c.json<UiResponse>({ showToast: 'Nothing posted: tick the box to post' });
+    }
+    const raw: unknown = Reflect.get(body, 'week');
+    const picked: unknown = Array.isArray(raw) ? raw[0] : raw;
+    const week = testWeeks(Date.now()).find((w) => w.monday === picked);
+    if (week === undefined) return c.json<UiResponse>({ showToast: 'Pick a week from the list' });
+    const result = await postTestWeek(week.monday);
+    console.log('test-week:', JSON.stringify(result));
+    const monday = result.posted.at(-1);
+    return c.json<UiResponse>({
+      showToast: `Posted ${result.posted.length} test plates: ${week.label}`,
+      ...(monday === undefined ? {} : { navigateTo: postUrl(monday.postId) }),
+    });
+  } catch (error) {
+    console.error('test-week failed:', error);
+    return c.json<UiResponse>({ showToast: 'Posting the test week failed; see the logs' });
   }
 });
 

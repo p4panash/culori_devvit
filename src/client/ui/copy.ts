@@ -3,11 +3,11 @@
  * §5.1). Captions replaced the tip cards on 16 Nov (HANDOFF §1).
  */
 import type { TipKind } from '../../shared/api';
-import type { Plate, Shape } from '../../shared/types';
+import type { Plate, Scaffold, Shape } from '../../shared/types';
 
 /**
  * The stage label names what the shape is, not just "finish" it (§9.29).
- * Fan, Arrow, Stair and Crossing are written in M8.
+ * Arrow, Stair and Crossing come after judging.
  */
 export const STAGE_LABEL: Record<Shape, string> = {
   bridge: 'Pick the opposite colour',
@@ -27,13 +27,14 @@ export type Tip = { title: string; lines: string[] };
  * The first-miss captions (16 Nov, HANDOFF §1B): one short line on the
  * reveal, no card, no button, no stop. Harmony shows its line on every miss,
  * in the stage label's place; match shows it under the miss phrase on the
- * first miss only. Fan, Arrow, Stair and Crossing are written in M8.
+ * first miss only. Arrow, Stair and Crossing come after judging.
  */
 export const CAPTIONS: Partial<Record<TipKind, string>> = {
   match: 'Same hue, same shade',
   bridge: 'Opposite: half a turn apart',
   triangle: 'A triad: a third of a turn apart',
   square: 'A tetrad: a quarter turn apart',
+  fan: 'A fan: an eighth of a turn apart',
 };
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -116,3 +117,12 @@ export const weekRange = (monday: string, sunday: string): string =>
 
 export const playedText = (n: number): string =>
   n === 0 ? 'No one has played yet' : `${fmt(n)} played`;
+
+/** What each scaffold shows, in a word or two (PLAN §2.3). */
+export const SCAFFOLD_NAME: Record<Scaffold, string> = {
+  0: 'Lit ring',
+  1: 'Fogged ring',
+  2: 'Dots only',
+  3: 'Open shape',
+  4: 'Swatches',
+};

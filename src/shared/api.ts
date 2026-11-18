@@ -4,7 +4,7 @@
  * its own copy and re-scores every run from it.
  */
 import type { PoolName } from './court';
-import type { Plate, Round, Shape } from './types';
+import type { HarmonyRound, Plate, Round, Shape, Weekday } from './types';
 
 /**
  * A first-miss tip, one per round kind: match, and each harmony shape
@@ -147,6 +147,8 @@ export type InitResponse =
       shared: string | null;
       /** This player's name on the previous plate (M8b). */
       lastName: MyName | null;
+      /** Play the three-round prologue first (§9.55). False when logged out: the client decides. */
+      prologue: boolean;
     }
   | { type: 'init'; status: 'no-plate'; postId: string };
 
@@ -264,6 +266,22 @@ export type AtlasEntry = {
 
 /** The Colour Atlas: every crowned colour, newest first (PLAN §9.42). */
 export type AtlasResponse = { type: 'atlas'; entries: AtlasEntry[]; count: number };
+
+/**
+ * One day of the week view (PLAN §9.54): its finale, real once the day is
+ * closed or you've played it, otherwise a demo with the same shape,
+ * scaffold, chips and target. Null if no demo could be built.
+ */
+export type WeekDay = {
+  date: string;
+  weekday: Weekday;
+  /** The live plate's day. */
+  today: boolean;
+  real: boolean;
+  round: HarmonyRound | null;
+};
+
+export type WeekResponse = { type: 'week'; monday: string; shape: Shape; days: WeekDay[] };
 
 export type ShareRequest = { message: string };
 

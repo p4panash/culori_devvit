@@ -47,6 +47,9 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `names_open` | **Name a colour, win a crown** on the result card opens the naming spin | none |
 | `name_submit` | **Comment as u/…** in Reddit's form after **Name** on a colour, once Reddit has posted the name as the player's comment | `new` (the colour had no crown) or `challenge` (it had one) |
 | `atlas_open` | **Colour Atlas** in the header menu | none |
+| `week_open` | **This week** in the header menu (PLAN §9.54) | none |
+| `week_try` | A day in the week view, to try its finale unscored | `d0`–`d6`: Monday to Sunday |
+| `prologue` | **Play** that opens the prologue, then **Skip** or the end of its third round (PLAN §9.55) | `start`, `skip` or `done` |
 | `leaderboard_open` | The Leaderboard row on the result card, or Leaderboard in the header menu | `card` or `menu` |
 | `menu_open` | The header menu button (opening only) | none |
 | `how_open` | **How to play** on the start screen | none |

@@ -5,7 +5,9 @@
  */
 import { hueDistance, normalizeHue } from '../../color/oklab';
 import type { Shape } from '../../types';
+import { HUE_GAP } from '../../config';
 import { BRIDGE } from './bridge';
+import { FAN } from './fan';
 import { SQUARE } from './square';
 import { TRIANGLE } from './triangle';
 
@@ -13,13 +15,23 @@ export type ShapeDef = {
   shape: Shape;
   /** Vertex hues relative to the first vertex, degrees. */
   offsets: readonly number[];
+  /** Vertices that may be the hidden one; every vertex when absent. */
+  hideable?: readonly number[];
+  /** An open path (the fan), not a closed polygon. */
+  path?: boolean;
+  /** δ range when it differs from `HUE_GAP` (the fan, §9.52). */
+  gap?: { min: number; max: number };
 };
 
-/** Shapes with a generator. M8 adds the other four. */
+/** The chip spacing range for a shape. */
+export const gapFor = (def: ShapeDef): { min: number; max: number } => def.gap ?? HUE_GAP;
+
+/** Shapes with a generator. Arrow, Stair and Crossing come after judging. */
 export const SHAPES: Partial<Record<Shape, ShapeDef>> = {
   bridge: BRIDGE,
   triangle: TRIANGLE,
   square: SQUARE,
+  fan: FAN,
 };
 
 export const shapeDef = (shape: Shape): ShapeDef => {
@@ -33,7 +45,8 @@ export const shapeDef = (shape: Shape): ShapeDef => {
 /**
  * Every hue that would complete the shape given the visible corners, within
  * `tol` degrees, including mirrored placements (PLAN §3.3 uniqueness). For the
- * bridge, the triangle and the square the mirror coincides with the shape itself.
+ * bridge, the triangle and the square the mirror coincides with the shape itself;
+ * for the fan it is the continuation past the other end.
  */
 export const completions = (
   def: ShapeDef,

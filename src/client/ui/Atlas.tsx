@@ -45,7 +45,7 @@ export const Atlas = ({ onClose }: { onClose: () => void }) => {
           {atlas === null ? (
             <li className="lb-empty">{failed ? 'Could not load the Atlas' : 'Loading…'}</li>
           ) : atlas.entries.length === 0 ? (
-            <li className="lb-empty">Names are crowned at 09:00 UTC, from Name Court’s duels.</li>
+            <li className="lb-empty">Names are crowned at 09:00 UTC: the most upvoted name wins.</li>
           ) : (
             atlas.entries.map((e, j) => (
               <li key={e.hex} className="atlas-row" style={{ '--c': e.hex, '--j': Math.min(j, 12) }}>

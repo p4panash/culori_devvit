@@ -10,8 +10,11 @@ import {
   fogHalfWidth,
   fogOpacity,
   outlineLength,
+  pathOrder,
   perimeterOrder,
+  placedOutline,
   ringPoint,
+  rowOrder,
   shapeOutline,
   trayOrder,
 } from './wheel';
@@ -51,6 +54,41 @@ describe('shape outline', () => {
     expect(mid.points.map((p) => p.x.toFixed(3))).toEqual(
       [190, 280, 10].map((h) => ringPoint(h).x.toFixed(3))
     );
+  });
+});
+
+describe('fan outline (§9.52)', () => {
+  it('runs end to end across 0°, never closed', () => {
+    expect(pathOrder([20, 335, 290])).toEqual([290, 335, 20]);
+    const { points, closed } = shapeOutline([335, 290], 20, false, true);
+    expect(closed).toBe(false);
+    expect(points.map((p) => p.x.toFixed(3))).toEqual(
+      [290, 335, 20].map((h) => ringPoint(h).x.toFixed(3))
+    );
+  });
+
+  it('shows only the edge between the known corners when open (S3)', () => {
+    const { points, closed } = shapeOutline([335, 290], 20, true, true);
+    expect(closed).toBe(false);
+    expect(points).toHaveLength(2);
+  });
+
+  it('draws through a placed hue as a path, polygons stay closed', () => {
+    expect(placedOutline([335, 290], 30, true).closed).toBe(false);
+    expect(placedOutline([0, 120], 240).closed).toBe(true);
+  });
+});
+
+describe('S4 swatch row (§9.53)', () => {
+  it('puts the missing corner last, polygons read round from after it', () => {
+    expect(rowOrder([10, 190, 280], 100)).toEqual([190, 280, 10, 100]);
+    expect(rowOrder([0, 120], 240)).toEqual([0, 120, 240]);
+    expect(rowOrder([30], 210)).toEqual([30, 210]);
+  });
+
+  it('reads the fan towards the end that is continued, either way round', () => {
+    expect(rowOrder([335, 290], 20, true)).toEqual([290, 335, 20]);
+    expect(rowOrder([335, 20], 290, true)).toEqual([20, 335, 290]);
   });
 });
 

@@ -62,21 +62,64 @@ export const outlineLength = (
   return sum;
 };
 
+/** Hues along an open path (the fan, §9.52): by offset from the first. */
+export const pathOrder = (hues: readonly number[]): number[] => {
+  const ref = hues[0] ?? 0;
+  return [...hues].sort((a, b) => signedOffset(ref, a) - signedOffset(ref, b));
+};
+
 /**
  * The shape's outline. `open` (scaffold S3) leaves out the two edges that
  * touch the socket: only the known corners and the edges between them show.
+ * A `path` shape (the fan) is never closed: its outline runs end to end, and
+ * open it is just the edge between the two known corners.
  */
 export const shapeOutline = (
   corners: readonly number[],
   socket: number,
-  open: boolean
+  open: boolean,
+  path = false
 ): { points: Point[]; closed: boolean } => {
+  if (path) {
+    const hues = pathOrder(open ? corners : [...corners, socket]);
+    return { points: hues.map((h) => ringPoint(h)), closed: false };
+  }
   const order = perimeterOrder([...corners, socket]);
   if (!open) return { points: order.map((h) => ringPoint(h)), closed: true };
   const at = order.findIndex((h) => hueDistance(h, socket) < 1e-6);
   // Start just after the socket and walk round to just before it.
   const walk = [...order.slice(at + 1), ...order.slice(0, Math.max(0, at))];
   return { points: walk.map((h) => ringPoint(h)), closed: false };
+};
+
+/**
+ * S4's swatch row (PLAN §2.3, §9.53): the known corners in the shape's own
+ * order, the missing one last. Polygons read round from just after the
+ * socket; a path (the fan) reads towards the end that is continued.
+ */
+export const rowOrder = (
+  corners: readonly number[],
+  socket: number,
+  path = false
+): number[] => {
+  const isSocket = (h: number): boolean => hueDistance(h, socket) < 1e-6;
+  if (path) {
+    const order = pathOrder([...corners, socket]);
+    return isSocket(order[0] ?? NaN) ? order.reverse() : order;
+  }
+  const order = perimeterOrder([...corners, socket]);
+  const at = order.findIndex(isSocket);
+  return [...order.slice(at + 1), ...order.slice(0, Math.max(0, at)), socket];
+};
+
+/** The outline drawn through a placed hue (the pick, then the answer). */
+export const placedOutline = (
+  corners: readonly number[],
+  placed: number,
+  path = false
+): { points: Point[]; closed: boolean } => {
+  const hues = path ? pathOrder([...corners, placed]) : perimeterOrder([...corners, placed]);
+  return { points: hues.map((h) => ringPoint(h)), closed: !path };
 };
 
 // ---------------------------------------------------------------- fog

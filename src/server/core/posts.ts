@@ -9,11 +9,14 @@
  * Plate № 1 (PLAN §9.3).
  */
 import { reddit, redis } from '@devvit/web/server';
-import { GAME_NAME } from '../../shared/config';
+import { GAME_NAME, SHAPE_CALENDAR } from '../../shared/config';
 import {
+  addDays,
   dateInfo,
+  mondayOf,
   plateDateAt,
   unbuildableReason,
+  weekShapes,
 } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
@@ -38,7 +41,7 @@ const MONTHS = [
 ];
 
 /** "Thu 26 Nov" for a plate date. */
-export const shortDate = (plate: Plate): string => {
+export const shortDate = (plate: Pick<Plate, 'date' | 'weekday'>): string => {
   const month = MONTHS[Number(plate.date.slice(5, 7)) - 1] ?? '';
   return `${WEEKDAYS[plate.weekday] ?? ''} ${Number(plate.date.slice(8, 10))} ${month}`;
 };
@@ -181,3 +184,60 @@ export const repostPlate = async (nowMs: number): Promise<RepostResult> => {
     await redis.del(lock);
   }
 };
+
+// ---------------------------------------------------------------- test weeks
+
+/** Weeks offered to "Post a test week": this one and the next few that build. */
+const TEST_WEEKS_AHEAD = 6;
+
+export type TestWeek = { monday: string; label: string };
+
+/**
+ * The weeks "Post a test week" can post (§9.56): from the live plate's
+ * week on, while every day of the week has a generator.
+ */
+export const testWeeks = (nowMs: number): TestWeek[] => {
+  const first = mondayOf(plateDateAt(nowMs));
+  const out: TestWeek[] = [];
+  for (let k = 0; k < TEST_WEEKS_AHEAD; k++) {
+    const monday = addDays(first, 7 * k);
+    const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+    if (days.some((d) => unbuildableReason(d) !== null)) break;
+    const sun = addDays(monday, 6);
+    const shape = weekShapes(Math.max(0, dateInfo(monday).week), SHAPE_CALENDAR).shape;
+    const name = shape.charAt(0).toUpperCase() + shape.slice(1);
+    const rehearsal = dateInfo(sun).number < 1 ? ', rehearsal' : '';
+    out.push({ monday, label: `${shortDate(dateOnly(monday))} to ${shortDate(dateOnly(sun))} · ${name}${rehearsal}` });
+  }
+  return out;
+};
+
+const dateOnly = (date: string): Pick<Plate, 'date' | 'weekday'> => ({ date, weekday: dateInfo(date).weekday });
+
+export type TestWeekResult = { posted: { date: string; plate: number; postId: string }[] };
+
+/**
+ * "Post a test week" (§9.56), r/Culori_dev only: one post per day of the
+ * week starting `monday`, Sunday first so Monday sits on top of New. Each
+ * plays its day's real plate, but it is not the day's post: it isn't
+ * pinned, isn't recorded as the plate's post and doesn't move
+ * `currentPlate`, so the daily rollover still posts as usual.
+ */
+export const postTestWeek = async (monday: string): Promise<TestWeekResult> => {
+  const posted: TestWeekResult['posted'] = [];
+  for (let i = 6; i >= 0; i--) {
+    const plate = await ensurePlate(addDays(monday, i));
+    const post = await reddit.submitCustomPost({
+      title: `${postTitle(plate)} · test`,
+      entry: 'default',
+      postData: { plate: plate.number, date: plate.date },
+      textFallback: {
+        text: `${GAME_NAME} · ${postTitle(plate)}, a test post. Open it in the Reddit app or on new Reddit to play.`,
+      },
+    });
+    await redis.hSet(keys.plateByPost, { [post.id]: String(plate.number) });
+    posted.push({ date: plate.date, plate: plate.number, postId: post.id });
+  }
+  return { posted };
+};
+

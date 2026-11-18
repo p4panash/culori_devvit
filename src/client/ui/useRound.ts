@@ -6,14 +6,14 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PickResponse, TipKind } from '../../shared/api';
-import type { GameActions } from '../state/useGame';
+import type { RoundActions } from '../state/useGame';
 import { CAPTIONS } from './copy';
 import { TIMING, reducedMotion, wait } from './motion';
 
 /** Give the server this long to say whether the caption is ours. */
 const TIP_REPLY_MS = 900;
 
-export const useRound = (actions: GameActions, onEnter: () => void) => {
+export const useRound = (actions: RoundActions, onEnter: () => void) => {
   const alive = useRef(true);
   const [live, setLive] = useState(false);
   /** The first-miss caption, while this round shows it. */

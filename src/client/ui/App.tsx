@@ -19,11 +19,13 @@ import type { InitResponse } from '../../shared/api';
 import type { ApiResult } from '../state/api';
 import { api } from '../state/api';
 import { toast, type ViewMode } from '../state/devvit';
-import { loadSound, saveSound } from '../state/storage';
+import { loadSound, savePrologueSeen, saveSound } from '../state/storage';
 import { journeyReady, journeyTap } from '../state/journeys';
 import { useGame, type Game } from '../state/useGame';
 import { plateLabel } from './copy';
 import { Leaderboard } from './Leaderboard';
+import { Week } from './Week';
+import { Prologue } from './Prologue';
 import { Menu, type MenuItem } from './Menu';
 import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
@@ -48,7 +50,7 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
     return { state: now ? 'now' : 'todo', hex };
   });
 
-type Panel = 'board' | 'trophies' | 'atlas' | null;
+type Panel = 'board' | 'week' | 'trophies' | 'atlas' | null;
 
 export const App = ({
   entry,
@@ -61,6 +63,9 @@ export const App = ({
   const fx = useRef<HTMLDivElement>(null);
   const { boot, run, actions } = game;
   const [panel, setPanel] = useState<Panel>(null);
+  /** The prologue is on screen; `warmed` once it has been (§9.55). */
+  const [warmup, setWarmup] = useState(false);
+  const [warmed, setWarmed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sound, setSound] = useState(loadSound);
 
@@ -96,6 +101,10 @@ export const App = ({
       case 'leaderboard':
         journeyTap('leaderboard_open', 'menu');
         setPanel('board');
+        return;
+      case 'week':
+        journeyTap('week_open');
+        setPanel('week');
         return;
       case 'trophies':
         setPanel('trophies');
@@ -228,6 +237,14 @@ export const App = ({
       </>
     );
   }
+  if (panel === 'week') {
+    return frame(
+      <>
+        {top}
+        <Week fx={fx} onClose={closePanel} />
+      </>
+    );
+  }
   if (panel === 'atlas') {
     return frame(
       <>
@@ -244,11 +261,37 @@ export const App = ({
       </>
     );
   }
+  if (run.status === 'ready' && warmup) {
+    return frame(
+      <Prologue
+        plate={plate}
+        fx={fx}
+        onDone={() => {
+          setWarmup(false);
+          void actions.play();
+        }}
+      />
+    );
+  }
   if (run.status === 'ready') {
     return frame(
       <>
         {top}
-        <StartScreen info={boot} onPlay={actions.play} />
+        <StartScreen
+          info={boot}
+          onPlay={async () => {
+            // A first-timer on a hard day warms up first, once (§9.55).
+            if (boot.prologue && !warmed) {
+              setWarmed(true);
+              savePrologueSeen();
+              if (loggedIn) void api.prologue();
+              journeyTap('prologue', 'start');
+              setWarmup(true);
+              return;
+            }
+            await actions.play();
+          }}
+        />
       </>
     );
   }

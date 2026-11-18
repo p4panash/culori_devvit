@@ -15,6 +15,7 @@ import type {
   InitResponse,
   PickResponse,
   StartResponse,
+  WeekResponse,
 } from '../../shared/api';
 import { plateClosesAt, plateDateAt } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
@@ -36,6 +37,8 @@ import { getCrowned, myEntry, myNameOf } from '../core/names';
 import { getPlate } from '../core/plates';
 import { nameColour, readAtlas, readCourt } from '../core/court';
 import { getShared, shareRun } from '../core/results';
+import { readWeek } from '../core/week';
+import { markPrologue, needsPrologue } from '../core/prologue';
 
 export const api = new Hono();
 
@@ -99,9 +102,9 @@ api.get('/init', (c) =>
     const now = Date.now();
     const playedP = playedCount(plate.number);
     const yesterdayP = getCrowned(plate.number - 1);
-    const [run, streak, tipsSeen, subscribed, shared, lastName] =
+    const [run, streak, tipsSeen, subscribed, shared, lastName, prologue] =
       user === null
-        ? [null, null, [], false, null, null]
+        ? [null, null, [], false, null, null, false]
         : await Promise.all([
             getRun(plate, user.userId),
             getStreak(user.userId, plateDateAt(now)),
@@ -113,6 +116,7 @@ api.get('/init', (c) =>
               (r) => r?.permalink ?? null
             ),
             lastNameOf(plate.number - 1, user.userId),
+            needsPrologue(plate, user.userId),
           ]);
     const [played, yesterday] = await Promise.all([playedP, yesterdayP]);
     return c.json<InitResponse>({
@@ -132,7 +136,18 @@ api.get('/init', (c) =>
       yesterday,
       shared,
       lastName,
+      prologue,
     });
+  })
+);
+
+/** The prologue has started: never again for this account (§9.55). */
+api.post('/prologue', (c) =>
+  guarded(c, async () => {
+    const user = player();
+    if (user === null) return fail(c, 401, 'Log in to record a run');
+    await markPrologue(user.userId, Date.now());
+    return c.json({ type: 'ok' });
   })
 );
 
@@ -279,6 +294,16 @@ api.post('/court/name', (c) =>
       Date.now()
     );
     return c.json<CourtNameResponse>({ type: 'court-name', ...result });
+  })
+);
+
+/** The week view (PLAN §9.54): the seven finales of this post's week. */
+api.get('/week', (c) =>
+  guarded(c, async () => {
+    const found = await platePost();
+    if (found?.plate == null) return fail(c, 404, 'This post has no plate');
+    const week = await readWeek(found.plate, player()?.userId ?? null, plateDateAt(Date.now()));
+    return c.json<WeekResponse>(week);
   })
 );
 

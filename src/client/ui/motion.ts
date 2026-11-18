@@ -17,6 +17,8 @@ export const TIMING = {
   fly: 300,
   /** A harmony miss shows the lopsided shape this long. */
   lopsided: 380,
+  /** S4: the wheel fades in round the pick before it lands (§9.53). */
+  assemble: 420,
   match: { right: 1100, wrong: 1400 },
   harmony: { right: 1200, wrong: 2200 },
   /** A first-miss caption holds the reveal this much longer. */

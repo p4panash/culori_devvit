@@ -97,7 +97,7 @@ The look is soft and pastel, close to the original's Monument Valley palette. On
 | Complementary | **Bridge**: a diameter | "Finish the bridge" | Either end |
 | Triadic | **Triangle**: equilateral | "Finish the triangle" | Any corner |
 | Tetradic | **Square** | "Finish the square" | Any corner |
-| Analogous | **Fan**: three dots 30° apart joined by an arc | "Continue the fan" | Either end; the mirrored position is excluded from the choices |
+| Analogous | **Fan**: three dots 45° apart joined by a path (was 30°, §9.52) | "Continue the fan" | Either end; the mirrored position is excluded from the choices |
 | Split-complementary | **Arrow**: narrow isosceles, base plus 150° and 210° | "Finish the arrow" | Either base corner |
 | Monochromatic | **Stair**: steps along one spoke from rim towards centre, same hue, stepping lightness | "Finish the stair" | Any step |
 | Double-complementary | **Crossing**: two bridges 30° apart | "Finish the crossing" | Any corner |
@@ -586,8 +586,8 @@ Each milestone is sized for one agent session and ends with `npm run test:types`
 | M6 | Community | **Done 14 Nov** (§9.28; play-test feedback §9.29–§9.33) | Share-as-comment under the stickied Results comment. Name sheet (colour, leading names, Suggest a name; §9.13) and name submission through `showForm` with validation, duplicate handling and app-account fallback. Tally job crowns a winner; the next start state shows it. Crown and disqualify menu actions. `onCommentDelete` removes entries |
 | M7 | Telemetry and stats | **Done 14 Nov** (§9.34); the receipt check on Reddit is yours | All events in §3.6 fire with receipts logged. Redis `stats` and `calib` counters written per pick. Mod "calibration report" shows per-round success and median time for any plate. `JOURNEY_MAP.md` written |
 | M7b | Harder and longer | **Engine part done 16 Nov** (§9.38, remote session); feedback beat and animations written up in `ANIMATIONS.md`, not built | Same-family match distractors; weekday ramp on match targets; quick bonus full at ≤5 s, zero at 15 s; `GENERATOR_VERSION` 2; mod action "Regenerate unposted plates"; a feedback beat after each pick and the first Chromatic Valley animations, each with a reduced-motion path. Acceptance: the contact sheet shows greys with grey distractors and blues with blue ones; simulated run time and success per slot reported before and after; layout rules hold. Not in it: more rounds, observer refit (your calls) |
-| M8 | Full harmony arc (**trimmed 17 Nov, §9.42:** Fan, S3/S4 rendering, prologue and week view only; Arrow, Stair, Crossing, remixes, field guide and practice move after judging) | Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
-| M8b | Name Court (decided 17 Nov, §9.42) | **Built 17 Nov** (§9.43); your play-test on Reddit is pending | Spin, card hand (deck of about 150 adjectives and 150 nouns, cosy and absurd, plus a blank card), name posted as a comment by the player, three duels with the agreement percentage, Colour Atlas, Namers tab, crowning by duel win rate with comment score breaking ties. Replaces "Name today's colour" on the result card. Tests for duel serving, anti-farming, crowning and deck validation |
+| M8 | Full harmony arc (**trimmed 17 Nov, §9.42:** Fan, S3/S4 rendering, prologue and week view only; Arrow, Stair, Crossing, remixes, field guide and practice move after judging) | **Built 18 Nov** (§9.52–§9.55): Fan at 45° with relief, S4 swatch row, week view, prologue. Was planned Wed–Fri 25–27 Nov | Remaining four shapes (Square built 12 Nov, §9.4; Fan is needed before the queue reaches 14 Dec: by the 1 Dec rollover while the 14-day queue lasts, or by the Sun 13 Dec lock once M9's weekly generation is live, §9.14); S3 and S4 rendering (the engine already generates them); remix weeks past 10 Jan; prologue (Fri–Sun only, for players with no `joined`; §9.11); field guide; practice with per-player staircase; shape-name reveal; **week view** (§2.2, §9.17). Each shape has generator tests for uniqueness and mirrored-answer exclusion |
+| M8b | Name Court (decided 17 Nov, §9.42) | **Built 17 Nov** (§9.43), **simplified 17 Nov** (§9.44–§9.51); your play-test on Reddit is pending | As built: a spin over the colours you got right picks one; one text box names it, posted as your comment with a swatch and its current name; most upvotes by 09:00 UTC wins the crown, and a crowned colour must be beaten on upvotes. Colour Atlas and the Namers tab. No cards and no duels (dropped, §9.44) |
 | M9 | Palette vote and weekly lock | Tue–Wed 1–2 Dec (moved 17 Nov, §9.42) | Weekly vote **post** created Thursday by `daily-rollover` (new post kind; entry or `postData` in `devvit.json`). Three or four candidates, each dry-run for the full week at opening. One vote per user enforced; voting by tap in the vote post, which the header menu links to. `weekly-lock` picks the winner, runs the calibration step, snapshots the name pool and generates next week; the queue switches from 14 days to "through Sunday" (`QUEUE_DAYS` retired). Crowned names enter the match pool via a stored `poolVersion` (§9.13–§9.14) |
 | M10 | Flair | Mon 30 Nov | Opt-in prompt on first trophy or first streak tier (10 days); tiers at 10, 30, 100 from `bestStreak`; flair text and colour set; opt-out removes it. Fails soft if flair is disabled in the subreddit |
 | M11 | Accessibility | Tue–Wed 1–2 Dec | Hue marks mode. Colour-vision check in the validator. Keyboard play (1–4, Enter) on desktop. Every chip has an accessible name. Text contrast at least 4.5:1 in both themes. Reduced-motion path |
@@ -1563,3 +1563,67 @@ Feedback: with the leaderboard open, "Name a colour" is gone; and on a two-playe
 | Layout | The harness serves a two-player board with you first and a working Hide me; the check needs Name a colour in view with the board open, Hide me to hold across Week and back, and Name to swap the board for naming |
 | Avatars | The result card's 22 px avatar dots no longer carry a hidden initial (it was sized to 0); the board's own avatars keep theirs |
 | Screenshots | The layout check saves to `$TMPDIR/culori-layout/`, not `dist/layout/`: `devvit playtest` watches all of `dist/` and the root, so each screenshot started a new playtest upload. A run that crashes is reported by name with a screenshot, and the rest still run |
+
+### 9.52 Fan built: 45° steps and the square's relief (18 Nov 2026)
+
+M8 started with the Fan, which the queue needed by the 1 Dec rollover.
+
+| Item | Decision |
+|---|---|
+| Problem with 30° | The chip run may not cross into the fan, so it has only 30° − δ/2 of room on the fan's side. At δ ≥ 24° every chip sits outside the fan and the answer is always the chip nearest it: a free answer for anyone who notices. At δ ≤ 20° it can sit elsewhere, but the simulated player then tops out at 73% on S0 (target 92%) and 43% on S4 (target 55%), and no Fan plate passed validation |
+| Decided (you, 18 Nov) | **Corners 45° apart, chips 20°–30° apart, and the square's scaffold relief** (`SCAFFOLD_RELIEF`: Thu–Fri S1, Sat–Sun S2, the Sunday boss S3). Up to 30° the answer is the nearest chip or the next one (half each in the tests); above it, only the nearest, so 30° is the cap |
+| Shape | `FAN` in `rounds/fan.ts`: offsets 0, 45, 90; only an end hidden (`hideable`, one rng draw as before, so other shapes' plates are unchanged); `gap` 20–30 (`gapFor`, used by the generator and the validator); `path`, drawn as an open line end to end (`pathOrder`, `placedOutline`), and at S3 only the edge between the known corners |
+| Week | All seven days of 14–20 Dec generate and validate (attempts 0–4). Designed success per slot within 2–7 points of target (Tuesday's S1 rounds the widest: 83% against 90%) |
+| Copy | Caption "A fan: an eighth of a turn apart". Trophy glyph at ±45° |
+| Queue | Now runs through 20 Dec; the 8 Dec rollover is the first to report `2026-12-21: no generator for arrow`. Arrow, Stair and Crossing come after judging (§9.42), so before 21 Dec either Arrow is built or the calendar repeats a built shape |
+| Tests | `fan.test.ts`: geometry, both completions, positions by δ, only ends hidden, δ range, exactly one chip completes and never the other end, no chip inside the fan, the answer nearest the fan 30–70% of the time. Outline tests for the path. The queue and calendar tests now stop at Arrow |
+
+
+### 9.53 S4 drawn: the Sunday boss as a swatch row (18 Nov 2026)
+
+Until now S4 drew as S3. The first S4 round is the boss on Sun 29 Nov (Bridge week), so it had to land before then.
+
+| Item | Now |
+|---|---|
+| Before the pick | No wheel. The shape's glyph (44 px) over its known colours as square swatches in a row, the missing one last as a dashed empty slot. The stage label stays ("Pick the opposite colour" and so on) |
+| Row order | `rowOrder` in `wheel.ts`: polygons read round the ring from just after the socket, so the empty slot is where the next corner would be; the fan reads towards the end being continued. Nothing about the answer's hue is in the order |
+| The pick | The chip flies into the empty slot, the row gives way, and the wheel fades in (`TIMING.assemble`, 420 ms; 150 ms with reduced motion) with its corners and the open shape. Then the usual reveal: the pick lands on the ring, the band lights, and a miss goes lopsided and trues up |
+| Layout | The check asserts the swatch row and the hidden wheel on any S4 round (the default date is a Sunday) and screenshots it |
+| Square and Fan weeks | Their boss stays S3 (`SCAFFOLD_RELIEF`), so the first S4 boss after 29 Nov is Triangle's on 6 Dec |
+
+### 9.54 Week view built (18 Nov 2026)
+
+| Item | Now |
+|---|---|
+| What it is | **This week** in the header menu: the seven finales of the post's week, Monday to Sunday, one row each: the day, what the scaffold shows ("Lit ring", "Fogged ring", "Dots only", "Open shape", "Swatches"), the chip count and the target ("85% get it"). The ramp reads straight down the list. Tap a day to try its finale, unscored; the row comes back with ✓ or ✗ |
+| Scope | Each day's **finale**, not the whole 16-round plate: the finale is where the ramp lives, and one round is a quick try for a judge |
+| No spoilers | A day's real finale shows once that day has closed, or once you've finished its run. Every other day (today before you play, and all later days) shows a **demo finale**: same shape, scaffold, chip count and target, from its own seed (`demo:v{GENERATOR_VERSION}:{monday}:{weekday}:{attempt}`), never stored as a plate and never scored. `demoFinale` in `shared/engine/week.ts`; the server keeps each in Redis (`demo:{date}`, 21 days) |
+| API | `GET /api/week` → `{ monday, shape, days: [{ date, weekday, today, real, round }] }`. Open to logged-out players, who see demos for today and later |
+| Practice | `usePracticeActions`: the run's own round views with actions that score nothing, send nothing and keep no clock (no float of points, no first-miss caption; a miss still shows the shape's rule). The prologue will use the same |
+| Telemetry | `week_open` (menu) and `week_try` with `d0`–`d6` |
+| Tests | Server: closed days real and today a demo until played (for you only, not others or logged out); a demo matches the real finale's shape, scaffold, chips and target but not its colours; Sunday's demo is S4; demos are built once and kept. Layout: seven rows, Sunday tried (a swatch row on an S4 Sunday) and marked |
+
+### 9.55 Prologue built (18 Nov 2026)
+
+You kept the prologue on 13 Nov (§9.11), for a first-timer on a hard day only. Built as planned.
+
+| Item | Now |
+|---|---|
+| Who | On a Friday, Saturday or Sunday plate (`prologueDay`), a player who has never started a run and never been shown it. `startRun` now writes `joined` on `user:{id}` (`hSetNX`; until now nothing did); `POST /api/prologue` writes `onboarded` as it starts. `GET /api/init` carries `prologue`. Logged out, the device remembers instead (`culori:prologue`) |
+| What | Three unscored rounds before round 1: two chips, one plainly right (≈98% predicted); four chips, so a miss shows the reveal; the week's shape at S0 with three chips. Seeded `prologue:{date}:{attempt}`, so never a real round. "Warm-up 1 of 3" in its own header, with **Skip**. Then the run starts, its clock from there |
+| How | `prologueRounds` in `shared/engine/prologue.ts`, played with `usePracticeActions` (§9.54) in the run's own round views |
+| Telemetry | `prologue` with `start`, `skip` or `done` |
+| Tests | Server: Friday to Sunday only, never after a run start or once shown. Shared: the three rounds' kinds, chip counts and scaffold on four dates, the first all but certain, every round valid, no answer shared with the plate. Layout: the reduced-motion runs start as first-timers and play the three warm-up rounds before the run |
+
+
+### 9.56 "Post a test week" (18 Nov 2026)
+
+Feedback: today's run shows none of M8 (it's a Wednesday, Bridge, at S1), so there's no way to play the other days. Asked for: a mod action that posts seven games, one per weekday.
+
+| Item | Now |
+|---|---|
+| Menu | **Post a test week** (subreddit, moderators). A form picks the week, from the live week on while every day has a generator (today: 16–22 Nov rehearsal, then Bridge, Triangle, Square and Fan, through 20 Dec), and a confirm box. Refused in r/Culori |
+| Posts | Seven, one per day, posted Sunday first so Monday sits on top of New. Titled "Plate № 4 · Thu 26 Nov · test". Each plays that day's real plate (stored now if not yet queued) |
+| Not the day's post | Test posts are mapped post → plate only: not pinned, not recorded as the plate's post, `currentPlate` untouched. The daily rollover still posts as usual, and an earlier real post keeps working |
+| Caveat | A run on a test post is a real run on that plate in r/Culori_dev: it counts on that day's boards, as on time, and in streaks. "Reset my run on this plate" undoes it, and also clears `joined` and `onboarded`, so the prologue shows again on a Friday to Sunday post |
+| Tests | Weeks offered on 18 Nov; seven posts with titles in order, each mapped to its plate, none recorded as the day's post, `currentPlate` unset, and the day's rollover still creates its post |

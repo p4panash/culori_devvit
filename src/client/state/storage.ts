@@ -104,3 +104,6 @@ export const saveTip = (kind: TipKind): void => {
 export const loadSound = (): boolean => read('sound') === true;
 export const saveSound = (on: boolean): void => write('sound', on);
 
+/** The prologue was shown on this device (logged out, §9.55). */
+export const loadPrologueSeen = (): boolean => read('prologue') === true;
+export const savePrologueSeen = (): void => write('prologue', true);

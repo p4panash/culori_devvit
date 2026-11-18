@@ -13,10 +13,12 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { EPOCH, SHAPE_CALENDAR } from '../../src/shared/config';
 import {
+  addDays,
   plateClosesAt,
   withBuiltShapes,
 } from '../../src/shared/engine/calendar';
 import { generatePlate } from '../../src/shared/engine/plate';
+import { demoFinale } from '../../src/shared/engine/week';
 import { scoreRun } from '../../src/shared/engine/scoring';
 import {
   tipKindFor,
@@ -52,6 +54,8 @@ let mine: MyName | null = null;
 let crownSpun = true;
 /** Hide me on the boards (§9.51): two players, you first unless hidden. */
 let lbHidden = false;
+/** `?prologue=1` on reset: this player is a first-timer (§9.55). */
+let prologueOn = false;
 const court = (): CourtView => {
   const lit = new Set(
     picks.flatMap((p, i) => {
@@ -97,6 +101,31 @@ const atlas = (): AtlasResponse => {
 
 const field = (body: unknown, name: string): unknown =>
   typeof body === 'object' && body !== null ? Reflect.get(body, name) : undefined;
+
+/**
+ * The week view (§9.54): days before the plate's are real (built once),
+ * the plate's own day is real once the run is done, later days are demos.
+ */
+const weekPlates = new Map<string, Plate>();
+const week = () => {
+  const monday = addDays(plate.date, -plate.weekday);
+  const done = picks.length === plate.rounds.length;
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(monday, i);
+    const real = date < plate.date || (date === plate.date && done);
+    let round = null;
+    if (real) {
+      const p = date === plate.date ? plate : (weekPlates.get(date) ?? generatePlate(date, { calendar }));
+      weekPlates.set(date, p);
+      const r = p.rounds[p.rounds.length - 1];
+      round = r?.kind === 'harmony' ? r : null;
+    } else {
+      round = demoFinale(date);
+    }
+    return { date, weekday: i, today: date === plate.date, real, round };
+  });
+  return { type: 'week', monday, shape: plate.shape, days };
+};
 
 const view = (): RunView => {
   const s = scoreRun(
@@ -148,6 +177,7 @@ const api = (path: string, body: unknown): unknown => {
         date: plate.date,
       },
       shared: null,
+      prologue: prologueOn && !started,
       lastName: {
         name: 'Questionable Screensaver',
         hex: '#B5A0C8',
@@ -245,6 +275,11 @@ const api = (path: string, body: unknown): unknown => {
       you: { ...me, rank: 1, hidden: lbHidden, best: 5 },
     };
   }
+  if (path === '/api/week') return week();
+  if (path === '/api/prologue') {
+    prologueOn = false;
+    return { type: 'ok' };
+  }
   if (path === '/api/trophies') return { type: 'trophies', slots: [] };
   return { type: 'ok' };
 };
@@ -260,6 +295,7 @@ createServer((req, res) => {
     mine = null;
     crownSpun = url.searchParams.get('crown') !== '0';
     lbHidden = false;
+    prologueOn = url.searchParams.get('prologue') === '1';
     res.end('ok');
     return;
   }

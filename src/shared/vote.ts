@@ -1,27 +1,42 @@
 /**
- * What the vote post draws for a palette (PLAN §2.7, §9.14, §9.57): a strip
- * of ring colours at its L and C, on its paper tone.
+ * What the vote draws for each choice (PLAN §2.7, §9.61): a theme as its
+ * swatches, Random as a question mark, Mix as a few swatches from several
+ * themes.
  */
 import type { VoteCandidate } from './api';
-import { hexToOklch, oklchToHex } from './color/oklab';
-import type { Palette } from './config';
+import { THEMES, themeById } from './themes';
 
-/** Lantern's grounds (`tokens.css` `--ground`), light and dark. */
-const GROUND = { light: '#e5e6e7', dark: '#0c0d0e' };
+/** Swatches shown per theme: enough to read its character. */
+export const THEME_SWATCHES = 12;
 
-/** Hues of the strip: eight, 45° apart, from red. */
-export const STRIP_HUES: readonly number[] = [25, 70, 115, 160, 205, 250, 295, 340];
+/** Ids of the two choices that aren't themes. Kept in step with the server's. */
+export const RANDOM_ID = 'random';
+export const MIX_ID = 'mix';
 
-/** Lantern's ground with the palette's paper tint laid on it. */
-export const paperOn = (ground: string, paper: Palette['paper']): string => {
-  if (paper.c === 0) return ground;
-  const { l } = hexToOklch(ground);
-  return oklchToHex({ l, c: paper.c, h: paper.h });
+const spread = <T>(items: readonly T[], n: number): T[] =>
+  items.length <= n ? [...items] : Array.from({ length: n }, (_, i) => items[Math.floor((i * items.length) / n)]).flatMap((x) => (x === undefined ? [] : [x]));
+
+/** Swatches per day on the locked vote: a short row beside the day's theme. */
+export const DAY_SWATCHES = 6;
+
+export const daySwatches = (hexes: readonly string[]): string[] => spread(hexes, DAY_SWATCHES);
+
+export const candidateView = (id: string): VoteCandidate | null => {
+  if (id === RANDOM_ID) {
+    return { id, kind: 'random', name: 'Random', blurb: 'One theme, drawn at the lock', swatches: [] };
+  }
+  if (id === MIX_ID) {
+    // Two from each theme, thinned to the strip's length: every theme shows.
+    const swatches = THEMES.flatMap((t) => spread(t.colours, 2).map((c) => c.hex));
+    return { id, kind: 'mix', name: 'Mix', blurb: 'A different theme each day', swatches: spread(swatches, THEME_SWATCHES) };
+  }
+  const theme = themeById(id);
+  if (theme === undefined) return null;
+  return {
+    id,
+    kind: 'theme',
+    name: theme.name,
+    blurb: theme.blurb,
+    swatches: spread(theme.colours, THEME_SWATCHES).map((c) => c.hex),
+  };
 };
-
-export const candidateView = (p: Palette): VoteCandidate => ({
-  id: p.id,
-  name: p.name,
-  strip: STRIP_HUES.map((h) => oklchToHex({ l: p.ringL, c: p.ringC, h })),
-  paper: { light: paperOn(GROUND.light, p.paper), dark: paperOn(GROUND.dark, p.paper) },
-});

@@ -290,6 +290,57 @@ for (const size of SIZES) {
         await page.click('[aria-label="Close leaderboard"]');
         await wait(300);
 
+        // The colour vote (§9.62). On the result card, Thursday to Sunday:
+        // the line, the countdown in the Leaderboard row, the vote in the
+        // card's place; then the vote post on its own, open, voted, locked.
+        if (await need('.vote-line', 'the result card has no vote line')) {
+          const pill = await page.$eval('.standing-t', (el) => el.textContent ?? '');
+          if (!/next in|next plate is up/.test(pill))
+            failures.push(`${tag}: the countdown is not in the Leaderboard row ("${pill}")`);
+          if ((await page.$('.countdown')) !== null)
+            failures.push(`${tag}: "Next plate in" still shows beside the vote line`);
+          await page.click('.vote-line');
+          await page.waitForSelector('.vote .vote-opt', { timeout: 5_000 });
+          await wait(400);
+          await check('vote-card', true);
+          await page.click('.vote-list > li:nth-child(3) .vote-opt');
+          await page.waitForSelector('.vote-opt[data-mine="1"]', { timeout: 5_000 });
+          await wait(400);
+          const pcts = await page.$$eval('.vote-pct', (els) => els.length);
+          if (pcts !== 5) failures.push(`${tag}: ${pcts} shares after voting, not 5`);
+          await check('vote-card-voted', true);
+          await page.click('[aria-label="Close the vote"]');
+          await wait(300);
+          if ((await page.$('.sticker')) === null)
+            failures.push(`${tag}: closing the vote did not bring the card back`);
+        }
+        // The menu item is there Thursday to Sunday.
+        await page.click('[data-menu-button]');
+        await wait(200);
+        if ((await page.$('.menu-item:has-text("Next week\'s colours")')) === null)
+          failures.push(`${tag}: no "Next week's colours" in the menu`);
+        await page.keyboard.press('Escape');
+        await wait(200);
+
+        await fetch(`${BASE}/harness/vote?status=open&mine=0`);
+        await page.goto(`${BASE}/vote.html`);
+        await page.waitForSelector('.vote .vote-opt', { timeout: 10_000 });
+        await wait(300);
+        await check('vote-post-open', true);
+        if ((await page.$('.vote-pct')) !== null)
+          failures.push(`${tag}: the vote post shows shares before you vote`);
+        await page.click('.vote-list > li:nth-child(2) .vote-opt');
+        await page.waitForSelector('.vote-opt[data-mine="1"]', { timeout: 5_000 });
+        await wait(400);
+        await check('vote-post-voted', true);
+        await fetch(`${BASE}/harness/vote?status=locked`);
+        await page.reload();
+        await page.waitForSelector('.vote-won', { timeout: 10_000 });
+        await wait(300);
+        const dayRows = await page.$$eval('.vote-days li', (els) => els.length);
+        if (dayRows !== 5) failures.push(`${tag}: the locked vote lists ${dayRows} rows, not 5`);
+        await check('vote-post-locked', true);
+
         for (const e of errors) failures.push(`${tag}: page error ${e}`);
       } catch (e) {
         failures.push(`${tag}: crashed: ${String(e).split('\n')[0]}`);

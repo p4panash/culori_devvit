@@ -17,13 +17,15 @@ import { isBossDay } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
 import { api } from '../state/api';
 import { askLogin, openPermalink } from '../state/devvit';
+import { THEMES } from '../../shared/themes';
 import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
 import { Avatar, ChevronIcon, CrownIcon, ShapeGlyph, ShareIcon } from './bits';
 import { Naming } from './Naming';
 import { commentScore, shareScore } from './commentScore';
 import { SCORING } from '../../shared/config';
-import { clockText, countdownText, fmt, ordinal } from './copy';
+import { clockText, countdownText, fmt, ordinal, shortCountdown } from './copy';
+import { Vote } from './Vote';
 
 const answerHex = (plate: Plate, i: number): string => {
   const r = plate.rounds[i];
@@ -62,6 +64,9 @@ const rankText = (b: BoardResponse, loggedIn: boolean): string => {
   return `${fmt(b.of)} played`;
 };
 
+/** The vote line's dots: the first colour of the first four themes. */
+const VOTE_DOTS: readonly string[] = THEMES.slice(0, 4).flatMap((t) => (t.colours[0] === undefined ? [] : [t.colours[0].hex]));
+
 const finaleText = (b: BoardResponse): string | null => {
   const fin = b.finale;
   if (fin === null || fin.n === 0) return null;
@@ -89,6 +94,7 @@ export const ResultCard = ({
 }) => {
   const [busy, setBusy] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [voting, setVoting] = useState(false);
   const { plate } = info;
   const loggedIn = info.user !== null;
   const today = useToday();
@@ -101,6 +107,19 @@ export const ResultCard = ({
   const boss = isBossDay(plate) && loggedIn && serverRun?.onTime === true;
   const top = today?.rows.slice(0, 3) ?? [];
   const finale = today === null ? null : finaleText(today);
+  const vote = info.vote;
+  const countdown = left > 0 ? `next in ${shortCountdown(left)}` : 'next plate is up';
+
+  const openVote = () => {
+    if (!loggedIn) {
+      askLogin();
+      return;
+    }
+    journeyTap('vote_open', 'card');
+    if (boardOpen) onBoard();
+    setNaming(false);
+    setVoting(true);
+  };
 
   const comment = async (event: Event) => {
     if (info.shared !== null) {
@@ -164,13 +183,27 @@ export const ResultCard = ({
         <span className="standing-t">
           <b>Leaderboard</b>
           {today === null ? null : ` · ${rankText(today, loggedIn)}`}
+          {vote === null ? null : ` · ${countdown}`}
         </span>
         <ChevronIcon />
       </button>
       {finale === null ? null : <p className="finale">{finale}</p>}
-      <p className="countdown" aria-label="Time to the next plate">
-        {left > 0 ? `Next plate in ${countdownText(left)}` : 'The next plate is up'}
-      </p>
+      {vote === null ? (
+        <p className="countdown" aria-label="Time to the next plate">
+          {left > 0 ? `Next plate in ${countdownText(left)}` : 'The next plate is up'}
+        </p>
+      ) : (
+        // Thursday to Sunday, for every finisher whatever the score (§9.61, §9.62).
+        <button className="vote-line" type="button" onClick={openVote}>
+          <span className="vote-dots" aria-hidden="true">
+            {VOTE_DOTS.map((hex) => (
+              <i key={hex} style={{ background: hex }} />
+            ))}
+          </span>
+          {vote.status === 'locked' ? "See next week's colours" : "Pick next week's colours"}
+          <ChevronIcon />
+        </button>
+      )}
     </section>
   );
 
@@ -178,6 +211,8 @@ export const ResultCard = ({
     <main className="body body-result">
       {boardOpen ? (
         board
+      ) : voting && vote !== null ? (
+        <Vote monday={vote.monday} loggedIn={loggedIn} onClose={() => setVoting(false)} />
       ) : naming && info.user !== null ? (
         <Naming
           username={info.user.username}
@@ -219,6 +254,7 @@ export const ResultCard = ({
               onClick={() => {
                 journeyTap('names_open');
                 if (boardOpen) onBoard();
+                setVoting(false);
                 setNaming(true);
               }}
             >

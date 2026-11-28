@@ -65,92 +65,32 @@ export const SHAPE_ROTATION: readonly Shape[] = BUILT_SHAPES;
 
 // ---------------------------------------------------------------- palettes
 
-/** An OKLCH hue arc, `from` to `to` going up (it may wrap past 360). */
-export type HueArc = { from: number; to: number };
-
 export type Palette = {
   id: string;
-  /** Shown on the vote post. */
-  name: string;
   /** Ring lightness and chroma for every harmony colour (PLAN §2.3). */
   ringL: number;
   ringC: number;
-  /**
-   * Hue arc the match goals lean towards: `REGION_SHARE` of goal draws come
-   * from it while the plate's variety rule still holds (PLAN §9.57). None
-   * means no lean, and no extra rng draw, so dawn's plates are unchanged.
-   */
-  region?: HueArc;
-  /**
-   * Paper tone: the tint of the ground, as an OKLCH hue and chroma laid on
-   * Lantern's own ground lightness. C 0 is Lantern's neutral ground. Kept at
-   * C ≤ 0.015 so it never acts as a coloured surround (PLAN §5.2).
-   */
-  paper: { h: number; c: number };
 };
-
-/** Share of match-goal draws taken from a palette's region. */
-export const REGION_SHARE = 0.4;
 
 /**
- * Every palette the vote can offer, in rotation order (PLAN §9.57). A
- * palette's values never change once it has been offered: plates store only
- * its id, so a changed palette would no longer regenerate them. A new look
- * gets a new id. C 0.12 at L 0.72 fits every hue with 0.0024 of headroom
- * (PLAN §9.1); the most any ring can have is 0.126 at L 0.74, and Fan week
- * fails below about C 0.12 (§9.57), which the dry-run catches per week.
- * Values are provisional until the owner has played them (test weeks).
+ * C 0.12 at L 0.72 fits every hue with 0.0024 of headroom (PLAN §9.1). The
+ * vote no longer changes the ring (PLAN §9.61: it picks colour themes for
+ * the match rounds instead), so dawn is the only palette.
  */
 export const PALETTES: Readonly<Record<string, Palette>> = {
-  dawn: { id: 'dawn', name: 'Dawn', ringL: 0.72, ringC: 0.12, paper: { h: 0, c: 0 } },
-  noon: {
-    id: 'noon',
-    name: 'Noon',
-    ringL: 0.76,
-    ringC: 0.12,
-    region: { from: 70, to: 115 },
-    paper: { h: 85, c: 0.012 },
-  },
-  tide: {
-    id: 'tide',
-    name: 'Tide',
-    ringL: 0.74,
-    ringC: 0.12,
-    region: { from: 195, to: 260 },
-    paper: { h: 230, c: 0.012 },
-  },
-  moss: {
-    id: 'moss',
-    name: 'Moss',
-    ringL: 0.74,
-    ringC: 0.12,
-    region: { from: 120, to: 170 },
-    paper: { h: 145, c: 0.01 },
-  },
-  ember: {
-    id: 'ember',
-    name: 'Ember',
-    ringL: 0.68,
-    ringC: 0.115,
-    region: { from: 15, to: 60 },
-    paper: { h: 30, c: 0.012 },
-  },
-  dusk: {
-    id: 'dusk',
-    name: 'Dusk',
-    ringL: 0.64,
-    ringC: 0.105,
-    region: { from: 285, to: 335 },
-    paper: { h: 305, c: 0.012 },
-  },
+  dawn: { id: 'dawn', ringL: 0.72, ringC: 0.12 },
 };
-
-/** Rotation order for the vote's candidates (PLAN §9.57). */
-export const PALETTE_ORDER: readonly string[] = ['dawn', 'noon', 'tide', 'moss', 'ember', 'dusk'];
 
 export const DEFAULT_PALETTE = 'dawn';
 
-/** Candidates offered on each vote post (PLAN §9.57). */
+/**
+ * Days 0 (Monday) to 3 (Thursday) take the week's colour theme in their
+ * match rounds; Friday to Sunday keep the full mixed pool, because they are
+ * as hard as the game gets (PLAN §9.61).
+ */
+export const THEMED_WEEKDAYS = 4;
+
+/** Named themes offered on each vote, beside Random and Mix (PLAN §9.61). */
 export const VOTE_CANDIDATES = 3;
 
 // ---------------------------------------------------------------- dials
@@ -410,8 +350,12 @@ export const TARGET_TOLERANCE = 0.07;
  */
 export const ROUND_TOLERANCE = 0.15;
 
-/** Answers must cover at least `minZones` of `zones` HSL hue zones (PLAN §3.3). */
-export const VARIETY = { zones: 6, minZones: 5 };
+/**
+ * Answers must cover at least `minZones` of `zones` HSL hue zones (PLAN
+ * §3.3). On a themed day the match answers come from one theme on purpose,
+ * so only the harmony answers are counted, against `themedMinZones` (§9.61).
+ */
+export const VARIETY = { zones: 6, minZones: 5, themedMinZones: 3 };
 
 // ---------------------------------------------------------------- scoring
 

@@ -103,6 +103,12 @@ export const countdownText = (ms: number): string => {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
 
+/** "6h", or "42m" in the last hour: the countdown in the Leaderboard row (§9.62). */
+export const shortCountdown = (ms: number): string => {
+  const m = Math.max(1, Math.ceil(ms / 60_000));
+  return m >= 60 ? `${Math.floor(m / 60)}h` : `${m}m`;
+};
+
 /** "23 Nov" from `YYYY-MM-DD`. */
 export const dayMonth = (date: string): string => {
   const [, m, d] = date.split('-').map(Number);

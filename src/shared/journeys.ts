@@ -47,6 +47,13 @@ export const JOURNEY_ACTIONS = [
   'hide_toggle',
   /** The header's full-screen button. Collapse is Reddit's own (§9.29). */
   'expand',
+  /** A tap on the colour vote that counted. Details `theme` / `random` / `mix` (§9.62). */
+  'vote',
+  /**
+   * The vote opened from the game. Details `card` (the result card's line,
+   * opened in place) / `menu` (the header menu, to the vote post).
+   */
+  'vote_open',
 ] as const;
 
 export type JourneyAction = (typeof JOURNEY_ACTIONS)[number];

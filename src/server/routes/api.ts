@@ -39,7 +39,7 @@ import { getShared, shareRun } from '../core/results';
 import { readWeek } from '../core/week';
 import { markPrologue, needsPrologue } from '../core/prologue';
 import { withPoolNames } from '../core/pool';
-import { VoteError, castVote, phaseAt, voteView } from '../core/vote';
+import { VoteError, castVote, voteLink, voteView, voteWeekOf } from '../core/vote';
 
 export const api = new Hono();
 
@@ -121,7 +121,8 @@ api.get('/init', (c) =>
             lastNameOf(plate.number - 1, user.userId),
             needsPrologue(plate, user.userId),
           ]);
-    const [played, yesterday] = await Promise.all([playedP, yesterdayP]);
+    const voteP = voteLink(now, user?.userId ?? null);
+    const [played, yesterday, vote] = await Promise.all([playedP, yesterdayP, voteP]);
     return c.json<InitResponse>({
       type: 'init',
       status: 'ok',
@@ -140,6 +141,7 @@ api.get('/init', (c) =>
       shared,
       lastName,
       prologue,
+      vote,
     });
   })
 );
@@ -338,13 +340,8 @@ api.post('/share', (c) =>
 
 // ---------------------------------------------------------------- M9 vote
 
-const MONDAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** The vote's week: `?monday=`, else the one being decided now. */
-const voteMonday = (c: HonoContext): string => {
-  const q = c.req.query('monday');
-  return q !== undefined && MONDAY_RE.test(q) ? q : phaseAt(Date.now()).monday;
-};
+const voteMonday = (c: HonoContext): string =>
+  voteWeekOf(c.req.query('monday'), context.postData, Date.now());
 
 /** Next week's palette (PLAN §2.7, §9.57). Open to logged-out players. */
 api.get('/vote', (c) =>

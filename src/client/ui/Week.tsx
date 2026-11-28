@@ -126,7 +126,6 @@ export const Week = ({ fx, onClose }: { fx: RefObject<HTMLDivElement | null>; on
                       <span className="week-level">{r === null ? 'Not ready' : SCAFFOLD_NAME[r.scaffold]}</span>
                       <span className="week-sub">
                         {r === null ? '' : `${SHAPE_NAME[r.shape]} · ${r.choices.length} chips`}
-                        {d.today ? ' · today' : ''}
                       </span>
                     </span>
                     {mark === undefined ? null : (

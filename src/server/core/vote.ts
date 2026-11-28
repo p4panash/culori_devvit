@@ -1,11 +1,14 @@
 /**
- * Next week's palette (PLAN §2.7, §9.14, §9.57): the dry-run, the vote and
- * the weekly lock, as one resumable state machine.
+ * Next week's colours (PLAN §2.7, §9.14, §9.57, §9.61): the dry-run, the
+ * vote and the weekly lock, as one resumable state machine. The vote offers
+ * three colour themes, Random and Mix; the winner colours the match rounds
+ * of Monday to Thursday.
  *
  * - **Wednesday** (from the 09:00 rollover): the vote for next week is set
- *   up and each candidate is dry-run for all seven days with the pool as it
- *   is. A candidate that can't build a day isn't offered; the next palette
- *   in rotation is tried instead, until `VOTE_CANDIDATES` pass.
+ *   up and each theme is dry-run for Monday to Thursday with the pool as it
+ *   is. A theme that can't build a day isn't offered; the next theme in
+ *   rotation is tried instead, until `VOTE_CANDIDATES` pass. Random and Mix
+ *   need no dry-run: a day whose theme fails is built with none.
  * - **Thursday 09:00**: the vote opens (`open`).
  * - **Sunday 20:00** (`weekly-lock`): the vote closes, the winner is picked,
  *   the pool is snapshotted, the week's config is written, and its seven
@@ -18,14 +21,8 @@
  * chain that broke. Every step is idempotent.
  */
 import { redis, scheduler } from '@devvit/web/server';
-import type { VoteResponse, VoteStatus } from '../../shared/api';
-import {
-  DEFAULT_PALETTE,
-  GENERATOR_VERSION,
-  PALETTES,
-  PALETTE_ORDER,
-  VOTE_CANDIDATES,
-} from '../../shared/config';
+import type { VoteLink, VoteResponse, VoteStatus } from '../../shared/api';
+import { GENERATOR_VERSION, THEMED_WEEKDAYS, VOTE_CANDIDATES } from '../../shared/config';
 import {
   addDays,
   dateInfo,
@@ -34,17 +31,19 @@ import {
   plateDateAt,
   unbuildableReason,
 } from '../../shared/engine/calendar';
-import { generateFrom } from '../../shared/engine/plate';
-import { candidateView } from '../../shared/vote';
+import { generateFrom, type GenerateStep } from '../../shared/engine/plate';
+import { THEMES, themeById } from '../../shared/themes';
+import { MIX_ID, RANDOM_ID, candidateView, daySwatches } from '../../shared/vote';
 import { keys } from './keys';
+import { pinVotePost, redditPosts, unpinVotePost, votePostTitle, type PostPort } from './votePost';
 import { getPlateForDate } from './plates';
 import { readPool, syncPool } from './pool';
 import { hasRuns } from './regenerate';
 import {
   getWeekConfig,
-  optionsFor,
+  resolveThemes,
   setWeekConfig,
-  weekInputs,
+  themeOn,
   type WeekConfig,
 } from './weekConfig';
 
@@ -74,8 +73,8 @@ export type CandidateState = {
 
 export type VoteRecord = {
   monday: string;
-  /** The live week's palette when the vote was set up: never offered. */
-  current: string;
+  /** The live week's themes when the vote was set up: never offered again next week. */
+  recent: string[];
   /** Pool length the dry-run used. */
   poolVersion: number;
   status: 'dryrun' | 'ready' | 'open' | 'locked';
@@ -84,6 +83,10 @@ export type VoteRecord = {
   lockedAt: number | null;
   winner: string | null;
   postId: string | null;
+  /** The vote post's path, `/r/…/comments/…/` (§9.62). */
+  permalink: string | null;
+  /** The vote post holds pin slot 2, until Monday's rollover (§9.62). */
+  pinned: boolean;
 };
 
 const STATUSES: readonly string[] = ['dryrun', 'ready', 'open', 'locked'];
@@ -116,13 +119,13 @@ export const parseVote = (json: string | undefined): VoteRecord | null => {
   const v: unknown = JSON.parse(json);
   if (typeof v !== 'object' || v === null) return null;
   const monday = str(Reflect.get(v, 'monday'));
-  const current = str(Reflect.get(v, 'current'));
+  const recent: unknown = Reflect.get(v, 'recent');
   const status = str(Reflect.get(v, 'status'));
   const list: unknown = Reflect.get(v, 'candidates');
-  if (monday === null || current === null || status === null || !STATUSES.includes(status)) return null;
+  if (monday === null || status === null || !STATUSES.includes(status)) return null;
   return {
     monday,
-    current,
+    recent: Array.isArray(recent) ? recent.filter((x) => typeof x === 'string') : [],
     poolVersion: num(Reflect.get(v, 'poolVersion')) ?? 0,
     status: toStatus(status),
     candidates: (Array.isArray(list) ? list : []).map(parseCandidate).filter((c) => c !== null),
@@ -130,6 +133,8 @@ export const parseVote = (json: string | undefined): VoteRecord | null => {
     lockedAt: num(Reflect.get(v, 'lockedAt')),
     winner: str(Reflect.get(v, 'winner')),
     postId: str(Reflect.get(v, 'postId')),
+    permalink: str(Reflect.get(v, 'permalink')),
+    pinned: Reflect.get(v, 'pinned') === true,
   };
 };
 
@@ -165,12 +170,12 @@ export const phaseAt = (nowMs: number): { phase: Phase; monday: string } => {
 // ---------------------------------------------------------------- set-up
 
 /**
- * The palettes to try for the week from `monday`, in order: the rotation
- * without the live week's palette, turned one step a week so the same three
- * aren't always first.
+ * The themes to try for the week from `monday`, in order: every theme but
+ * the live week's, turned one step a week so the same three aren't always
+ * first.
  */
-export const rotation = (current: string, monday: string): string[] => {
-  const list = PALETTE_ORDER.filter((id) => id !== current && PALETTES[id] !== undefined);
+export const rotation = (recent: readonly string[], monday: string): string[] => {
+  const list = THEMES.map((t) => t.id).filter((id) => !recent.includes(id));
   if (list.length === 0) return [];
   const turn = ((Math.floor(dayNumber(monday) / 7) % list.length) + list.length) % list.length;
   return [...list.slice(turn), ...list.slice(0, turn)];
@@ -178,37 +183,51 @@ export const rotation = (current: string, monday: string): string[] => {
 
 const newCandidate = (id: string): CandidateState => ({ id, status: 'pending', days: 0, attempt: 0, failedOn: null });
 
+/** Random and Mix: always offered, after the themes, never dry-run. */
+const ALWAYS: readonly CandidateState[] = [RANDOM_ID, MIX_ID].map((id) => ({ id, status: 'ok', days: THEMED_WEEKDAYS, attempt: 0, failedOn: null }));
+
+const isThemeCandidate = (c: CandidateState): boolean => c.id !== RANDOM_ID && c.id !== MIX_ID;
+
 /** Sets up the vote for `monday` if there is none: candidates, pool snapshot. */
 export const ensureVote = async (monday: string): Promise<VoteRecord> => {
   const existing = await getVote(monday);
   if (existing !== null) return existing;
-  const current = (await weekInputs(addDays(monday, -7))).palette;
+  const recent = [...new Set((await getWeekConfig(addDays(monday, -7)))?.themes ?? [])];
   const poolVersion = await syncPool();
   const record: VoteRecord = {
     monday,
-    current,
+    recent,
     poolVersion,
     status: 'dryrun',
-    candidates: rotation(current, monday).slice(0, VOTE_CANDIDATES).map(newCandidate),
+    candidates: [...rotation(recent, monday).slice(0, VOTE_CANDIDATES).map(newCandidate), ...ALWAYS.map((c) => ({ ...c }))],
     openedAt: null,
     lockedAt: null,
     winner: null,
     postId: null,
+    permalink: null,
+    pinned: false,
   };
   await saveVote(record);
   return record;
 };
 
-/** The candidates that passed their dry-run: what the post offers. */
-export const offered = (r: VoteRecord): string[] => r.candidates.filter((c) => c.status === 'ok').map((c) => c.id);
+/**
+ * What the vote offers: the themes that passed their dry-run, in order, then
+ * Random and Mix.
+ */
+export const offered = (r: VoteRecord): string[] => [
+  ...r.candidates.filter((c) => c.status === 'ok' && isThemeCandidate(c)).map((c) => c.id),
+  ...r.candidates.filter((c) => c.status === 'ok' && !isThemeCandidate(c)).map((c) => c.id),
+];
 
 // ---------------------------------------------------------------- dry-run
 
 type Step = 'done' | 'more';
 
 /**
- * Dry-runs pending candidates until `stop()` (PLAN §9.14): each must build
- * all seven days. Always makes some progress before it checks `stop`.
+ * Dry-runs pending themes until `stop()` (PLAN §9.14, §9.61): each must
+ * build Monday to Thursday, its themed days. Always makes some progress
+ * before it checks `stop`.
  */
 export const dryRunStep = async (r: VoteRecord, stop: () => boolean): Promise<Step> => {
   if (r.status !== 'dryrun') return 'done';
@@ -221,11 +240,12 @@ export const dryRunStep = async (r: VoteRecord, stop: () => boolean): Promise<St
     }
     const c = r.candidates.find((x) => x.status === 'pending');
     if (c === undefined) {
-      const ok = offered(r).length;
+      const ok = r.candidates.filter((x) => x.status === 'ok' && isThemeCandidate(x)).length;
       const tried = new Set(r.candidates.map((x) => x.id));
-      const next = rotation(r.current, r.monday).find((id) => !tried.has(id));
+      const next = rotation(r.recent, r.monday).find((id) => !tried.has(id));
       if (ok < VOTE_CANDIDATES && next !== undefined) {
-        r.candidates.push(newCandidate(next));
+        // Before Random and Mix, so the themes stay first.
+        r.candidates.splice(r.candidates.findIndex((x) => !isThemeCandidate(x)), 0, newCandidate(next));
         continue;
       }
       r.status = 'ready';
@@ -240,17 +260,18 @@ export const dryRunStep = async (r: VoteRecord, stop: () => boolean): Promise<St
       c.failedOn = `${date}: ${reason}`;
       continue;
     }
-    const step = generateFrom(date, { palette: c.id, pool }, c.attempt, stop);
+    // A theme taken out of `themes.ts` throws: it fails, like one that can't build.
+    const step: GenerateStep = themeById(c.id) === undefined ? { kind: 'failed' } : generateFrom(date, { theme: c.id, pool }, c.attempt, stop);
     if (step.kind === 'paused') {
       c.attempt = step.next;
     } else if (step.kind === 'failed') {
       c.status = 'failed';
       c.failedOn = date;
-      console.log(`palette dry-run: ${c.id} fails ${date}`);
+      console.log(`colour dry-run: ${c.id} fails ${date}`);
     } else {
       c.days += 1;
       c.attempt = 0;
-      if (c.days === 7) c.status = 'ok';
+      if (c.days === THEMED_WEEKDAYS) c.status = 'ok';
     }
   }
 };
@@ -309,9 +330,9 @@ export const readTally = async (monday: string): Promise<Record<string, number>>
 
 /**
  * The winner: most votes among the offered, ties to the one listed first.
- * With no votes (or nothing offered) the live week's palette stays.
+ * With no votes (or nothing offered) the week has no theme.
  */
-export const pickWinner = (r: VoteRecord | null, tally: Record<string, number>, fallback: string): { palette: string; voted: boolean } => {
+export const pickWinner = (r: VoteRecord | null, tally: Record<string, number>): { choice: string | null; voted: boolean } => {
   const ids = r === null ? [] : offered(r);
   let best: string | null = null;
   let bestVotes = 0;
@@ -322,7 +343,32 @@ export const pickWinner = (r: VoteRecord | null, tally: Record<string, number>, 
       bestVotes = v;
     }
   }
-  return best === null ? { palette: r?.current ?? fallback, voted: false } : { palette: best, voted: true };
+  return best === null ? { choice: null, voted: false } : { choice: best, voted: true };
+};
+
+const MONDAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Which week `/api/vote` is about: `?monday=`, else the vote post's own
+ * (`postData.vote`, §9.62), else the one being decided at `nowMs`.
+ */
+export const voteWeekOf = (query: string | undefined, postData: unknown, nowMs: number): string => {
+  if (query !== undefined && MONDAY_RE.test(query)) return query;
+  const own: unknown = typeof postData === 'object' && postData !== null ? Reflect.get(postData, 'vote') : undefined;
+  return typeof own === 'string' && MONDAY_RE.test(own) ? own : phaseAt(nowMs).monday;
+};
+
+/**
+ * The vote for the header menu and the result card (§9.62): from the open
+ * vote (Thursday) until Monday's rollover, else null.
+ */
+export const voteLink = async (nowMs: number, userId: string | null): Promise<VoteLink | null> => {
+  const { phase, monday } = phaseAt(nowMs);
+  if (phase !== 'open' && phase !== 'lock') return null;
+  const r = await getVote(monday);
+  if (r === null || (r.status !== 'open' && r.status !== 'locked')) return null;
+  const mine = userId === null ? null : ((await redis.hGet(keys.voters(monday), userId)) ?? null);
+  return { monday, status: r.status, permalink: r.permalink, mine };
 };
 
 export const voteView = async (monday: string, userId: string | null): Promise<VoteResponse> => {
@@ -330,6 +376,7 @@ export const voteView = async (monday: string, userId: string | null): Promise<V
   const status: VoteStatus = r === null || r.status === 'dryrun' || r.status === 'ready' ? 'preparing' : r.status;
   const mine = userId === null || r === null ? null : ((await redis.hGet(keys.voters(monday), userId)) ?? null);
   const show = status === 'locked' || mine !== null;
+  const tally = await readTally(monday);
   return {
     type: 'vote',
     monday,
@@ -337,12 +384,19 @@ export const voteView = async (monday: string, userId: string | null): Promise<V
     candidates: status === 'preparing' || r === null
       ? []
       : offered(r).flatMap((id) => {
-          const p = PALETTES[id];
-          return p === undefined ? [] : [candidateView(p)];
+          const v = candidateView(id);
+          return v === null ? [] : [v];
         }),
     mine,
-    tally: show ? await readTally(monday) : null,
+    tally: show ? tally : null,
+    total: Object.values(tally).reduce((a, b) => a + Math.max(0, b), 0),
     winner: r?.winner ?? null,
+    days: status === 'locked'
+      ? ((await getWeekConfig(monday))?.themes ?? []).map((id) => {
+          const t = themeById(id);
+          return { name: t?.name ?? id, swatches: t === undefined ? [] : daySwatches(t.colours.map((c) => c.hex)) };
+        })
+      : [],
     startsWith: dateInfo(monday).number,
     locksAt: locksAt(monday),
   };
@@ -350,8 +404,11 @@ export const voteView = async (monday: string, userId: string | null): Promise<V
 
 // ---------------------------------------------------------------- lock
 
-const matches = (plate: { palette: string; poolVersion?: number; generatorVersion: number }, c: WeekConfig): boolean =>
-  plate.palette === c.palette && (plate.poolVersion ?? 0) === c.poolVersion && plate.generatorVersion === GENERATOR_VERSION;
+/** Was the stored plate built with what the config now asks of its day? */
+const matches = (plate: { date: string; theme?: string; poolVersion?: number; generatorVersion: number }, c: WeekConfig): boolean =>
+  (plate.theme ?? null) === themeOn(c, plate.date) &&
+  (plate.poolVersion ?? 0) === c.poolVersion &&
+  plate.generatorVersion === GENERATOR_VERSION;
 
 const advance = (c: WeekConfig): void => {
   const date = c.cursor?.date;
@@ -370,11 +427,12 @@ export const lockStep = async (monday: string, nowMs: number, stop: () => boolea
   const r = await getVote(monday);
   let config = await getWeekConfig(monday);
   if (config === null || config.source === 'test') {
-    const fallback = (await weekInputs(addDays(monday, -7))).palette;
-    const { palette, voted } = pickWinner(r, await readTally(monday), fallback);
+    const { choice, voted } = pickWinner(r, await readTally(monday));
+    const recent = r?.recent ?? (await getWeekConfig(addDays(monday, -7)))?.themes ?? [];
     config = {
       monday,
-      palette,
+      choice,
+      themes: resolveThemes(choice, monday, recent),
       poolVersion: await syncPool(),
       source: voted ? 'vote' : 'kept',
       at: nowMs,
@@ -383,16 +441,16 @@ export const lockStep = async (monday: string, nowMs: number, stop: () => boolea
       fallback: [],
     };
     await setWeekConfig(config);
-    console.log(`weekly-lock ${monday}: ${palette} (${config.source}), pool ${config.poolVersion}`);
+    console.log(`weekly-lock ${monday}: ${choice ?? 'no theme'} (${config.source}) → ${config.themes.join(', ') || 'none'}, pool ${config.poolVersion}`);
   }
   if (r !== null && r.status !== 'locked') {
     r.status = 'locked';
-    r.winner = config.palette;
+    r.winner = config.choice;
     r.lockedAt = nowMs;
     await saveVote(r);
   }
   let progressed = false;
-  const options = await optionsFor(config);
+  const pool = await readPool(config.poolVersion);
   while (config.cursor !== null) {
     if (progressed && stop()) {
       await setWeekConfig(config);
@@ -418,14 +476,15 @@ export const lockStep = async (monday: string, nowMs: number, stop: () => boolea
         continue;
       }
     }
-    const step = generateFrom(date, fallback ? { palette: DEFAULT_PALETTE } : options, attempt, stop);
+    const theme = fallback ? null : themeOn(config, date);
+    const step = generateFrom(date, { theme, pool }, attempt, stop);
     if (step.kind === 'paused') {
       config.cursor = { date, attempt: step.next, fallback };
     } else if (step.kind === 'plate') {
       await redis.set(keys.plate(step.plate.number), JSON.stringify(step.plate));
       advance(config);
-    } else if (!fallback && config.palette !== DEFAULT_PALETTE) {
-      console.warn(`weekly-lock ${monday}: ${config.palette} fails ${date}; building it in ${DEFAULT_PALETTE}`);
+    } else if (!fallback && theme !== null) {
+      console.warn(`weekly-lock ${monday}: ${theme} fails ${date}; building it with no theme`);
       config.fallback.push(date);
       config.cursor = { date, attempt: 0, fallback: true };
     } else {
@@ -456,7 +515,7 @@ const WORK_LOCK_SECONDS = 90;
  */
 export const paletteWork = async (
   nowMs: number,
-  options: { budgetMs?: number; force?: 'open' | 'lock' } = {}
+  options: { budgetMs?: number; force?: 'open' | 'lock'; posts?: PostPort } = {}
 ): Promise<WorkResult> => {
   const due = phaseAt(nowMs);
   const phase: Phase = options.force ?? due.phase;
@@ -481,10 +540,44 @@ export const paletteWork = async (
     const r = await ensureVote(monday);
     const result = await dryRunStep(r, stop);
     const opened = result === 'done' && phase === 'open' ? await openVote(r, nowMs) : false;
+    await ensureVotePost(r, options.posts ?? redditPosts);
     return { phase, monday, result, opened };
   } finally {
     await redis.del(keys.paletteLock);
   }
+};
+
+/**
+ * The open vote's post, once (§9.62): submitted, recorded, then pinned in
+ * slot 2. A failed submit leaves `postId` null, so the next run (the
+ * watchdog's, at the latest) tries again.
+ */
+export const ensureVotePost = async (r: VoteRecord, port: PostPort): Promise<void> => {
+  if (r.status !== 'open' || r.postId !== null) return;
+  try {
+    const post = await port.submit(votePostTitle(r.monday), r.monday);
+    r.postId = post.id;
+    r.permalink = post.permalink;
+    await saveVote(r);
+    console.log(`vote post for ${r.monday}: ${post.id}`);
+  } catch (error) {
+    console.error(`Could not post the vote for ${r.monday}:`, error);
+    return;
+  }
+  r.pinned = await pinVotePost(port, r.postId);
+  await saveVote(r);
+};
+
+/**
+ * Monday's rollover (§9.62): the vote that decided this week gives pin
+ * slot 2 back to the explainer. Idempotent.
+ */
+export const releaseVotePin = async (nowMs: number, port: PostPort = redditPosts): Promise<void> => {
+  const r = await getVote(mondayOf(plateDateAt(nowMs)));
+  if (r === null || !r.pinned || r.postId === null) return;
+  await unpinVotePost(port, r.postId);
+  r.pinned = false;
+  await saveVote(r);
 };
 
 /** Schedules `palette-work` to carry on in a few seconds. Soft-fails. */

@@ -58,10 +58,12 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `join` | **Join r/Culori** in the menu, once subscribed | none |
 | `hide_toggle` | **Hide me** / **Show me** on the leaderboard | `on` (hidden) or `off` |
 | `expand` | The header's full-screen button | none |
+| `vote` | A vote for next week's colours that counted (the vote post, or the result card's vote) | `theme`, `random` or `mix` |
+| `vote_open` | "Pick next week's colours" on the result card (opens in place), or "Next week's colours" in the header menu (goes to the vote post) | `card` or `menu` |
 
 Not sent: collapsing from full screen, which is Reddit's own control, not ours; anything on a view.
 
-Planned with later updates, same rules: `vote` (weekly palette vote), `practice_start`, `cvd_toggle` (colour-vision marks), `flair_optin`.
+Planned with later updates, same rules: `practice_start`, `cvd_toggle` (colour-vision marks), `flair_optin`.
 
 ## Privacy
 

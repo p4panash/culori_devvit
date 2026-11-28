@@ -7,7 +7,7 @@ import { tallyClosed } from '../core/names';
 import { getPostId, rollover } from '../core/posts';
 import { plateNumberFor } from '../core/plates';
 import { resultsAfterPost } from '../core/results';
-import { paletteWork, scheduleMore } from '../core/vote';
+import { paletteWork, releaseVotePin, scheduleMore } from '../core/vote';
 
 export const scheduler = new Hono();
 
@@ -33,6 +33,11 @@ export const dailyRollover = async (now: number): Promise<void> => {
   console.log(`daily-rollover: ${result.status}`, JSON.stringify(result.queue));
   if (result.status === 'created' || result.status === 'exists') {
     await resultsAfterPost(redditComments, result.postId, result.plate);
+  }
+  try {
+    await releaseVotePin(now);
+  } catch (error) {
+    console.error('vote unpin failed:', error);
   }
 };
 

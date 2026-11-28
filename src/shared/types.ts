@@ -100,6 +100,11 @@ export type Plate = {
    * regenerates the plate. Absent means 0: every plate before M9.
    */
   poolVersion?: number;
+  /**
+   * The colour theme its match goals came from (PLAN §9.61), Monday to
+   * Thursday of a themed week. Absent means the full mixed pool.
+   */
+  theme?: string;
   seed: string;
   attempt: number;
   chipCount: number;

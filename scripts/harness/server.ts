@@ -29,6 +29,9 @@ import {
 } from '../../src/shared/api';
 import { plateColours, poolName } from '../../src/shared/court';
 import type { Plate } from '../../src/shared/types';
+import type { VoteResponse } from '../../src/shared/api';
+import { THEMES } from '../../src/shared/themes';
+import { MIX_ID, candidateView, daySwatches } from '../../src/shared/vote';
 
 const ROOT = resolve('dist/client');
 const PORT = Number(process.env.PORT ?? '5199');
@@ -80,6 +83,44 @@ const court = (): CourtView => {
           : null,
     })),
     mine,
+  };
+};
+
+// The colour vote (§9.62): open or locked, and this player's vote.
+let voteStatus: 'open' | 'locked' | 'none' = 'open';
+let voteMine: string | null = null;
+const VOTE_IDS = ['sunflower', 'pop80s', 'seaglass', 'random', 'mix'];
+const VOTE_TALLY: Record<string, number> = { sunflower: 18, pop80s: 31, seaglass: 22, random: 9, mix: 20 };
+const VOTE_MONDAY = '2026-12-07';
+const voteLink = () =>
+  voteStatus === 'none'
+    ? null
+    : { monday: VOTE_MONDAY, status: voteStatus, permalink: null, mine: voteMine };
+const vote = (): VoteResponse => {
+  const tally = { ...VOTE_TALLY };
+  if (voteMine !== null) tally[voteMine] = (tally[voteMine] ?? 0) + 1;
+  const locked = voteStatus === 'locked';
+  return {
+    type: 'vote',
+    monday: VOTE_MONDAY,
+    status: voteStatus === 'none' ? 'preparing' : voteStatus,
+    candidates: VOTE_IDS.flatMap((id) => {
+      const c = candidateView(id);
+      return c === null ? [] : [c];
+    }),
+    mine: voteMine,
+    tally: locked || voteMine !== null ? tally : null,
+    total: Object.values(tally).reduce((a, b) => a + b, 0),
+    winner: locked ? MIX_ID : null,
+    // A long theme name on purpose: the day's row keeps to one line.
+    days: locked
+      ? ['sunflower', 'night', 'autumn', 'pop80s'].map((id) => {
+          const t = THEMES.find((x) => x.id === id);
+          return { name: t?.name ?? id, swatches: daySwatches(t?.colours.map((c) => c.hex) ?? []) };
+        })
+      : [],
+    startsWith: 15,
+    locksAt: Date.parse('2026-12-06T20:00:00Z'),
   };
 };
 
@@ -178,6 +219,7 @@ const api = (path: string, body: unknown): unknown => {
       },
       shared: null,
       prologue: prologueOn && !started,
+      vote: voteLink(),
       lastName: {
         name: 'Questionable Screensaver',
         hex: '#B5A0C8',
@@ -198,6 +240,13 @@ const api = (path: string, body: unknown): unknown => {
     return { type: 'court-name', status: 'posted', asApp: false, court: court() };
   }
   if (path === '/api/atlas') return atlas();
+  if (path.startsWith('/api/vote')) {
+    if (body !== null && voteStatus === 'open') {
+      const c = field(body, 'candidate');
+      if (typeof c === 'string' && VOTE_IDS.includes(c)) voteMine = c;
+    }
+    return vote();
+  }
   if (path === '/api/run/start') {
     started = true;
     return { type: 'start', run: view() };
@@ -285,6 +334,13 @@ const api = (path: string, body: unknown): unknown => {
 
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+  if (url.pathname === '/harness/vote') {
+    const vs = url.searchParams.get('status');
+    voteStatus = vs === 'locked' || vs === 'none' ? vs : 'open';
+    if (url.searchParams.get('mine') === '0') voteMine = null;
+    res.end('ok');
+    return;
+  }
   if (url.pathname === '/harness/reset') {
     const date = url.searchParams.get('date') ?? EPOCH;
     plate = generatePlate(date);
@@ -295,6 +351,9 @@ createServer((req, res) => {
     crownSpun = url.searchParams.get('crown') !== '0';
     lbHidden = false;
     prologueOn = url.searchParams.get('prologue') === '1';
+    const vs = url.searchParams.get('vote');
+    voteStatus = vs === 'locked' || vs === 'none' ? vs : 'open';
+    voteMine = null;
     res.end('ok');
     return;
   }

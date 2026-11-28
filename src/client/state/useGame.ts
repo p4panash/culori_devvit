@@ -68,6 +68,8 @@ export type Info = {
   shared: string | null;
   /** Play the three-round prologue before the run (§9.55). */
   prologue: boolean;
+  /** Next week's vote, Thursday to Sunday (§9.62). */
+  vote: InitOk['vote'];
 };
 
 const infoOf = (d: InitOk): Info => ({
@@ -81,6 +83,7 @@ const infoOf = (d: InitOk): Info => ({
   yesterday: d.yesterday,
   lastName: d.lastName ?? null,
   shared: d.shared,
+  vote: d.vote ?? null,
   // Logged out there is no account to remember it: this device does.
   prologue:
     d.user === null

@@ -18,6 +18,7 @@ import type {
   PickRequest,
   PickResponse,
   StartResponse,
+  VoteResponse,
 } from '../../shared/api';
 
 export type ApiResult<T> =
@@ -64,6 +65,9 @@ const read = async <T>(response: Promise<Response>): Promise<ApiResult<T>> => {
   }
 };
 
+const voteUrl = (monday?: string): string =>
+  monday === undefined ? '/api/vote' : `/api/vote?monday=${encodeURIComponent(monday)}`;
+
 export const api = {
   init: () => {
     // The first call takes the request `public/early.js` started (PLAN §9.27).
@@ -87,4 +91,7 @@ export const api = {
   week: () => call<WeekResponse>('/api/week'),
   prologue: () => call<{ type: 'ok' }>('/api/prologue', {}),
   share: (message: string) => call<ShareResponse>('/api/share', { message }),
+  /** Next week's colours; `monday` for the result card, none on the vote post (its own week). */
+  vote: (monday?: string) => call<VoteResponse>(voteUrl(monday)),
+  castVote: (candidate: string, monday?: string) => call<VoteResponse>(voteUrl(monday), { candidate }),
 };

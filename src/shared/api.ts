@@ -128,6 +128,8 @@ export type InitResponse =
       lastName: MyName | null;
       /** Play the three-round prologue first (§9.55). False when logged out: the client decides. */
       prologue: boolean;
+      /** Next week's vote, Thursday to Sunday (§9.62); null otherwise. */
+      vote: VoteLink | null;
     }
   | { type: 'init'; status: 'no-plate'; postId: string };
 
@@ -277,17 +279,34 @@ export type ErrorResponse = { type: 'error'; message: string };
 
 // ---------------------------------------------------------------- M9 vote
 
-/** One palette on the vote post, with what the strip needs to draw it. */
+/**
+ * One choice on the vote (PLAN §9.61): a colour theme, Random (one theme,
+ * drawn at the lock) or Mix (a different theme each day, Monday to Thursday).
+ */
 export type VoteCandidate = {
   id: string;
+  kind: 'theme' | 'random' | 'mix';
   name: string;
-  /** Ring colours at the palette's L and C, eight hues 45° apart. */
-  strip: string[];
-  /** The paper tone on Lantern's light and dark grounds. */
-  paper: { light: string; dark: string };
+  /** One line under the name. */
+  blurb: string;
+  /** Colours to draw: a theme's own; for Mix, a few from several themes; none for Random. */
+  swatches: string[];
 };
 
 export type VoteStatus = 'preparing' | 'open' | 'locked';
+
+/**
+ * Where the vote for next week is, for the header menu and the result card
+ * (PLAN §9.62). Set from Thursday's opening until Monday's rollover.
+ */
+export type VoteLink = {
+  monday: string;
+  status: 'open' | 'locked';
+  /** The vote post's path, `/r/…/comments/…/`; null until it is posted. */
+  permalink: string | null;
+  /** The candidate this player voted for, if any. */
+  mine: string | null;
+};
 
 export type VoteResponse = {
   type: 'vote';
@@ -302,8 +321,15 @@ export type VoteResponse = {
    * the lock (PLAN §9.57); null otherwise.
    */
   tally: Record<string, number> | null;
-  /** The winning palette's id, after the lock. */
+  /** Votes cast so far, shown to everyone ("128 votes so far", §9.62). */
+  total: number;
+  /** What won, after the lock: a theme id, `random` or `mix`. */
   winner: string | null;
+  /**
+   * After the lock: the theme each of Monday to Thursday got (Random and
+   * Mix resolved), with a few of its colours. Empty when no theme won.
+   */
+  days: { name: string; swatches: string[] }[];
   /** Plate № of the decided week's Monday ("Starts Monday with Plate № 8"). */
   startsWith: number;
   /** When the vote locks, ms. */

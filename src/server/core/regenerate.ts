@@ -15,7 +15,7 @@ import { validatePlate } from '../../shared/engine/validate';
 import { keys } from './keys';
 import { buildForDate, getPlate, getPlateForDate } from './plates';
 import { syncPool } from './pool';
-import { inputsOf, optionsFor, setWeekConfig } from './weekConfig';
+import { getWeekConfig, inputsOf, optionsFor, resolveThemes, setWeekConfig, themeOn, type WeekConfig } from './weekConfig';
 
 export type RegenerateReport = {
   /** Plate numbers rewritten with the current generator. */
@@ -153,14 +153,18 @@ export type PaintReport = {
 const PAINT_BUDGET_MS = 18_000;
 
 /**
- * r/Culori_dev only (PLAN §9.57): gives the week from `monday` a test config
- * in `palette` and rebuilds its plates that have no day's post and no runs,
- * so a test week can be played in any palette. The weekly lock overwrites a
- * test config. A day the palette can't build gets the default palette.
+ * r/Culori_dev only (PLAN §9.57, §9.61): gives the week from `monday` a test
+ * config with `choice` (a theme id, `random` or `mix`) and rebuilds its
+ * plates that have no day's post and no runs, so a test week can be played
+ * in any theme. The weekly lock overwrites a test config. A day its theme
+ * can't build gets none.
  */
-export const paintWeek = async (monday: string, palette: string, nowMs: number): Promise<PaintReport> => {
+export const paintWeek = async (monday: string, choice: string, nowMs: number): Promise<PaintReport> => {
   const poolVersion = await syncPool();
-  await setWeekConfig({ monday, palette, poolVersion, source: 'test', at: nowMs, cursor: null, kept: [], fallback: [] });
+  const recent = (await getWeekConfig(addDays(monday, -7)))?.themes ?? [];
+  const themes = resolveThemes(choice, monday, recent);
+  const config: WeekConfig = { monday, choice, themes, poolVersion, source: 'test', at: nowMs, cursor: null, kept: [], fallback: [] };
+  await setWeekConfig(config);
   const report: PaintReport = { painted: [], kept: [], left: [] };
   const deadline = Date.now() + PAINT_BUDGET_MS;
   for (let i = 0; i < 7; i++) {
@@ -171,7 +175,7 @@ export const paintWeek = async (monday: string, palette: string, nowMs: number):
       continue;
     }
     const stored = await getPlateForDate(date);
-    if (stored !== null && stored.palette === palette && (stored.poolVersion ?? 0) === poolVersion) continue;
+    if (stored !== null && (stored.theme ?? null) === themeOn(config, date) && (stored.poolVersion ?? 0) === poolVersion) continue;
     if (stored !== null) {
       const posted = (await redis.hGet(keys.platePost, String(stored.number))) !== undefined;
       if (posted || (await hasRuns(stored.number))) {

@@ -18,7 +18,7 @@ import type { Plate } from '../../shared/types';
 import type { InitResponse } from '../../shared/api';
 import type { ApiResult } from '../state/api';
 import { api } from '../state/api';
-import { toast, type ViewMode } from '../state/devvit';
+import { openPermalink, toast, type ViewMode } from '../state/devvit';
 import { loadSound, savePrologueSeen, saveSound } from '../state/storage';
 import { journeyReady, journeyTap } from '../state/journeys';
 import { useGame, type Game } from '../state/useGame';
@@ -30,6 +30,7 @@ import { Menu, type MenuItem } from './Menu';
 import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
 import { Atlas } from './Atlas';
+import { Vote } from './Vote';
 import { HarmonyStage } from './HarmonyStage';
 import { MatchStage } from './MatchStage';
 import { HeaderControls, RunHeader, type Pip } from './RunHeader';
@@ -49,7 +50,7 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
     return { state: now ? 'now' : 'todo', hex };
   });
 
-type Panel = 'board' | 'week' | 'atlas' | null;
+type Panel = 'board' | 'week' | 'atlas' | 'vote' | null;
 
 export const App = ({
   entry,
@@ -109,6 +110,14 @@ export const App = ({
         journeyTap('atlas_open');
         setPanel('atlas');
         return;
+      case 'vote': {
+        journeyTap('vote_open', 'menu');
+        const link = boot.kind === 'ok' ? boot.vote : null;
+        // The vote post; if it isn't up, the same vote here (§9.62).
+        if (link?.permalink != null) openPermalink(link.permalink);
+        else setPanel('vote');
+        return;
+      }
       case 'sound':
         saveSound(!sound);
         setSound(!sound);
@@ -146,6 +155,7 @@ export const App = ({
             ? null
             : `Join r/${boot.subredditName}`
         }
+        vote={boot.vote !== null}
         onPick={(item) => void onPick(item)}
         onClose={closeMenu}
       />
@@ -230,6 +240,16 @@ export const App = ({
       <>
         {top}
         <Week fx={fx} onClose={closePanel} />
+      </>
+    );
+  }
+  if (panel === 'vote' && boot.vote !== null) {
+    return frame(
+      <>
+        {top}
+        <main className="body body-vote">
+          <Vote monday={boot.vote.monday} loggedIn={loggedIn} onClose={closePanel} />
+        </main>
       </>
     );
   }

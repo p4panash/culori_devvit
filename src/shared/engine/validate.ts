@@ -14,6 +14,7 @@ import {
   VARIETY,
   chipCountFor,
   MIX_SLOTS,
+  THEMED_WEEKDAYS,
   slotScaffold,
   slotSpecs,
 } from '../config';
@@ -30,6 +31,7 @@ import { dayShape, otherShapes, plateSeed } from './calendar';
 import { predictRound } from './observer';
 import { designedRate } from './rounds/harmony';
 import { medoidIndex } from './rounds/match';
+import { themeById } from '../themes';
 import { completions, gapFor, shapeDef, validPositions } from './rounds/shapes';
 
 export type CheckName =
@@ -346,14 +348,35 @@ const checkPlateLevel = (plate: Plate, out: Issue[]): void => {
       message: 'two rounds share an answer colour',
     });
   }
-  const zones = new Set(answers.map((h) => getHueZone(h, VARIETY.zones)));
-  if (zones.size < VARIETY.minZones) {
+  // A themed day's match answers share a theme on purpose (§9.61): count
+  // the harmony answers only, against a lower bar.
+  const theme = plate.theme === undefined ? undefined : themeById(plate.theme);
+  const counted = theme === undefined
+    ? answers
+    : plate.rounds.flatMap((r) => (r.kind === 'harmony' ? [r.choices[r.answer]?.hex ?? ''] : []));
+  const need = theme === undefined ? VARIETY.minZones : VARIETY.themedMinZones;
+  const zones = new Set(counted.map((h) => getHueZone(h, VARIETY.zones)));
+  if (zones.size < need) {
     out.push({
       level: 'error',
       check: 'variety',
       slot: null,
-      message: `answers cover ${zones.size} of ${VARIETY.zones} hue zones (need ${VARIETY.minZones})`,
+      message: `${theme === undefined ? 'answers' : 'harmony answers'} cover ${zones.size} of ${VARIETY.zones} hue zones (need ${need})`,
     });
+  }
+  if (plate.theme !== undefined) {
+    if (theme === undefined) {
+      out.push({ level: 'error', check: 'structure', slot: null, message: `unknown theme ${plate.theme}` });
+    } else if (plate.weekday >= THEMED_WEEKDAYS) {
+      out.push({ level: 'error', check: 'structure', slot: null, message: 'a theme on a Friday to Sunday plate' });
+    } else {
+      const allowed = new Set(theme.colours.map((c) => c.hex.toUpperCase()));
+      for (const r of plate.rounds) {
+        if (r.kind === 'match' && !allowed.has(r.goal.hex.toUpperCase())) {
+          out.push({ level: 'error', check: 'structure', slot: r.slot, message: `goal ${r.goal.hex} is not in ${theme.name}` });
+        }
+      }
+    }
   }
   const matches = plate.rounds.filter((r) => r.kind === 'match');
   const medoid = matches.filter(

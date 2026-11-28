@@ -1,6 +1,7 @@
 import './styles/tokens.css';
 import './styles/fonts.css';
 import './styles/game.css';
+import './styles/vote.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

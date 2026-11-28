@@ -29,7 +29,9 @@ import {
   voteView,
   VoteError,
 } from './vote';
-import { getWeekConfig, lastLockedPalette, setWeekConfig, weekInputs } from './weekConfig';
+import { dayInputs, getWeekConfig, resolveThemes, setWeekConfig, type WeekConfig } from './weekConfig';
+import { THEMES } from '../../shared/themes';
+import { MIX_ID, RANDOM_ID } from '../../shared/vote';
 import { watchdog } from '../routes/scheduler';
 import { forms, menu } from '../routes/menu';
 import { api } from '../routes/api';
@@ -41,6 +43,11 @@ vi.setConfig({ testTimeout: 240_000 });
 const at = (iso: string): number => Date.parse(iso);
 const NEXT = '2026-11-30';
 const never = (): boolean => false;
+
+/** A locked week config with `choice`, resolved as the lock would. */
+const cfg = (monday: string, choice: string | null, extra: Partial<WeekConfig> = {}): WeekConfig => ({
+  monday, choice, themes: resolveThemes(choice, monday), poolVersion: 0, source: 'vote', at: 0, cursor: null, kept: [], fallback: [], ...extra,
+});
 
 const crown = async (hex: string, name: string, date: string): Promise<void> => {
   await redis.hSet(keys.crowned, {
@@ -109,16 +116,28 @@ test('pool goals are served with the colour’s current crowned name, or none on
 
 // ---------------------------------------------------------------- week config
 
-test('a week with no config uses the last locked palette and pool 0', async () => {
-  expect(await weekInputs('2026-12-02')).toEqual({ palette: 'dawn', poolVersion: 0 });
-  await setWeekConfig({ monday: NEXT, palette: 'tide', poolVersion: 0, source: 'vote', at: 0, cursor: null, kept: [], fallback: [] });
-  expect(await weekInputs('2026-12-02')).toEqual({ palette: 'tide', poolVersion: 0 });
-  expect(await lastLockedPalette('2026-12-14')).toBe('tide');
-  // A test week is never "the last locked palette".
-  await setWeekConfig({ monday: '2026-12-07', palette: 'moss', poolVersion: 0, source: 'test', at: 0, cursor: null, kept: [], fallback: [] });
-  expect(await lastLockedPalette('2026-12-14')).toBe('tide');
-  expect((await ensurePlate('2026-12-15')).palette).toBe('tide');
-  expect((await ensurePlate('2026-12-08')).palette).toBe('moss');
+test('a week’s themes cover Monday to Thursday only; no config means no theme and pool 0', async () => {
+  expect(await dayInputs('2026-12-02')).toEqual({ theme: null, poolVersion: 0 });
+  await setWeekConfig(cfg(NEXT, 'seaglass'));
+  expect(await dayInputs('2026-12-02')).toEqual({ theme: 'seaglass', poolVersion: 0 });
+  expect(await dayInputs('2026-12-04')).toEqual({ theme: null, poolVersion: 0 });
+  expect((await ensurePlate('2026-12-03')).theme).toBe('seaglass');
+  expect((await ensurePlate('2026-12-05')).theme).toBeUndefined();
+  // The week after has no config: no theme carries over.
+  expect((await ensurePlate('2026-12-08')).theme).toBeUndefined();
+});
+
+test('Random is one theme all week, Mix a different one each day, the same however often it is resolved', () => {
+  const r = resolveThemes(RANDOM_ID, NEXT);
+  expect(r).toHaveLength(4);
+  expect(new Set(r).size).toBe(1);
+  expect(resolveThemes(RANDOM_ID, NEXT)).toEqual(r);
+  const m = resolveThemes(MIX_ID, NEXT);
+  expect(new Set(m).size).toBe(4);
+  expect(resolveThemes(MIX_ID, NEXT)).toEqual(m);
+  expect(resolveThemes('autumn', NEXT)).toEqual(['autumn', 'autumn', 'autumn', 'autumn']);
+  expect(resolveThemes(null, NEXT)).toEqual([]);
+  expect(resolveThemes('nope', NEXT)).toEqual([]);
 });
 
 // ---------------------------------------------------------------- time
@@ -135,43 +154,46 @@ test('phases: dry-run Wednesday, open from Thursday 09:00, lock from Sunday 20:0
   expect(locksAt(NEXT)).toBe(at('2026-11-29T20:00:00Z'));
 });
 
-test('the rotation leaves out the live palette and turns each week', () => {
-  const a = rotation('dawn', NEXT);
-  const b = rotation('dawn', '2026-12-07');
-  expect(a).toHaveLength(5);
-  expect(a).not.toContain('dawn');
+test('the rotation leaves out the live week’s themes and turns each week', () => {
+  const a = rotation([], NEXT);
+  const b = rotation([], '2026-12-07');
+  expect(a).toHaveLength(THEMES.length);
   expect(b[0]).toBe(a[1]);
-  expect(rotation('tide', NEXT)).not.toContain('tide');
+  expect(rotation(['autumn', 'night'], NEXT)).not.toContain('autumn');
+  expect(rotation(['autumn', 'night'], NEXT)).toHaveLength(THEMES.length - 2);
 });
 
 // ---------------------------------------------------------------- dry-run
 
-test('the dry-run builds every candidate’s week in small steps and offers the three that pass', async () => {
+test('the dry-run builds each theme’s Monday to Thursday in small steps; the vote offers three themes, Random and Mix', async () => {
   await dryRunAll(NEXT);
   const r = await getVote(NEXT);
   expect(r?.status).toBe('ready');
-  expect(r === null ? [] : offered(r)).toHaveLength(3);
+  const ids = r === null ? [] : offered(r);
+  expect(ids).toHaveLength(5);
+  expect(ids.slice(3)).toEqual([RANDOM_ID, MIX_ID]);
   expect(r?.candidates.every((c) => c.status !== 'pending')).toBe(true);
   // Nothing was stored: a dry-run never makes a plate.
   expect(await getPlateForDate(NEXT)).toBeNull();
 });
 
-test('a candidate that fails a day is not offered and the next in rotation is tried', async () => {
-  // Fan week: dusk and ember can't build it (PLAN §9.57).
-  const monday = '2026-12-14';
-  const r = await ensureVote(monday);
+test('a theme that fails a day is not offered and the next in rotation is tried', async () => {
+  const r = await ensureVote(NEXT);
+  // A theme id the engine doesn't know fails its first day at once.
   r.candidates = [
-    { id: 'dusk', status: 'pending', days: 0, attempt: 0, failedOn: null },
-    { id: 'tide', status: 'ok', days: 7, attempt: 0, failedOn: null },
-    { id: 'moss', status: 'ok', days: 7, attempt: 0, failedOn: null },
+    { id: 'gone', status: 'pending', days: 0, attempt: 0, failedOn: null },
+    { id: 'autumn', status: 'ok', days: 4, attempt: 0, failedOn: null },
+    { id: 'berry', status: 'ok', days: 4, attempt: 0, failedOn: null },
+    ...r.candidates.filter((c) => c.id === RANDOM_ID || c.id === MIX_ID),
   ];
-  await redis.set(keys.vote(monday), JSON.stringify(r));
+  await redis.set(keys.vote(NEXT), JSON.stringify(r));
   while ((await dryRunStep(r, () => true)) === 'more');
-  const after = await getVote(monday);
-  expect(after?.candidates.find((c) => c.id === 'dusk')?.status).toBe('failed');
-  expect(after === null ? [] : offered(after)).toHaveLength(3);
-  // Ember can't build Fan week either, so noon is tried after it.
-  expect(after?.candidates.length).toBeGreaterThanOrEqual(4);
+  const after = await getVote(NEXT);
+  expect(after?.candidates.find((c) => c.id === 'gone')?.status).toBe('failed');
+  const ids = after === null ? [] : offered(after);
+  expect(ids).toHaveLength(5);
+  expect(ids).not.toContain('gone');
+  expect(ids.slice(3)).toEqual([RANDOM_ID, MIX_ID]);
 });
 
 // ---------------------------------------------------------------- votes
@@ -179,14 +201,14 @@ test('a candidate that fails a day is not offered and the next in rotation is tr
 test('voting: only while open, one vote that can move, tallies after you vote', async () => {
   await dryRunAll(NEXT);
   const now = at('2026-11-27T12:00:00Z');
-  await expect(castVote(NEXT, 't2_a', 'tide', now)).rejects.toThrow(VoteError);
+  await expect(castVote(NEXT, 't2_a', RANDOM_ID, now)).rejects.toThrow(VoteError);
   await openVoteFor(NEXT);
   const r = await getVote(NEXT);
   const [x, y] = r === null ? [] : offered(r);
   if (x === undefined || y === undefined) throw new Error('need two candidates');
 
   expect((await voteView(NEXT, null)).tally).toBeNull();
-  expect((await voteView(NEXT, 't2_a')).candidates).toHaveLength(3);
+  expect((await voteView(NEXT, 't2_a')).candidates.map((c) => c.kind)).toEqual(['theme', 'theme', 'theme', 'random', 'mix']);
   await castVote(NEXT, 't2_a', x, now);
   await castVote(NEXT, 't2_b', x, now);
   await castVote(NEXT, 't2_a', y, now);
@@ -197,18 +219,20 @@ test('voting: only while open, one vote that can move, tallies after you vote', 
   expect((await voteView(NEXT, 't2_c')).tally).toBeNull();
 
   await expect(castVote(NEXT, 't2_a', 'dawn', now)).rejects.toThrow('Not a candidate');
+  await castVote(NEXT, 't2_d', MIX_ID, now);
+  expect((await voteView(NEXT, 't2_d')).mine).toBe(MIX_ID);
   await expect(castVote(NEXT, 't2_a', x, locksAt(NEXT))).rejects.toThrow('not open');
 });
 
-test('the winner: most votes, ties to the first listed, none keeps the live palette', () => {
-  const r = {
-    monday: NEXT, current: 'dawn', poolVersion: 0, status: 'open' as const, openedAt: 0, lockedAt: null, winner: null, postId: null,
-    candidates: ['noon', 'tide', 'moss'].map((id) => ({ id, status: 'ok' as const, days: 7, attempt: 0, failedOn: null })),
-  };
-  expect(pickWinner(r, { tide: 2, moss: 3 }, 'dawn')).toEqual({ palette: 'moss', voted: true });
-  expect(pickWinner(r, { noon: 2, moss: 2 }, 'dawn')).toEqual({ palette: 'noon', voted: true });
-  expect(pickWinner(r, {}, 'dawn')).toEqual({ palette: 'dawn', voted: false });
-  expect(pickWinner(null, {}, 'tide')).toEqual({ palette: 'tide', voted: false });
+test('the winner: most votes, ties to the first listed, none means no theme', async () => {
+  await dryRunAll(NEXT);
+  const r = await getVote(NEXT);
+  const [x, y] = r === null ? [] : offered(r);
+  if (r === null || x === undefined || y === undefined) throw new Error('no vote');
+  expect(pickWinner(r, { [x]: 2, [MIX_ID]: 3 })).toEqual({ choice: MIX_ID, voted: true });
+  expect(pickWinner(r, { [x]: 2, [y]: 2 })).toEqual({ choice: x, voted: true });
+  expect(pickWinner(r, {})).toEqual({ choice: null, voted: false });
+  expect(pickWinner(null, {})).toEqual({ choice: null, voted: false });
 });
 
 // ---------------------------------------------------------------- lock
@@ -233,16 +257,17 @@ test('the lock picks the winner, snapshots the pool and builds the week, replaci
   while ((await lockStep(NEXT, now, () => true)) === 'more') if (++guard > 500) throw new Error('lock never ends');
 
   const config = await getWeekConfig(NEXT);
-  expect(config).toMatchObject({ palette: winner, source: 'vote', poolVersion: 1, cursor: null });
+  expect(config).toMatchObject({ choice: winner, themes: [winner, winner, winner, winner], source: 'vote', poolVersion: 1, cursor: null });
   expect(config?.kept.sort()).toEqual(['2026-11-30', '2026-12-01']);
   expect((await getVote(NEXT))?.status).toBe('locked');
   expect((await voteView(NEXT, null)).winner).toBe(winner);
+  expect((await voteView(NEXT, null)).days).toHaveLength(4);
   expect((await voteView(NEXT, null)).tally).toEqual({ [winner]: 1 });
-  expect((await getPlateForDate('2026-11-30'))?.palette).toBe('dawn');
-  expect((await getPlateForDate('2026-12-01'))?.palette).toBe('dawn');
+  expect((await getPlateForDate('2026-11-30'))?.theme).toBeUndefined();
+  expect((await getPlateForDate('2026-12-01'))?.theme).toBeUndefined();
   for (let i = 2; i < 7; i++) {
     const p = await getPlateForDate(addDays(NEXT, i));
-    expect(p?.palette).toBe(winner);
+    expect(p?.theme).toBe(i < 4 ? winner : undefined);
     expect(p?.poolVersion).toBe(1);
   }
 
@@ -252,23 +277,18 @@ test('the lock picks the winner, snapshots the pool and builds the week, replaci
   expect(await redis.get(keys.plate(plateNumberFor('2026-12-03')))).toBe(before);
 });
 
-test('with no vote at all the lock keeps the live palette and still builds the week', async () => {
+test('with no vote at all the week has no theme and is still built', async () => {
   expect(await lockStep(NEXT, at('2026-11-29T20:00:30Z'), never)).toBe('done');
-  expect(await getWeekConfig(NEXT)).toMatchObject({ palette: 'dawn', source: 'kept' });
+  expect(await getWeekConfig(NEXT)).toMatchObject({ choice: null, themes: [], source: 'kept' });
   for (let i = 0; i < 7; i++) expect(await getPlateForDate(addDays(NEXT, i))).not.toBeNull();
 });
 
-test('a day the winner can’t build gets the default palette', async () => {
-  // Dusk can't build Tue 15 Dec (Fan week).
-  await setWeekConfig({
-    monday: '2026-12-14', palette: 'dusk', poolVersion: 0, source: 'vote', at: 0,
-    cursor: { date: '2026-12-15', attempt: 0, fallback: false }, kept: [], fallback: [],
-  });
-  let guard = 0;
-  while ((await lockStep('2026-12-14', at('2026-12-13T20:00:30Z'), () => true)) === 'more') if (++guard > 2000) throw new Error('never ends');
-  const config = await getWeekConfig('2026-12-14');
-  expect(config?.fallback).toContain('2026-12-15');
-  expect((await getPlateForDate('2026-12-15'))?.palette).toBe('dawn');
+test('a day whose theme is gone from the list is built with no theme; the others keep theirs', async () => {
+  await setWeekConfig({ ...cfg(NEXT, 'autumn'), themes: ['autumn', 'gone', 'autumn', 'autumn'], cursor: { date: NEXT, attempt: 0, fallback: false } });
+  expect(await lockStep(NEXT, at('2026-11-29T20:00:30Z'), never)).toBe('done');
+  expect((await getPlateForDate('2026-11-30'))?.theme).toBe('autumn');
+  expect((await getPlateForDate('2026-12-01'))?.theme).toBeUndefined();
+  expect((await getPlateForDate('2026-12-02'))?.theme).toBe('autumn');
 });
 
 // ---------------------------------------------------------------- driver
@@ -303,13 +323,11 @@ test('the watchdog posts a missing plate, then re-runs a lock that hasn’t fini
 });
 
 test('a lock still going at Monday’s rollover is finished by the next palette work', async () => {
-  await setWeekConfig({
-    monday: NEXT, palette: 'tide', poolVersion: 0, source: 'vote', at: 0,
-    cursor: { date: '2026-12-05', attempt: 0, fallback: false }, kept: [], fallback: [],
-  });
+  await setWeekConfig(cfg(NEXT, 'clay', { cursor: { date: '2026-12-02', attempt: 0, fallback: false } }));
   const r = await paletteWork(at('2026-11-30T10:15:00Z'));
   expect(r).toMatchObject({ monday: NEXT, result: 'done' });
-  expect((await getPlateForDate('2026-12-06'))?.palette).toBe('tide');
+  expect((await getPlateForDate('2026-12-03'))?.theme).toBe('clay');
+  expect((await getPlateForDate('2026-12-06'))?.theme).toBeUndefined();
 });
 
 // ---------------------------------------------------------------- moderators
@@ -321,7 +339,7 @@ const call = async (router: typeof menu, path: string, body: unknown = {}): Prom
   return Object.fromEntries(Object.entries(out));
 };
 
-test('"Open palette vote now" and "Lock palette vote now" work in a test sub', async () => {
+test('"Open colour vote now" and "Lock colour vote now" work in a test sub', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(at('2026-11-24T10:00:00Z'));
   try {
@@ -335,31 +353,33 @@ test('"Open palette vote now" and "Lock palette vote now" work in a test sub', a
   }
 });
 
-inPublic('the vote actions and test palettes are refused in r/Culori', async () => {
+inPublic('the vote actions and test themes are refused in r/Culori', async () => {
   for (const path of ['/open-vote-now', '/lock-vote-now']) {
     expect(String((await call(menu, path)).showToast)).toMatch(/r\/Culori_dev/);
   }
   expect(await getVote(NEXT)).toBeNull();
-  const res = await call(forms, '/test-week', { week: [NEXT], palette: ['tide'], confirm: true });
+  const res = await call(forms, '/test-week', { week: [NEXT], theme: ['berry'], confirm: true });
   expect(String(res.showToast)).toMatch(/not the public subreddit/);
 });
 
-test('painting a test week rebuilds its unplayed plates in the palette and the lock overwrites it', async () => {
+test('painting a test week rebuilds its unplayed plates with the theme', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(at('2026-11-24T10:00:00Z'));
   try {
     const week = '2026-12-07';
     for (let i = 0; i < 7; i++) await ensurePlate(addDays(week, i));
     await startRun(await ensurePlate('2026-12-09'), 't2_p', Date.now());
-    const report = await paintWeek(week, 'moss', Date.now());
-    expect(report.painted).toHaveLength(6);
+    const report = await paintWeek(week, 'pastel', Date.now());
+    // Mon, Tue and Thu repainted; Wed was played; Fri to Sun have no theme to change.
+    expect(report.painted).toEqual(['2026-12-07', '2026-12-08', '2026-12-10']);
     expect(report.kept).toEqual(['2026-12-09']);
-    expect((await getPlateForDate('2026-12-07'))?.palette).toBe('moss');
+    expect((await getPlateForDate('2026-12-07'))?.theme).toBe('pastel');
     expect((await getWeekConfig(week))?.source).toBe('test');
 
-    const res = await call(forms, '/test-week', { week: [week], palette: ['tide'], confirm: true });
-    expect(String(res.showToast)).toMatch(/Posted 7 test plates in Tide/);
-    expect((await getPlateForDate('2026-12-08'))?.palette).toBe('tide');
+    const res = await call(forms, '/test-week', { week: [week], theme: [MIX_ID], confirm: true });
+    expect(String(res.showToast)).toMatch(/Posted 7 test plates with Mix/);
+    const mix = resolveThemes(MIX_ID, week);
+    expect((await getPlateForDate('2026-12-08'))?.theme).toBe(mix[1]);
   } finally {
     vi.useRealTimers();
   }
@@ -384,15 +404,15 @@ test('GET /api/vote shows the vote; POST votes and moves the vote', async () => 
   expect((await post('nope')).status).toBe(400);
 });
 
-test('regenerate and reroll keep a plate’s palette and pool', async () => {
+test('regenerate and reroll keep a plate’s theme and pool', async () => {
   await crown('#5A7D9A', 'Harbour', '2026-11-20');
   const version = await syncPool();
-  await setWeekConfig({ monday: NEXT, palette: 'tide', poolVersion: version, source: 'vote', at: 0, cursor: null, kept: [], fallback: [] });
+  await setWeekConfig(cfg(NEXT, 'night', { poolVersion: version }));
   const stored = await ensurePlate('2026-12-02');
-  expect(stored).toMatchObject({ palette: 'tide', poolVersion: 1 });
+  expect(stored).toMatchObject({ theme: 'night', poolVersion: 1 });
   const report = await regenerateUnposted(at('2026-11-30T10:00:00Z'));
   expect(report.current).toContain(stored.number);
   expect(report.regenerated).not.toContain(stored.number);
   expect((await rerollPlate(stored.number)).status).toBe('rerolled');
-  expect(await getPlateForDate('2026-12-02')).toMatchObject({ palette: 'tide', poolVersion: 1 });
+  expect(await getPlateForDate('2026-12-02')).toMatchObject({ theme: 'night', poolVersion: 1 });
 });

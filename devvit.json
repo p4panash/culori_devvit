@@ -18,6 +18,14 @@
           "backgroundColor": "#E5E6E7FF",
           "backgroundColorDark": "#0C0D0EFF"
         }
+      },
+      "vote": {
+        "entry": "vote.html",
+        "height": "tall",
+        "styles": {
+          "backgroundColor": "#E5E6E7FF",
+          "backgroundColorDark": "#0C0D0EFF"
+        }
       }
     }
   },
@@ -59,14 +67,14 @@
         "endpoint": "/internal/menu/post-test-week"
       },
       {
-        "label": "Open palette vote now",
-        "description": "Culori (r/Culori_dev only): dry-run next week's palettes and open the vote today",
+        "label": "Open colour vote now",
+        "description": "Culori (r/Culori_dev only): dry-run next week's colour themes and open the vote today",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/open-vote-now"
       },
       {
-        "label": "Lock palette vote now",
+        "label": "Lock colour vote now",
         "description": "Culori (r/Culori_dev only): close next week's vote, pick the winner and build its plates",
         "location": "subreddit",
         "forUserType": "moderator",

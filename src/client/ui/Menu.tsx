@@ -2,22 +2,26 @@
  * The header menu (PLAN §9.13): Leaderboard, This week (M8, §9.54),
  * Swatch Book (the Swatch Book until §9.60; M8b), Sound and Join r/….
  * Join is its own item, never merged with another action, and goes once
- * used (§2.7). Next week's palette, Practice, Field guide and Hue marks
- * arrive with their milestones, not as dead items.
+ * used (§2.7). Next week's colours shows from Thursday to Sunday (§9.62).
+ * Practice, Field guide and Hue marks arrive with their milestones, not as
+ * dead items.
  */
 import { useEffect, useRef } from 'react';
 
-export type MenuItem = 'leaderboard' | 'week' | 'atlas' | 'sound' | 'join';
+export type MenuItem = 'leaderboard' | 'week' | 'atlas' | 'vote' | 'sound' | 'join';
 
 export const Menu = ({
   sound,
   join,
+  vote,
   onPick,
   onClose,
 }: {
   sound: boolean;
   /** "Join r/name", or null once joined or when logged out. */
   join: string | null;
+  /** Show "Next week's colours" (Thursday to Sunday). */
+  vote: boolean;
   onPick: (item: MenuItem) => void;
   onClose: () => void;
 }) => {
@@ -51,6 +55,11 @@ export const Menu = ({
       <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('atlas')}>
         Swatch Book
       </button>
+      {vote ? (
+        <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('vote')}>
+          Next week's colours
+        </button>
+      ) : null}
       <button
         className="menu-item"
         type="button"

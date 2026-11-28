@@ -4,7 +4,6 @@
  * later engine change cannot alter a published or queued day (PLAN §9.2).
  */
 import { redis } from '@devvit/web/server';
-import { DEFAULT_PALETTE } from '../../shared/config';
 import {
   addDays,
   dateInfo,
@@ -14,7 +13,7 @@ import {
 import { generatePlate } from '../../shared/engine/plate';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
-import { optionsFor, weekInputs } from './weekConfig';
+import { dayInputs, optionsFor } from './weekConfig';
 
 const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null;
@@ -48,18 +47,19 @@ export const getPlateForDate = (date: string): Promise<Plate | null> =>
   getPlate(plateNumberFor(date));
 
 /**
- * A new plate for `date` with its week's palette and pool (PLAN §9.57). If
- * that palette can't build the day, the default palette with pool 0 does,
- * so a failed vote never costs a plate (PLAN §3.5, watchdog).
+ * A new plate for `date` with its day's theme and pool (PLAN §9.57, §9.61).
+ * If the theme can't build the day, the day is built with no theme, so a
+ * vote never costs a plate (PLAN §3.5, watchdog).
  */
 export const buildForDate = async (date: string): Promise<Plate> => {
-  const inputs = await weekInputs(date);
+  const inputs = await dayInputs(date);
+  const options = await optionsFor(inputs);
   try {
-    return generatePlate(date, await optionsFor(inputs));
+    return generatePlate(date, options);
   } catch (error) {
-    if (inputs.palette === DEFAULT_PALETTE && inputs.poolVersion === 0) throw error;
-    console.warn(`Plate ${date}: ${inputs.palette} failed, building it in ${DEFAULT_PALETTE}:`, error);
-    return generatePlate(date);
+    if (inputs.theme === null) throw error;
+    console.warn(`Plate ${date}: theme ${inputs.theme} failed, building it with no theme:`, error);
+    return generatePlate(date, { pool: options.pool ?? [] });
   }
 };
 

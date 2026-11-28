@@ -17,7 +17,8 @@ import { redditComments } from '../core/comments';
 import { crownByMod, disqualify } from '../core/names';
 import { resultsAfterPost } from '../core/results';
 import { paintWeek, regenerateToast, regenerateUnposted, rerollPlate, rerollToast } from '../core/regenerate';
-import { PALETTES, PALETTE_ORDER } from '../../shared/config';
+import { THEMES } from '../../shared/themes';
+import { MIX_ID, RANDOM_ID, candidateView } from '../../shared/vote';
 import { offered, paletteWork, scheduleMore, getVote } from '../core/vote';
 
 export const menu = new Hono();
@@ -200,8 +201,11 @@ menu.post('/regenerate-plates', (c) =>
 export const REROLL_FORM = 'rerollPlate';
 export const TEST_WEEK_FORM = 'testWeek';
 
-/** The test-week form's "keep the week's palette" choice. */
-const OWN_PALETTE = 'own';
+/** The test-week form's "keep the week's colours" choice. */
+const OWN_THEME = 'own';
+
+/** A vote choice's name for a toast. */
+const choiceName = (id: string | null): string => (id === null ? 'no theme' : (candidateView(id)?.name ?? id));
 
 const firstOf = (body: object, name: string): unknown => {
   const raw: unknown = Reflect.get(body, name);
@@ -241,17 +245,16 @@ menu.post('/post-test-week', (c) => {
           },
           {
             type: 'select',
-            name: 'palette',
-            label: 'Palette',
-            helpText: 'Another palette rebuilds the week’s unplayed plates in it (today’s plate keeps its own).',
+            name: 'theme',
+            label: 'Colours, Monday to Thursday',
+            helpText: 'A theme rebuilds the week’s unplayed plates with it (posted or played days keep theirs).',
             options: [
-              { label: 'The week’s own', value: OWN_PALETTE },
-              ...PALETTE_ORDER.flatMap((id) => {
-                const p = PALETTES[id];
-                return p === undefined ? [] : [{ label: p.name, value: id }];
-              }),
+              { label: 'The week’s own', value: OWN_THEME },
+              ...THEMES.map((t) => ({ label: t.name, value: t.id })),
+              { label: 'Random', value: RANDOM_ID },
+              { label: 'Mix', value: MIX_ID },
             ],
-            defaultValue: [OWN_PALETTE],
+            defaultValue: [OWN_THEME],
           },
           {
             type: 'boolean',
@@ -415,17 +418,17 @@ forms.post('/test-week', async (c) => {
     const picked: unknown = Array.isArray(raw) ? raw[0] : raw;
     const week = testWeeks(Date.now()).find((w) => w.monday === picked);
     if (week === undefined) return c.json<UiResponse>({ showToast: 'Pick a week from the list' });
-    const palette = firstOf(body, 'palette');
+    const theme = firstOf(body, 'theme');
     let painted = '';
-    if (typeof palette === 'string' && palette !== OWN_PALETTE && PALETTES[palette] !== undefined) {
-      const paint = await paintWeek(week.monday, palette, Date.now());
-      console.log('test-week paint:', palette, JSON.stringify(paint));
+    if (typeof theme === 'string' && theme !== OWN_THEME && candidateView(theme) !== null) {
+      const paint = await paintWeek(week.monday, theme, Date.now());
+      console.log('test-week paint:', theme, JSON.stringify(paint));
       if (paint.left.length > 0) {
         return c.json<UiResponse>({
-          showToast: `Rebuilt ${paint.painted.length} plates in ${PALETTES[palette]?.name ?? palette}, ${paint.left.length} to go. Run it again to finish and post.`,
+          showToast: `Rebuilt ${paint.painted.length} plates with ${choiceName(theme)}, ${paint.left.length} to go. Run it again to finish and post.`,
         });
       }
-      painted = ` in ${PALETTES[palette]?.name ?? palette}${paint.kept.length > 0 ? ` (${paint.kept.length} kept their colours: posted or played)` : ''}`;
+      painted = ` with ${choiceName(theme)}${paint.kept.length > 0 ? ` (${paint.kept.length} kept their colours: posted or played)` : ''}`;
     }
     const result = await postTestWeek(week.monday);
     console.log('test-week:', JSON.stringify(result));
@@ -546,7 +549,7 @@ forms.post('/calibration-done', (c) => c.json<UiResponse>({}));
 // ---------------------------------------------------------------- M9 vote
 
 /**
- * "Open palette vote now" and "Lock palette vote now" (PLAN §9.57), for
+ * "Open colour vote now" and "Lock colour vote now" (PLAN §9.57, §9.61), for
  * r/Culori_dev: run the Wednesday-to-Thursday or the Sunday step for next
  * week straight away, so the vote can be tested on any day. Work that runs
  * past one request carries on in `palette-work`.
@@ -554,7 +557,7 @@ forms.post('/calibration-done', (c) => c.json<UiResponse>({}));
 const voteNow = async (force: 'open' | 'lock'): Promise<string> => {
   const now = Date.now();
   const r = await paletteWork(now, { force });
-  if (r.result === 'busy') return 'Palette work is already running; try again in a minute';
+  if (r.result === 'busy') return 'The colour vote is already being worked on; try again in a minute';
   if (r.result === 'more') {
     await scheduleMore(Date.now());
     return `Still building ${r.monday}; it carries on by itself. Run this again in a minute to check.`;
@@ -562,12 +565,12 @@ const voteNow = async (force: 'open' | 'lock'): Promise<string> => {
   const vote = await getVote(r.monday);
   if (force === 'open') {
     if (vote === null) return 'No vote was set up';
-    if (vote.status === 'locked') return `The vote for ${r.monday} is already locked (${vote.winner ?? 'no winner'})`;
-    const ids = offered(vote).map((id) => PALETTES[id]?.name ?? id);
-    const failed = vote.candidates.filter((x) => x.status === 'failed').map((x) => PALETTES[x.id]?.name ?? x.id);
+    if (vote.status === 'locked') return `The vote for ${r.monday} is already locked (${choiceName(vote.winner)})`;
+    const ids = offered(vote).map(choiceName);
+    const failed = vote.candidates.filter((x) => x.status === 'failed').map((x) => choiceName(x.id));
     return `Vote for ${r.monday} is ${vote.status}: ${ids.join(', ') || 'no candidates'}${failed.length > 0 ? `; failed the dry-run: ${failed.join(', ')}` : ''}`;
   }
-  return `Locked ${r.monday}: ${PALETTES[vote?.winner ?? '']?.name ?? vote?.winner ?? 'kept palette'}. Its seven plates are built.`;
+  return `Locked ${r.monday}: ${choiceName(vote?.winner ?? null)}. Its seven plates are built.`;
 };
 
 menu.post('/open-vote-now', async (c) => {

@@ -10,6 +10,7 @@ import {
   MAX_ATTEMPTS,
   MIX_SLOTS,
   PALETTES,
+  THEMED_WEEKDAYS,
   chipCountFor,
   slotScaffold,
   slotSpecs,
@@ -20,6 +21,7 @@ import type { Plate, Round, Shape } from '../types';
 import { dateInfo, dayShape, otherShapes, plateSeed } from './calendar';
 import { generateHarmonyRound } from './rounds/harmony';
 import { generateMatchRound } from './rounds/match';
+import { themeById } from '../themes';
 import { validatePlate } from './validate';
 
 export type PlateOptions = {
@@ -29,6 +31,11 @@ export type PlateOptions = {
    * week's `poolVersion` (PLAN §9.57). Absent or empty is pool 0.
    */
   pool?: readonly string[];
+  /**
+   * The day's colour theme id (PLAN §9.61). Used Monday to Thursday only:
+   * the match goals come from its colours. Ignored Friday to Sunday.
+   */
+  theme?: string | null;
 };
 
 export const resolvePalette = (id: string): Palette => {
@@ -55,6 +62,9 @@ export const buildPlate = (
   const specs = slotSpecs(weekday, shape);
   const ring = { l: palette.ringL, c: palette.ringC };
   const pool = options.pool ?? [];
+  const themeId = weekday < THEMED_WEEKDAYS ? (options.theme ?? null) : null;
+  const theme = themeId === null ? undefined : themeById(themeId);
+  if (themeId !== null && theme === undefined) throw new Error(`Unknown theme ${themeId}`);
 
   const bySlot = new Map<number, Round>();
   const answers: string[] = [];
@@ -91,8 +101,7 @@ export const buildPlate = (
       plateSeed: seed,
       usedAnswers: answers,
       weekday,
-      ...(pool.length > 0 ? { crowned: pool } : {}),
-      ...(palette.region === undefined ? {} : { region: palette.region }),
+      ...(theme !== undefined ? { theme: theme.colours } : pool.length > 0 ? { crowned: pool } : {}),
     });
     if (r === null) return null;
     bySlot.set(spec.slot, r);
@@ -117,6 +126,7 @@ export const buildPlate = (
     palette: palette.id,
     // Only when there is a pool, so plates before M9 stay byte-identical.
     ...(pool.length > 0 ? { poolVersion: pool.length } : {}),
+    ...(theme === undefined ? {} : { theme: theme.id }),
     seed,
     attempt,
     chipCount,

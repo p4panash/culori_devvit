@@ -266,14 +266,21 @@ for (const size of SIZES) {
         const trayCut = await page.$eval('.tray-result', (el) => el.scrollHeight > el.clientHeight + 1);
         if (trayCut) failures.push(`${tag} result: the tray's buttons run past it`);
         // Nothing on the card runs past its edge (a long Leaderboard pill was
-        // cut off on desktop, 28 Nov).
+        // cut off on desktop, 28 Nov), nor past its top or bottom ("Next
+        // plate in" went under the three-row tray at 288×512, §9.74).
         const cut = await page.$$eval('.stage-result > *', (els) => {
           const card = els[0]?.parentElement?.getBoundingClientRect();
           if (card === undefined) return [];
           return els
             .filter((el) => {
               const r = el.getBoundingClientRect();
-              return r.width > 0 && (r.left < card.left - 1 || r.right > card.right + 1);
+              return (
+                r.width > 0 &&
+                (r.left < card.left - 1 ||
+                  r.right > card.right + 1 ||
+                  r.top < card.top - 1 ||
+                  r.bottom > card.bottom + 1)
+              );
             })
             .map((el) => el.className);
         });

@@ -923,6 +923,22 @@ button:focus-visible {
     width: min(24cqw, 128px);
   }
 }
+/* Stacked over the three-row tray in a short post (§9.74): a smaller
+   facade and tighter lines, so "Next plate in …" stays on the card. */
+@media (max-height: 600px) {
+  @container app (max-width: 599px) {
+    .stage-result {
+      gap: 5px;
+      padding-block: 8px;
+    }
+    .windows {
+      width: 76px;
+    }
+    .big {
+      font-size: clamp(44px, 14cqw, 72px);
+    }
+  }
+}
 .win {
   /* Rows of four make a square: 3 rows of 3:4 windows, 4 rows of squares. */
   aspect-ratio: var(--rows, 4) / 4;

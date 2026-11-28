@@ -1853,3 +1853,10 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Vote | "Pick next week's colours" is now **Vote next week's colours** ("See next week's colours" once locked), a tray button below Name a colour instead of a line on the card. "Next plate in …" is always on the card again, and the countdown left the Leaderboard row |
 | Layout | Beside a wide card (≥ 600 px) the tray is one column: Free play, Comment your score + share, Name a colour, Vote. Stacked under the card (narrower), Name and Vote share the third row with short labels ("Name a colour", "Vote next week" / "Next week"); at ≤ 340 px their icons drop so the labels fit. The done screen's tray grows from 120 to 164 px for the three rows |
 | Check | The layout check now fails if a tray button's label is cut, if the tray's buttons run past it, if the closed-plate row text is wrong either way, or if there is no Free play or vote button |
+
+### 9.74 Comment your score at the bottom (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Order | Seen on desktop, you preferred the main action last: the tray now reads Free play, Name a colour (and Vote next week's colours), then **Comment your score** with the share icon at the bottom. Stacked under a narrow card it is the same order: Free play, Name + Vote side by side, Comment + share. Logged out: Free play, then Log in |
+| Fit | With three tray rows, a Sunday result at 288×512 pushed "Next plate in …" under the tray. In a short post (≤ 600 px tall) with the card stacked, the facade shrinks to 76 px, the numeral to at most 72 px and the card's spacing tightens. The layout check now also fails when anything on the card runs past its top or bottom |

@@ -287,29 +287,6 @@ export const ResultCard = ({
         {loggedIn ? (
           <div className="actions">
             {freeButton}
-            <div className="act-row">
-              <button
-                className="act act-primary"
-                type="button"
-                disabled={busy}
-                onClick={(e) => void comment(e.nativeEvent)}
-              >
-                {info.shared === null ? 'Comment your score' : 'See your comment'}
-              </button>
-              <button
-                className="act act-icon"
-                type="button"
-                aria-label="Share elsewhere"
-                title="Share elsewhere"
-                disabled={busy}
-                onClick={() => {
-                  journeyTap('share_sheet');
-                  void shareScore(info);
-                }}
-              >
-                <ShareIcon />
-              </button>
-            </div>
             <div className="act-pair" data-n={vote === null ? 1 : 2}>
               <button
                 className="act act-name"
@@ -347,6 +324,30 @@ export const ResultCard = ({
                   </span>
                 </button>
               )}
+            </div>
+            {/* Comment your score last, at the bottom of the tray (§9.74). */}
+            <div className="act-row">
+              <button
+                className="act act-primary"
+                type="button"
+                disabled={busy}
+                onClick={(e) => void comment(e.nativeEvent)}
+              >
+                {info.shared === null ? 'Comment your score' : 'See your comment'}
+              </button>
+              <button
+                className="act act-icon"
+                type="button"
+                aria-label="Share elsewhere"
+                title="Share elsewhere"
+                disabled={busy}
+                onClick={() => {
+                  journeyTap('share_sheet');
+                  void shareScore(info);
+                }}
+              >
+                <ShareIcon />
+              </button>
             </div>
           </div>
         ) : (

@@ -214,6 +214,13 @@ export const HUE_GAP: { min: number; max: number } = { min: 20, max: 60 };
 /** Choice separation (PLAN §3.3): every pair ≥ floor, distractor pairs ≥ min. */
 export const SEPARATION = { floor: 0.03, distractors: 0.04 };
 
+/**
+ * Colour vision (PLAN §3.3, M11): in a match round the answer and every
+ * distractor stay at least this far apart (ΔE OK) under protan, deutan and
+ * tritan simulation (Machado 2009, full severity).
+ */
+export const CVD_MIN_DELTA_E = 0.025;
+
 /** Monday uses three chips, other days four (PLAN §2.3). */
 export const chipCountFor = (weekday: Weekday): number =>
   weekday === 0 ? 3 : 4;

@@ -43,6 +43,55 @@ const audit = (page) =>
       out.push(
         `page scrolls horizontally (${se.scrollWidth} > ${window.innerWidth})`
       );
+    const rgba = (c) => {
+      const m = c.match(/rgba?\(([^)]+)\)/);
+      if (m === null) return null;
+      const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+      return { r, g, b, a };
+    };
+    const lum = ({ r, g, b }) => {
+      const f = (v) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const over = (top, under) => ({
+      r: top.r * top.a + under.r * (1 - top.a),
+      g: top.g * top.a + under.g * (1 - top.a),
+      b: top.b * top.a + under.b * (1 - top.a),
+      a: 1,
+    });
+    // Elements mid-animation (an entry fade) are measured when they settle.
+    const moving = new Set(document.getAnimations().map((a) => a.effect?.target).filter(Boolean));
+    const contrastOf = (el) => {
+      for (let n = el; n !== null; n = n.parentElement) if (moving.has(n)) return null;
+      // A selected tab's text sits on a sliding thumb, a sibling, not a background.
+      if (el.closest('[aria-selected="true"]') !== null && el.closest('.lb-tabs') !== null) return null;
+      const cs = getComputedStyle(el);
+      let fg = rgba(cs.color);
+      if (fg === null) return null;
+      // Faded text: the element's and its ancestors' opacity.
+      let alpha = fg.a;
+      for (let n = el; n !== null; n = n.parentElement) alpha *= Number(getComputedStyle(n).opacity);
+      // Hidden by a faded-out ancestor: not on screen.
+      if (alpha < 0.05) return null;
+      let bg = null;
+      for (let n = el; n !== null; n = n.parentElement) {
+        const s = getComputedStyle(n);
+        if (s.backgroundImage !== 'none') return null;
+        const c = rgba(s.backgroundColor);
+        if (c !== null && c.a > 0) {
+          bg = bg === null ? c : over(bg, c);
+          if (bg.a >= 1 || c.a >= 1) break;
+        }
+      }
+      const base = rgba(getComputedStyle(document.body).backgroundColor) ?? { r: 255, g: 255, b: 255, a: 1 };
+      bg = bg === null ? base : bg.a < 1 ? over(bg, base) : bg;
+      fg = over({ ...fg, a: alpha }, bg);
+      const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
     const visible = (el) => {
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
@@ -65,6 +114,12 @@ const audit = (page) =>
         Math.round(parseFloat(getComputedStyle(el).fontSize) * scale * 10) / 10;
       if (size < 14)
         out.push(`text ${size}px: "${el.textContent.trim().slice(0, 30)}"`);
+      // Text contrast at least 4.5:1 (M11), against the first solid
+      // background behind it. Disabled controls are exempt (WCAG 1.4.3).
+      if (el.closest('button:disabled, [aria-hidden="true"]') !== null) continue;
+      const ratio = contrastOf(el);
+      if (ratio !== null && ratio < 4.5)
+        out.push(`contrast ${ratio.toFixed(2)}: "${el.textContent.trim().slice(0, 30)}"`);
     }
     for (const b of document.querySelectorAll('button')) {
       if (!visible(b) || b.textContent.trim() === '') continue;
@@ -151,7 +206,13 @@ for (const size of SIZES) {
           }
           const chips = await page.$$('.chip');
           // Varying taps; the order is shuffled, so some are right, some wrong.
-          await chips[round % chips.length].click();
+          // Round 2 is played on the keyboard (M11): the digit picks that chip.
+          if (round === 2) {
+            await page.keyboard.press(String((round % chips.length) + 1));
+            await wait(50);
+            if ((await page.$('.chip.is-picked')) === null)
+              failures.push(`${tag} r2: the ${(round % chips.length) + 1} key did not pick a chip`);
+          } else await chips[round % chips.length].click();
           await wait(motion === 'reduce' ? 80 : 250);
           await check(`r${round}-feedback`, round <= 3);
           // The first-miss caption, if this miss has one (no card since 16 Nov).

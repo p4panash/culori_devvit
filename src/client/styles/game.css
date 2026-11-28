@@ -834,6 +834,18 @@ button:focus-visible {
   text-decoration-color: var(--hairline);
   text-underline-offset: 4px;
 }
+/* How to play and Free play side by side (§9.72). */
+.start-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+/* The result tray's quiet way into Free play (§9.72). */
+.free-link {
+  min-height: 32px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
 .tip-line.has-art {
   display: grid;
   grid-template-columns: 40px 1fr;
@@ -983,6 +995,23 @@ button:focus-visible {
 .sub-trophy.is-empty .glyph-shape {
   stroke: var(--ink-2);
   stroke-dasharray: 2 2;
+}
+/* A run on a closed plate (§9.72): said once, quietly, under the line. */
+.late-note {
+  max-width: 34ch;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.played-past {
+  max-width: 34ch;
+  text-align: center;
+  text-wrap: balance;
 }
 .line {
   max-width: 30ch;

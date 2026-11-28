@@ -116,7 +116,7 @@ export const Naming = ({
           <p className="naming-big">{mine.name}</p>
           <p className="naming-note">
             {mine.crowned
-              ? 'Crowned. It is in the Swatch Book with your name.'
+              ? 'Crowned. It is in Named colours with your name.'
               : 'Posted. Most upvotes by 09:00 UTC wins the crown.'}
           </p>
           <button className="act act-primary naming-go" type="button" onClick={() => openPermalink(mine.permalink)}>

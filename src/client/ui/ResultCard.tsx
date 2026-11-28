@@ -81,20 +81,29 @@ export const ResultCard = ({
   info,
   run,
   serverRun,
-  boardOpen,
-  board,
+  sideOpen,
+  side,
   onBoard,
+  onCloseSide,
+  onFree,
   onShared,
   onFlair,
 }: {
   info: Info;
   run: RunState;
   serverRun: RunView | null;
-  /** True while the wide board occupies the card's half (PLAN §9.15). */
-  boardOpen: boolean;
-  /** The wide board, drawn in the card's place when open. */
-  board: ReactNode;
+  /**
+   * True while the leaderboard or Named colours occupies the card's place
+   * (PLAN §9.15, §9.72).
+   */
+  sideOpen: boolean;
+  /** That panel, drawn in the card's place when open. */
+  side: ReactNode;
+  /** The standing row: opens the leaderboard, or closes it. */
   onBoard: () => void;
+  onCloseSide: () => void;
+  /** Free play (§9.72): unlimited, unscored rounds. */
+  onFree: () => void;
   onShared: (permalink: string) => void;
   /** The flair as the server reports it after this run (M10). */
   onFlair: (flair: FlairView | null) => void;
@@ -113,6 +122,8 @@ export const ResultCard = ({
   const total = plate.rounds.length;
   const finaleLit = run.results[total - 1]?.correct ?? false;
   const boss = isBossDay(plate) && loggedIn && serverRun?.onTime === true;
+  // Finished after the plate closed: kept, but on no board and no streak (§9.35, §9.72).
+  const late = loggedIn && serverRun?.done === true && !serverRun.onTime;
   const top = today?.rows.slice(0, 3) ?? [];
   const finale = today === null ? null : finaleText(today);
   const vote = info.vote;
@@ -138,7 +149,7 @@ export const ResultCard = ({
       return;
     }
     journeyTap('vote_open', 'card');
-    if (boardOpen) onBoard();
+    if (sideOpen) onCloseSide();
     setNaming(false);
     setFlairing(false);
     setVoting(true);
@@ -191,7 +202,12 @@ export const ResultCard = ({
           </span>
         ) : null}
       </div>
-      <p className="line">{resultLine(plate.number, run.lit, total)}</p>
+      {late ? (
+        // In the line's place: the card has no room for both at 288 px.
+        <p className="late-note">Played after this plate closed: not on the leaderboards or your streak</p>
+      ) : (
+        <p className="line">{resultLine(plate.number, run.lit, total)}</p>
+      )}
       <button
         className="standing"
         type="button"
@@ -216,7 +232,7 @@ export const ResultCard = ({
           className="flair-line"
           type="button"
           onClick={() => {
-            if (boardOpen) onBoard();
+            if (sideOpen) onCloseSide();
             setNaming(false);
             setVoting(false);
             setFlairing(true);
@@ -252,8 +268,8 @@ export const ResultCard = ({
 
   return (
     <main className="body body-result">
-      {boardOpen ? (
-        board
+      {sideOpen ? (
+        side
       ) : flairing && offer !== null && info.user !== null ? (
         <Flair
           flair={offer}
@@ -304,7 +320,7 @@ export const ResultCard = ({
               type="button"
               onClick={() => {
                 journeyTap('names_open');
-                if (boardOpen) onBoard();
+                if (sideOpen) onCloseSide();
                 setVoting(false);
                 setFlairing(false);
                 setNaming(true);
@@ -324,6 +340,16 @@ export const ResultCard = ({
             </button>
           </div>
         )}
+        <button
+          className="how free-link"
+          type="button"
+          onClick={() => {
+            journeyTap('free_play', 'card');
+            onFree();
+          }}
+        >
+          Keep playing: Free play
+        </button>
       </section>
     </main>
   );

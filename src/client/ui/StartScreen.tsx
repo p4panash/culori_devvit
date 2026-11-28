@@ -47,11 +47,16 @@ let afterSplash = true;
 export const StartScreen = ({
   info,
   onPlay,
+  onFree,
 }: {
   info: Info;
   onPlay: () => Promise<void>;
+  /** Free play (§9.72): unlimited, unscored rounds. */
+  onFree: () => void;
 }) => {
   const { plate } = info;
+  /** An old plate's post (§9.72), as of when the screen opened. */
+  const [closed] = useState(() => info.closesAt <= Date.now());
   const ring = plateRing(plate);
   const blobs = useMemo(
     () => layout(floatingHues(plate, BLOB_SIZES.length).map((h) => ringHex(ring, h))),
@@ -235,17 +240,35 @@ export const StartScreen = ({
         >
           Play
         </button>
-        <span className="played">{playedText(info.played)}</span>
+        {closed ? (
+          // An old plate's post: still playable, but it counts nowhere (§9.35, §9.72).
+          <span className="played played-past">This plate has closed: play for fun, it won’t count on the leaderboards</span>
+        ) : (
+          <span className="played">{playedText(info.played)}</span>
+        )}
         {info.user === null ? (
           <span className="played">Logged out: this run won’t be saved</span>
         ) : null}
-        <button className="how" type="button" disabled={busy} onClick={() => {
-          journeyTap('how_open');
-          howAt.current = performance.now();
-          setHow(true);
-        }}>
-          How to play
-        </button>
+        <div className="start-links">
+          <button className="how" type="button" disabled={busy} onClick={() => {
+            journeyTap('how_open');
+            howAt.current = performance.now();
+            setHow(true);
+          }}>
+            How to play
+          </button>
+          <button
+            className="how"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              journeyTap('free_play', 'start');
+              onFree();
+            }}
+          >
+            Free play
+          </button>
+        </div>
       </section>
       {how ? (
         <TipCard

@@ -1,7 +1,7 @@
 /**
  * One game UI in two sizes (PLAN §3.1, §5.2): the same App is mounted by the
  * inline entry (default) and the expanded one. Start screen, run, result
- * card; the header menu opens the leaderboard and the Swatch Book.
+ * card; the header menu opens the leaderboard and Named colours.
  */
 import {
   useCallback,
@@ -30,6 +30,7 @@ import { Menu, type MenuItem } from './Menu';
 import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
 import { Atlas } from './Atlas';
+import { FreePlay } from './FreePlay';
 import { Vote } from './Vote';
 import { HarmonyStage } from './HarmonyStage';
 import { MatchStage } from './MatchStage';
@@ -68,6 +69,8 @@ export const App = ({
   const [warmup, setWarmup] = useState(false);
   const [warmed, setWarmed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Free play is on screen (§9.72). */
+  const [free, setFree] = useState(false);
   const [sound, setSound] = useState(loadSound);
   useEffect(() => setSoundOn(sound), [sound]);
 
@@ -214,6 +217,8 @@ export const App = ({
   // On the result card the board takes the card's place at every size, so
   // the tray (Name a colour) stays in view (§9.15, §9.51).
   const halfBoard = panel === 'board' && run.status === 'done';
+  // On the result card these take the card's place, the tray beside them (§9.72).
+  const halfSide = (panel === 'board' || panel === 'atlas') && run.status === 'done';
 
   const header = (
     <RunHeader
@@ -250,11 +255,11 @@ export const App = ({
       </>
     );
   }
-  if (panel === 'atlas') {
+  if (panel === 'atlas' && !halfSide) {
     return frame(
       <>
         {top}
-        <Atlas onClose={closePanel} />
+        <Atlas wide={false} onClose={closePanel} />
       </>
     );
   }
@@ -265,6 +270,9 @@ export const App = ({
         <Leaderboard plate={plate} loggedIn={loggedIn} wide={false} onClose={closePanel} />
       </>
     );
+  }
+  if (free) {
+    return frame(<FreePlay fx={fx} onClose={() => setFree(false)} />);
   }
   if (run.status === 'ready' && warmup) {
     return frame(
@@ -296,6 +304,7 @@ export const App = ({
             }
             await actions.play();
           }}
+          onFree={() => setFree(true)}
         />
       </>
     );
@@ -309,10 +318,19 @@ export const App = ({
           info={boot}
           run={run}
           serverRun={game.serverRun}
-          boardOpen={halfBoard}
-          board={
-            <Leaderboard plate={plate} loggedIn={loggedIn} wide onClose={closePanel} />
+          sideOpen={halfSide}
+          side={
+            panel === 'atlas' ? (
+              <Atlas wide onClose={closePanel} />
+            ) : (
+              <Leaderboard plate={plate} loggedIn={loggedIn} wide onClose={closePanel} />
+            )
           }
+          onCloseSide={closePanel}
+          onFree={() => {
+            setPanel(null);
+            setFree(true);
+          }}
           onBoard={() => {
             if (!halfBoard) journeyTap('leaderboard_open', 'card');
             setPanel(halfBoard ? null : 'board');

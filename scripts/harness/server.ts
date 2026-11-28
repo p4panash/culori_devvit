@@ -67,6 +67,8 @@ let picks: StoredPick[] = [];
 /** First-miss captions claimed, as the server's `tip:{kind}` fields. */
 let tips = new Set<string>();
 let started = false;
+/** `?late=1` on reset: an old plate's post, closed; runs don't count (§9.72). */
+let late = false;
 
 // Naming (§9.46): one fake player's name; one colour already crowned.
 let mine: MyName | null = null;
@@ -212,7 +214,7 @@ const view = (): RunView => {
     lit: s.lit,
     ms: s.ms,
     multiplierTenths: 10,
-    onTime: true,
+    onTime: !late,
     standing: done ? { rank: 1, of: 1 } : null,
     bossBonus: s.bossBonus,
   };
@@ -227,7 +229,7 @@ const api = (path: string, body: unknown): unknown => {
       status: 'ok',
       postId: 't3_harness',
       plate,
-      closesAt: plateClosesAt(plate.date),
+      closesAt: late ? Date.now() - 3_600_000 : plateClosesAt(plate.date),
       serverNow: Date.now(),
       user: loggedOut ? null : { userId: 't2_harness', username: 'harness' },
       run: !loggedOut && started ? view() : null,
@@ -409,6 +411,7 @@ createServer((req, res) => {
     prologueOn = url.searchParams.get('prologue') === '1';
     flairState = url.searchParams.get('flair') === '1' ? 'unasked' : 'none';
     loggedOut = url.searchParams.get('out') === '1';
+    late = url.searchParams.get('late') === '1';
     migrateCalls = 0;
     const vs = url.searchParams.get('vote');
     voteStatus = vs === 'locked' || vs === 'none' ? vs : 'open';

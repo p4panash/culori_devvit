@@ -1,5 +1,5 @@
 /**
- * The header menu (PLAN §9.13): Leaderboard, Swatch Book (M8b) and
+ * The header menu (PLAN §9.13): Leaderboard, Named colours (M8b, §9.72) and
  * Join r/…. The week view left it, and Sound moved to its own header
  * button (§9.71).
  * Join is its own item, never merged with another action, and goes once
@@ -53,7 +53,7 @@ export const Menu = ({
         Leaderboard
       </button>
       <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('atlas')}>
-        Swatch Book
+        Named colours
       </button>
       {vote ? (
         <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('vote')}>

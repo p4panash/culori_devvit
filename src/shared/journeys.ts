@@ -20,7 +20,7 @@ export const JOURNEY_ACTIONS = [
   'name_submit',
   /** "Name a colour, win a crown" on the result card. */
   'names_open',
-  /** The Swatch Book opened from the header menu. */
+  /** Named colours (was the Swatch Book, §9.72) opened from the header menu. */
   'atlas_open',
   /** "This week" from the header menu (§9.54). Retired 28 Nov (§9.71); still accepted from older views. */
   'week_open',
@@ -56,6 +56,8 @@ export const JOURNEY_ACTIONS = [
   'vote_open',
   /** Flair (M10): the result card's offer or the menu. Details `on` / `off`. */
   'flair',
+  /** Free play opened (§9.72). Details `start` (start screen) / `card` (result card). */
+  'free_play',
   /** The header's sound button (§9.71). Details `on` / `off`. */
   'sound',
 ] as const;

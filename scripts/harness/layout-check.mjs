@@ -157,8 +157,10 @@ for (const size of SIZES) {
       const warm = motion === 'reduce';
       // Dark runs have a flair earned and not yet asked (M10).
       const flair = scheme === 'dark';
+      // Light reduced-motion runs are on an old, closed plate (§9.72).
+      const late = scheme === 'light' && motion === 'reduce';
       await fetch(
-        `${BASE}/harness/reset?date=${DATE}&crown=${scheme === 'light' ? 1 : 0}&prologue=${warm ? 1 : 0}&flair=${flair ? 1 : 0}`
+        `${BASE}/harness/reset?date=${DATE}&crown=${scheme === 'light' ? 1 : 0}&prologue=${warm ? 1 : 0}&flair=${flair ? 1 : 0}&late=${late ? 1 : 0}`
       );
       const ctx = await browser.newContext({
         viewport: { width: size.w, height: size.h },
@@ -178,6 +180,25 @@ for (const size of SIZES) {
           if (shot) await page.screenshot({ path: `${OUT}/${tag}-${state}.png` });
         };
         await check('start', true);
+        // A closed plate says so before Play, and only then (§9.72).
+        if (late !== ((await page.$('.played-past')) !== null))
+          failures.push(`${tag} start: the closed-plate line is ${late ? 'missing' : 'shown on an open plate'}`);
+        // Free play from the start screen: rounds keep coming, nothing is
+        // scored, and closing it brings the start screen back (§9.72).
+        if (motion === 'no-preference') {
+          await page.click('.how:has-text("Free play")');
+          for (let f = 1; f <= 3; f++) {
+            await page.waitForSelector('.chip:not([disabled])', { timeout: 15_000 });
+            if (f === 2) await check('free', true);
+            const chips = await page.$$('.chip');
+            await chips[f % chips.length].click();
+            await wait(2600);
+          }
+          const tally = await page.$eval('.warm-n', (el) => el.textContent ?? '');
+          if (!/of 3 right/.test(tally)) failures.push(`${tag} free: tally reads "${tally}" after 3 rounds`);
+          await page.click('[aria-label="Close free play"]');
+          await page.waitForSelector('.play', { timeout: 5_000 });
+        }
         await page.click('.play');
         if (warm) {
           // Three warm-up rounds, unscored, then the run.
@@ -231,6 +252,9 @@ for (const size of SIZES) {
         }
         await wait(2500);
         await check('result', true);
+        if (late && (await page.$('.late-note')) === null)
+          failures.push(`${tag} result: no "not on the leaderboards" note on a closed plate`);
+        if ((await page.$('.free-link')) === null) failures.push(`${tag} result: no way into Free play`);
         // Nothing on the card runs past its edge (a long Leaderboard pill was
         // cut off on desktop, 28 Nov).
         const cut = await page.$$eval('.stage-result > *', (els) => {
@@ -319,13 +343,16 @@ for (const size of SIZES) {
         if ((await page.$('.sticker')) === null)
           failures.push(`${tag}: closing naming did not bring the card back`);
 
-        // The Swatch Book, from the header menu.
+        // Named colours, from the header menu: in the card's place, the
+        // tray still beside it, like the leaderboard (§9.72).
         await page.click('[data-menu-button]');
         await wait(200);
-        await page.click('.menu-item:has-text("Swatch Book")');
+        await page.click('.menu-item:has-text("Named colours")');
         await wait(500);
-        if (await need('.atlas-row', 'the Atlas has no rows')) await check('atlas', true);
-        await page.click('[aria-label="Close the Swatch Book"]');
+        if (await need('.atlas-row', 'Named colours has no rows')) await check('atlas', true);
+        if ((await page.$('.atlas-panel')) === null || (await page.$('.tray-result')) === null)
+          failures.push(`${tag}: Named colours did not open in the card's place`);
+        await page.click('[aria-label="Close named colours"]');
         await wait(300);
 
         // The week view left the menu, and Sound is a header button (§9.71).

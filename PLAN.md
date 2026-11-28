@@ -1832,3 +1832,14 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Sound button | A speaker icon in the header between full screen and the menu (on: waves, off: a cross; `aria-pressed`), in every header with controls. Sound left the menu. Journey `sound` with `on` / `off` |
 | Named colours | A match goal from the crowned pool shows a second tag under "Match this colour", in the same style: "**Name**, named by u/author". The crown's author is served as `goalBy` with `goalName` (`withPoolNames`); a crown without an author shows no tag. Hidden once a miss splits the stage (the Target half names it) |
 | Check | The layout check: the harness's first match goal is player-named with a long name (the tag must show and fit); every miss must call out the right chip; the menu must have neither "This week" nor "Sound" |
+
+### 9.72 Final touches: Named colours, Free play, closed plates marked (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Named colours | The Swatch Book is renamed **Named colours** (your pick over The Palette, Colour Archive, Hall of Names) in the menu, its panel and the naming spin's "crowned" line. Code names (`Atlas`, `atlas_open`, `/api/atlas`) stay |
+| Its place | On the result card it opens in the card's place, the tray beside it, exactly like the leaderboard (`ResultCard` takes a `side` panel; `Atlas` gains a `wide` variant). From the start screen or mid-run it is still a full panel |
+| Free play | Unlimited and unscored: no points, no clock, nothing sent to the server. Rounds are made on the client (`engine/freePlay.ts`): even rounds match a colour, odd ones complete a random built shape (Bridge, Triangle, Square, Fan). A staircase over four levels (3 chips/S0/easy up to 4 chips/S2/hardest) steps up after three right in a row and down after a miss; it starts at level 2 of 4. The header says "Free play · 5 of 7 right" and has a close button; sounds play as in a run. Recent answers aren't repeated |
+| Free play entry | You chose the start screen (**Free play** beside How to play) and the result card (**Keep playing: Free play**, a quiet link under the tray's buttons), not the menu. Journey `free_play` with `start` / `card` |
+| Closed plates | An old plate's post says so before Play: "This plate has closed: play for fun, it won't count on the leaderboards" in place of the player count. A run finished after the plate closed (`onTime: false`, §9.35) shows "Played after this plate closed: not on the leaderboards or your streak" in the result line's place |
+| Check | The layout check plays three Free play rounds from the start screen (tally and close), needs the Free play link on every result card, runs light reduced-motion passes on a closed plate (both notes must show, and the start note never on an open plate), and needs Named colours to open in the card's place with the tray still there |

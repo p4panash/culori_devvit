@@ -45,7 +45,24 @@ const TYPES: Record<string, string> = {
   '.map': 'application/json',
 };
 
-let plate: Plate = generatePlate(EPOCH);
+/**
+ * The first match round's goal as a player-named colour (§9.71), with a
+ * long name and author so the tag under "Match this colour" is tested at
+ * its widest.
+ */
+const withNamer = (p: Plate): Plate => {
+  const i = p.rounds.findIndex((r) => r.kind === 'match');
+  return {
+    ...p,
+    rounds: p.rounds.map((r, j) =>
+      j === i && r.kind === 'match'
+        ? { ...r, goalName: 'Last Light Over the Harbour', goalBy: 'a_rather_long_username_42' }
+        : r
+    ),
+  };
+};
+
+let plate: Plate = withNamer(generatePlate(EPOCH));
 let picks: StoredPick[] = [];
 /** First-miss captions claimed, as the server's `tip:{kind}` fields. */
 let tips = new Set<string>();
@@ -67,7 +84,7 @@ let flairState: 'none' | 'unasked' | 'on' | 'off' = 'none';
 const flairView = () =>
   flairState === 'none'
     ? null
-    : { state: flairState, text: '100 days · 12 bosses', bg: plate.featured, fg: flairFg(plate.featured) };
+    : { state: flairState, text: '100 days · 12 Sunday plates', bg: plate.featured, fg: flairFg(plate.featured) };
 const court = (): CourtView => {
   const lit = new Set(
     picks.flatMap((p, i) => {
@@ -382,7 +399,7 @@ createServer((req, res) => {
   }
   if (url.pathname === '/harness/reset') {
     const date = url.searchParams.get('date') ?? EPOCH;
-    plate = generatePlate(date);
+    plate = withNamer(generatePlate(date));
     picks = [];
     tips = new Set();
     started = false;

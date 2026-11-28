@@ -183,10 +183,10 @@ export const ResultCard = ({
         {boss && finaleLit ? (
           <span className="sub-trophy" style={{ '--c': plate.featured }}>
             <ShapeGlyph shape={plate.shape} size={20} />
-            Boss beaten +{SCORING.bossBonus}
+            Sunday plate +{SCORING.bossBonus}
           </span>
         ) : boss && !finaleLit ? (
-          <span className="sub-trophy is-empty" aria-label="Boss missed">
+          <span className="sub-trophy is-empty" aria-label="Sunday plate missed">
             <ShapeGlyph shape={plate.shape} size={20} />
           </span>
         ) : null}

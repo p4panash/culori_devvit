@@ -51,6 +51,7 @@ import {
   scoreBox,
   type Box,
 } from './motion';
+import { soundFor } from './sound';
 import { Tray } from './Tray';
 import { useRound } from './useRound';
 
@@ -162,6 +163,7 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
     if (pick === undefined) return;
     r.setLive(false);
     r.picked();
+    soundFor(out.result.correct);
     setPicked(choice);
     setVerdict(out.result.correct ? 'right' : 'wrong');
     if (!(await r.pause(TIMING.pick))) return;
@@ -193,10 +195,11 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
       return;
     }
 
+    // The right chip is called out in the tray, then glides in and the
+    // shape trues up.
     setLopsided(true);
-    if (!(await r.pause(reducedMotion() ? 250 : TIMING.lopsided))) return;
-    // The right chip glides in and the shape trues up.
     setAnswerShown(round.answer);
+    if (!(await r.pause(reducedMotion() ? 250 : TIMING.lopsided))) return;
     const answerChip = chipRefs.current[round.answer];
     if (layer !== null && answerChip) {
       const to = dotBox(layer, round.socket);

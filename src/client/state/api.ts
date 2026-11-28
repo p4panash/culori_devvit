@@ -5,7 +5,6 @@
  */
 import type {
   AtlasResponse,
-  WeekResponse,
   CourtNameRequest,
   CourtNameResponse,
   CourtView,
@@ -92,7 +91,6 @@ export const api = {
   nameColour: (req: CourtNameRequest) =>
     call<CourtNameResponse>('/api/court/name', req),
   atlas: () => call<AtlasResponse>('/api/atlas'),
-  week: () => call<WeekResponse>('/api/week'),
   prologue: () => call<{ type: 'ok' }>('/api/prologue', {}),
   share: (message: string) => call<ShareResponse>('/api/share', { message }),
   /** Next week's colours; `monday` for the result card, none on the vote post (its own week). */

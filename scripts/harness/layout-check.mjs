@@ -199,6 +199,10 @@ for (const size of SIZES) {
             timeout: 15_000,
           });
           await check(`r${round}`, round === 1 || round === 5);
+          // A player-named goal says who named it under the label (§9.71).
+          const named = init.plate.rounds[round - 1];
+          if (named?.kind === 'match' && named.goalBy !== undefined && (await page.$('.stage-namer')) === null)
+            failures.push(`${tag} r${round}: no "named by" under the label`);
           // Every harmony round draws its shape and the empty corner, the
           // Sunday boss too (§9.69, §9.70).
           if (init.plate.rounds[round - 1]?.kind === 'harmony' && (await page.$('.ring .socket')) === null)
@@ -214,8 +218,12 @@ for (const size of SIZES) {
           } else await chips[round % chips.length].click();
           await wait(motion === 'reduce' ? 80 : 250);
           await check(`r${round}-feedback`, round <= 3);
+          const missed = (await page.$('.chip.is-wrong')) !== null;
           // The first-miss caption, if this miss has one (no card since 16 Nov).
           await wait(900);
+          // After a miss the right chip is called out (§9.71).
+          if (missed && (await page.$('.chips.has-answer .chip.is-answer')) === null)
+            failures.push(`${tag} r${round}: a miss did not call out the right chip`);
           if ((await page.$('.caption, .stage-label.is-rule')) !== null)
             await check(`r${round}-caption`, round <= 6);
           if ((await page.$('.tip')) !== null)
@@ -320,24 +328,14 @@ for (const size of SIZES) {
         await page.click('[aria-label="Close the Swatch Book"]');
         await wait(300);
 
-        // The week view (§9.54): seven finales; Sunday's is tried, unscored,
-        // and the row comes back marked.
+        // The week view left the menu, and Sound is a header button (§9.71).
         await page.click('[data-menu-button]');
         await wait(200);
-        await page.click('.menu-item:has-text("This week")');
-        await page.waitForSelector('.week-row', { timeout: 15_000 });
-        await wait(400);
-        const days = await page.$$eval('.week-row', (els) => els.length);
-        if (days !== 7) failures.push(`${tag}: the week view has ${days} days`);
-        await check('week', true);
-        await page.click('.week-list > li:last-child .week-row');
-        await page.waitForSelector('.week-play .chip:not([disabled])', { timeout: 10_000 });
-        await check('week-try', true);
-        await page.click('.week-play .chip');
-        await page.waitForSelector('.week-mark', { timeout: 10_000 });
-        await check('week-tried', false);
-        await page.click('[aria-label="Close the week"]');
-        await wait(300);
+        for (const gone of ['This week', 'Sound'])
+          if ((await page.$(`.menu-item:has-text("${gone}")`)) !== null)
+            failures.push(`${tag}: "${gone}" is still in the menu`);
+        await page.keyboard.press('Escape');
+        await wait(200);
 
         // The leaderboard opens in the card's place at every size, so the
         // tray's Name a colour stays in view (§9.51).

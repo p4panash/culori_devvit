@@ -11,11 +11,14 @@ export const FLAIR_TIERS: readonly number[] = [100, 30, 10];
 export const tierOf = (bestStreak: number): number =>
   FLAIR_TIERS.find((t) => bestStreak >= t) ?? 0;
 
-/** `30 days · 3 bosses`, `10 days`, `1 boss`. Null when nothing is earned. */
+/**
+ * `30 days · 3 Sunday plates`, `10 days`, `1 Sunday plate`. Null when
+ * nothing is earned. Players never see "boss" (§9.71); the code keeps it.
+ */
 export const flairText = (tier: number, bosses: number): string | null => {
   const parts: string[] = [];
   if (tier > 0) parts.push(`${tier} days`);
-  if (bosses > 0) parts.push(bosses === 1 ? '1 boss' : `${bosses} bosses`);
+  if (bosses > 0) parts.push(bosses === 1 ? '1 Sunday plate' : `${bosses} Sunday plates`);
   return parts.length === 0 ? null : parts.join(' · ');
 };
 

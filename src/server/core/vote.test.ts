@@ -107,11 +107,14 @@ test('pool goals are served with the colour’s current crowned name, or none on
   const id = (pool[round.goalPool] ?? '').slice(1);
   const stored: unknown = JSON.parse((await redis.hGet(keys.crowned, id)) ?? '{}');
   const name: unknown = typeof stored === 'object' && stored !== null ? Reflect.get(stored, 'name') : null;
+  const by: unknown = typeof stored === 'object' && stored !== null ? Reflect.get(stored, 'by') : null;
   const served = (await withPoolNames(plate)).rounds[round.slot - 1];
   expect(served?.kind === 'match' && served.goalName).toBe(name);
+  expect(served?.kind === 'match' && served.goalBy).toBe(by);
   await redis.hDel(keys.crowned, [id]);
   const after = (await withPoolNames(plate)).rounds[round.slot - 1];
   expect(after?.kind === 'match' && after.goalName).toBeNull();
+  expect(after?.kind === 'match' && after.goalBy).toBeUndefined();
 });
 
 // ---------------------------------------------------------------- week config

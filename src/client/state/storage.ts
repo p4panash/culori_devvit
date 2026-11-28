@@ -125,7 +125,7 @@ export const saveTip = (kind: TipKind): void => {
 
 // ---------------------------------------------------------------- settings
 
-/** Sound on or off (PLAN §3.7: off until chosen). The synth is M12. */
+/** Sound on or off (PLAN §3.7: off until chosen; the cues are `ui/sound.ts`, §9.71). */
 export const loadSound = (): boolean => read('sound') === true;
 export const saveSound = (on: boolean): void => write('sound', on);
 

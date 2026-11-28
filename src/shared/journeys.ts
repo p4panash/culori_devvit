@@ -22,9 +22,9 @@ export const JOURNEY_ACTIONS = [
   'names_open',
   /** The Swatch Book opened from the header menu. */
   'atlas_open',
-  /** "This week" opened from the header menu (§9.54). */
+  /** "This week" from the header menu (§9.54). Retired 28 Nov (§9.71); still accepted from older views. */
   'week_open',
-  /** A day's finale tried in the week view. Details `d0`–`d6` (Mon–Sun). */
+  /** A day's finale tried in the week view. Details `d0`–`d6` (Mon–Sun). Retired with it. */
   'week_try',
   /** The prologue (§9.55). Details `start` (Play), `skip`, `done` (all three rounds). */
   'prologue',
@@ -56,6 +56,8 @@ export const JOURNEY_ACTIONS = [
   'vote_open',
   /** Flair (M10): the result card's offer or the menu. Details `on` / `off`. */
   'flair',
+  /** The header's sound button (§9.71). Details `on` / `off`. */
+  'sound',
 ] as const;
 
 export type JourneyAction = (typeof JOURNEY_ACTIONS)[number];

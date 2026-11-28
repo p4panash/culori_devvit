@@ -41,8 +41,8 @@ test('the text: tiers from the best streak, then the bosses', () => {
   expect(tierOf(120)).toBe(100);
   expect(flairText(0, 0)).toBeNull();
   expect(flairText(10, 0)).toBe('10 days');
-  expect(flairText(0, 1)).toBe('1 boss');
-  expect(flairText(30, 3)).toBe('30 days · 3 bosses');
+  expect(flairText(0, 1)).toBe('1 Sunday plate');
+  expect(flairText(30, 3)).toBe('30 days · 3 Sunday plates');
 });
 
 test('the text colour has the better contrast', () => {
@@ -83,7 +83,7 @@ test('while worn, a boss updates it with the boss colour; unchanged, no call', a
 
   await redis.hSet(keys.user('t2_b'), { bosses: '1' });
   await refreshFlair(sun, 't2_b', 'b', port);
-  expect(port.worn.get('b')).toBe(`10 days · 1 boss|${sun.featured}|${flairFg(sun.featured)}`);
+  expect(port.worn.get('b')).toBe(`10 days · 1 Sunday plate|${sun.featured}|${flairFg(sun.featured)}`);
 });
 
 test('Reddit refusing: nothing is stored, the offer stays', async () => {

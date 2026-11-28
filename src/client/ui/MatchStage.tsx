@@ -4,7 +4,8 @@
  * replaces §9.16's tab): a right pick flies into the target and merges, and
  * the name comes up with the points; a miss splits the stage into Target
  * and Yours, each named where it can be, with one phrase saying how they
- * differ (§9.10) and, on the first miss, the caption under it.
+ * differ (§9.10) and, on the first miss, the caption under it. A colour a
+ * player named says so under the label, with its name (§9.71).
  */
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import { describeMiss, nearestName } from '../../shared/color/describe';
@@ -21,6 +22,7 @@ import {
   reducedMotion,
   scoreBox,
 } from './motion';
+import { soundFor } from './sound';
 import { Tray } from './Tray';
 import { useRound } from './useRound';
 
@@ -37,8 +39,9 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
   const [picked, setPicked] = useState<number | null>(null);
   const [verdict, setVerdict] = useState<'right' | 'wrong' | null>(null);
   const [points, setPoints] = useState(0);
+  const [answerShown, setAnswerShown] = useState<number | null>(null);
   const goalRef = useRef<HTMLDivElement>(null);
-  const labelRef = useRef<HTMLSpanElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
   const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const order = useMemo(() => round.choices.map((_, i) => i), [round]);
 
@@ -71,6 +74,7 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
     if (out === null) return;
     r.setLive(false);
     r.picked();
+    soundFor(out.result.correct);
     setPicked(choice);
     setVerdict(out.result.correct ? 'right' : 'wrong');
     setPoints(out.result.points);
@@ -96,6 +100,7 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
       if (!(await r.restUntil(t0, TIMING.match.right))) return;
     } else {
       setPhase('wrong');
+      setAnswerShown(round.answer);
       actions.reveal();
       if (!(await r.firstMiss('match', out.reply))) return;
       if (!(await r.restUntil(t0, TIMING.match.wrong))) return;
@@ -116,9 +121,14 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
     <main className="body">
       <section className={`stage stage-match is-${phase}`}>
         <div ref={goalRef} className="goal" style={{ '--c': round.goal.hex }} />
-        <span ref={labelRef} className="stage-label">
-          {MATCH_LABEL}
-        </span>
+        <div ref={labelRef} className="stage-tags">
+          <span className="stage-label">{MATCH_LABEL}</span>
+          {round.goalBy === undefined || round.goalName === null || phase === 'wrong' ? null : (
+            <span className="stage-label stage-namer">
+              <b>{round.goalName}</b>, named by u/{round.goalBy}
+            </span>
+          )}
+        </div>
         {phase === 'right' ? <span className="ripple" /> : null}
         {phase === 'right' && round.goalName !== null ? (
           <span className="goal-say">
@@ -155,7 +165,7 @@ export const MatchStage = ({ round, actions, fx }: StageProps<MatchRound>) => {
         live={r.live}
         picked={picked}
         verdict={verdict}
-        answer={null}
+        answer={answerShown}
         chipRefs={chipRefs}
         onPick={(c, el) => void onPick(c, el)}
       />

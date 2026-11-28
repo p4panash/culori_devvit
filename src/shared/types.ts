@@ -50,6 +50,12 @@ export type MatchRound = RoundBase & {
    * Absent for goals from the static pool.
    */
   goalPool?: number;
+  /**
+   * Who named the goal, for a goal from the crowned-colour pool: the
+   * crown's author, filled with `goalName` when the plate is served and
+   * shown under "Match this colour" (§9.71).
+   */
+  goalBy?: string;
   /** ΔE_OK from the goal to the nearest distractor, measured on the hexes. */
   nearest: number;
 };

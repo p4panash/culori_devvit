@@ -47,8 +47,8 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `names_open` | **Name a colour, win a crown** on the result card opens the naming spin | none |
 | `name_submit` | **Comment as u/…** in Reddit's form after **Name** on a colour, once Reddit has posted the name as the player's comment | `new` (the colour had no crown) or `challenge` (it had one) |
 | `atlas_open` | **Swatch Book** in the header menu (called the Colour Atlas until 18 Nov; the action name is kept) | none |
-| `week_open` | **This week** in the header menu (PLAN §9.54) | none |
-| `week_try` | A day in the week view, to try its finale unscored | `d0`–`d6`: Monday to Sunday |
+| `week_open` | Retired 28 Nov with the week view (PLAN §9.71); was **This week** in the header menu (§9.54); still accepted from older views | none |
+| `week_try` | Retired with the week view; was a day in it, to try its finale unscored | `d0`–`d6`: Monday to Sunday |
 | `prologue` | **Play** that opens the prologue, then **Skip** or the end of its third round (PLAN §9.55) | `start`, `skip` or `done` |
 | `leaderboard_open` | The Leaderboard row on the result card, or Leaderboard in the header menu | `card` or `menu` |
 | `menu_open` | The header menu button (opening only) | none |
@@ -60,6 +60,7 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `expand` | The header's full-screen button | none |
 | `vote` | A vote for next week's colours that counted (the vote post, or the result card's vote) | `theme`, `random` or `mix` |
 | `vote_open` | "Pick next week's colours" on the result card (opens in place), or "Next week's colours" in the header menu (goes to the vote post) | `card` or `menu` |
+| `sound` | The header's sound button, between full screen and the menu (PLAN §9.71) | `on` or `off` |
 | `flair` | **Wear it** / **No thanks** on the flair offer, or **Flair** in the header menu, when Reddit accepted the change | `on` or `off` |
 
 Not sent: collapsing from full screen, which is Reddit's own control, not ours; anything on a view.

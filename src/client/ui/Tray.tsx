@@ -13,7 +13,7 @@ export type TrayProps = {
   order: readonly number[];
   live: boolean;
   picked: number | null;
-  /** The right chip, outlined while it glides in after a harmony miss. */
+  /** The right chip, called out after a miss (§9.71): outlined, pulsed, underlined. */
   answer: number | null;
   /** The feedback beat on the picked chip (ANIMATIONS.md items 1–2). */
   verdict: 'right' | 'wrong' | null;
@@ -54,7 +54,7 @@ export const Tray = (p: TrayProps) => {
   useDigitKeys(p);
   return (
     <section className="tray">
-      <div className="chips" data-n={p.choices.length}>
+      <div className={p.answer === null ? 'chips' : 'chips has-answer'} data-n={p.choices.length}>
         {p.order.map((choice, pos) => {
           const c = p.choices[choice];
           if (c === undefined) return null;

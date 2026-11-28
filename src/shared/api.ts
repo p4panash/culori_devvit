@@ -107,7 +107,7 @@ export type FlairState = 'unasked' | 'on' | 'off';
 
 export type FlairView = {
   state: FlairState;
-  /** The flair as Reddit shows it: `30 days · 3 bosses`. */
+  /** The flair as Reddit shows it: `30 days · 3 Sunday plates`. */
   text: string;
   /** Background: the plate colour of the latest award. */
   bg: string;

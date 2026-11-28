@@ -1820,3 +1820,15 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Sunday boss | **(b)**: the swatch row is gone. The boss is drawn on the wheel with the whole shape and its empty corner, like every other harmony round. It stays the hardest round through its tighter colours. Removed: the row in `HarmonyStage`, `rowOrder`, the row's CSS and `TIMING.assemble`. The week view calls S4 "Dots only" too |
 | Tuning | As §9.69: the generator still models S4 as hardest (observer noise 30°), so the boss now plays easier than predicted until the calibration step |
 | Check | The layout check now fails if any harmony round, the boss included, has no empty corner on the wheel |
+
+### 9.71 Feedback round: week view out, "Sunday plate", the right chip, sounds, namers (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Week view | "This week" is gone from the menu and `Week.tsx` with its CSS is deleted: not needed. `/api/week` stays on the server (unused by the client); `week_open` / `week_try` are retired but still accepted, like `colours_open` |
+| "Boss" | Players never see "boss": the Sunday round is the **Sunday plate**. The result card says "Sunday plate +500" (or "Sunday plate missed" to a screen reader); flair says `30 days · 3 Sunday plates`, `1 Sunday plate`. Nothing in flair uses the week view's or the old trophy shelf's words. The code, Redis fields and `SCORING.bossBonus` keep the old name. A flair already worn with "boss" in it is rewritten at the player's next new award |
+| Right chip | After any miss (match or harmony) the right chip is called out in the tray: the other chips dim to 40 %, it gets the outline, swells twice and a bar draws in under it. Reduced motion: no swell, the bar fades in. Harmony shows it as the shape goes lopsided, before the right chip glides to the wheel |
+| Sounds | Two cues, no music, synthesised with Web Audio (`ui/sound.ts`, no files): a right pick is a bright rising fifth, a miss a low muted step down. Played the moment a pick is judged, in runs and the prologue. Off until the player turns it on (§3.7), remembered per device |
+| Sound button | A speaker icon in the header between full screen and the menu (on: waves, off: a cross; `aria-pressed`), in every header with controls. Sound left the menu. Journey `sound` with `on` / `off` |
+| Named colours | A match goal from the crowned pool shows a second tag under "Match this colour", in the same style: "**Name**, named by u/author". The crown's author is served as `goalBy` with `goalName` (`withPoolNames`); a crown without an author shows no tag. Hidden once a miss splits the stage (the Target half names it) |
+| Check | The layout check: the harness's first match goal is player-named with a long name (the tag must show and fit); every miss must call out the right chip; the menu must have neither "This week" nor "Sound" |

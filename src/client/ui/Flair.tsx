@@ -1,6 +1,6 @@
 /**
  * Flair (PLAN §2.6, M10): the offer, in the result card's place. Asked once,
- * the first time a Sunday boss or a streak tier (10, 30, 100 days) is
+ * the first time a Sunday plate or a streak tier (10, 30, 100 days) is
  * earned, because the Devvit rules want consent before changing someone's
  * account. "Wear it" applies the flair; "No thanks" is remembered. Either
  * can be changed later from the header menu.
@@ -56,7 +56,7 @@ export const Flair = ({
         <FlairChip flair={flair} big />
       </p>
       <p className="flair-copy">
-        Shown beside your name in r/{subredditName}. It grows with each Sunday boss you beat and your best
+        Shown beside your name in r/{subredditName}. It grows with each Sunday plate you clear and your best
         streak: 10, 30 and 100 days.
       </p>
       <div className="flair-acts">

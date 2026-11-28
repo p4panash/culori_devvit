@@ -1,7 +1,7 @@
 /**
  * One game UI in two sizes (PLAN §3.1, §5.2): the same App is mounted by the
  * inline entry (default) and the expanded one. Start screen, run, result
- * card; the header menu opens the leaderboard, the week and the Swatch Book.
+ * card; the header menu opens the leaderboard and the Swatch Book.
  */
 import {
   useCallback,
@@ -24,7 +24,6 @@ import { journeyReady, journeyTap } from '../state/journeys';
 import { useGame, type Game } from '../state/useGame';
 import { plateLabel } from './copy';
 import { Leaderboard } from './Leaderboard';
-import { Week } from './Week';
 import { Prologue } from './Prologue';
 import { setFlair } from '../state/flair';
 import { Menu, type MenuItem } from './Menu';
@@ -35,6 +34,7 @@ import { Vote } from './Vote';
 import { HarmonyStage } from './HarmonyStage';
 import { MatchStage } from './MatchStage';
 import { HeaderControls, RunHeader, type Pip } from './RunHeader';
+import { setSoundOn } from './sound';
 
 const answerHex = (plate: Plate, i: number): string => {
   const r = plate.rounds[i];
@@ -51,7 +51,7 @@ const pipsFor = (game: Game, plate: Plate): Pip[] =>
     return { state: now ? 'now' : 'todo', hex };
   });
 
-type Panel = 'board' | 'week' | 'atlas' | 'vote' | null;
+type Panel = 'board' | 'atlas' | 'vote' | null;
 
 export const App = ({
   entry,
@@ -69,6 +69,7 @@ export const App = ({
   const [warmed, setWarmed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sound, setSound] = useState(loadSound);
+  useEffect(() => setSoundOn(sound), [sound]);
 
   // A panel or the menu over a round stops its clock (PLAN §9.15).
   const covering = menuOpen || panel !== null;
@@ -103,10 +104,6 @@ export const App = ({
         journeyTap('leaderboard_open', 'menu');
         setPanel('board');
         return;
-      case 'week':
-        journeyTap('week_open');
-        setPanel('week');
-        return;
       case 'atlas':
         journeyTap('atlas_open');
         setPanel('atlas');
@@ -125,11 +122,6 @@ export const App = ({
         if (next !== null) actions.markFlair(next);
         return;
       }
-      case 'sound':
-        saveSound(!sound);
-        setSound(!sound);
-        toast(sound ? 'Sound off' : 'Sound on. The sounds themselves arrive in a later update.');
-        return;
       case 'join': {
         const res = await api.subscribe();
         if (res.ok) {
@@ -151,12 +143,17 @@ export const App = ({
       actions.expand(e.nativeEvent);
     },
     onMenu,
+    sound,
+    onSound: () => {
+      journeyTap('sound', sound ? 'off' : 'on');
+      saveSound(!sound);
+      setSound(!sound);
+    },
   };
 
   const menu =
     menuOpen && boot.kind === 'ok' ? (
       <Menu
-        sound={sound}
         join={
           boot.user === null || boot.subscribed || boot.subredditName === ''
             ? null
@@ -243,14 +240,6 @@ export const App = ({
     ) : (
       header
     );
-  if (panel === 'week') {
-    return frame(
-      <>
-        {top}
-        <Week fx={fx} onClose={closePanel} />
-      </>
-    );
-  }
   if (panel === 'vote' && boot.vote !== null) {
     return frame(
       <>

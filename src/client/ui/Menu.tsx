@@ -1,6 +1,7 @@
 /**
- * The header menu (PLAN §9.13): Leaderboard, This week (M8, §9.54),
- * Swatch Book (the Swatch Book until §9.60; M8b), Sound and Join r/….
+ * The header menu (PLAN §9.13): Leaderboard, Swatch Book (M8b) and
+ * Join r/…. The week view left it, and Sound moved to its own header
+ * button (§9.71).
  * Join is its own item, never merged with another action, and goes once
  * used (§2.7). Next week's colours shows from Thursday to Sunday (§9.62).
  * Flair On/Off shows once a flair is earned (M10).
@@ -9,17 +10,15 @@
  */
 import { useEffect, useRef } from 'react';
 
-export type MenuItem = 'leaderboard' | 'week' | 'atlas' | 'vote' | 'flair' | 'sound' | 'join';
+export type MenuItem = 'leaderboard' | 'atlas' | 'vote' | 'flair' | 'join';
 
 export const Menu = ({
-  sound,
   join,
   vote,
   flair,
   onPick,
   onClose,
 }: {
-  sound: boolean;
   /** "Join r/name", or null once joined or when logged out. */
   join: string | null;
   /** Show "Next week's colours" (Thursday to Sunday). */
@@ -53,9 +52,6 @@ export const Menu = ({
       <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('leaderboard')}>
         Leaderboard
       </button>
-      <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('week')}>
-        This week
-      </button>
       <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('atlas')}>
         Swatch Book
       </button>
@@ -75,15 +71,6 @@ export const Menu = ({
           Flair <span className="menu-state">{flair ? 'On' : 'Off'}</span>
         </button>
       )}
-      <button
-        className="menu-item"
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={sound}
-        onClick={() => onPick('sound')}
-      >
-        Sound <span className="menu-state">{sound ? 'On' : 'Off'}</span>
-      </button>
       {join === null ? null : (
         <button className="menu-item" type="button" role="menuitem" onClick={() => onPick('join')}>
           {join}

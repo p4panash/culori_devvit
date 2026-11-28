@@ -15,7 +15,8 @@ import { colourId } from '../../shared/court';
 import type { Plate, Round } from '../../shared/types';
 import { keys } from './keys';
 
-type CrownLite = { hex: string; name: string; date: string };
+/** `by` is '' for a crown stored without its author. */
+type CrownLite = { hex: string; name: string; date: string; by: string };
 
 const parseCrown = (json: string | undefined): CrownLite | null => {
   if (json === undefined) return null;
@@ -24,8 +25,9 @@ const parseCrown = (json: string | undefined): CrownLite | null => {
   const hex: unknown = Reflect.get(v, 'hex');
   const name: unknown = Reflect.get(v, 'name');
   const date: unknown = Reflect.get(v, 'date');
+  const by: unknown = Reflect.get(v, 'by');
   return typeof hex === 'string' && typeof name === 'string'
-    ? { hex, name, date: typeof date === 'string' ? date : '' }
+    ? { hex, name, date: typeof date === 'string' ? date : '', by: typeof by === 'string' ? by : '' }
     : null;
 };
 
@@ -76,22 +78,26 @@ export const syncPool = async (): Promise<number> => {
 
 /**
  * The plate as served: every goal from the pool gets its colour's current
- * crowned name, or none if the crown has since been removed.
+ * crowned name and its author, or none if the crown has since been removed.
  */
 export const withPoolNames = async (plate: Plate): Promise<Plate> => {
   const indices = plate.rounds.flatMap((r) => (r.kind === 'match' && r.goalPool !== undefined ? [r.goalPool] : []));
   if (indices.length === 0) return plate;
   const pool = await readPool(plate.poolVersion ?? 0);
-  const names = new Map<number, string | null>();
+  const names = new Map<number, { name: string; by: string } | null>();
   await Promise.all(
     indices.map(async (i) => {
       const hex = pool[i];
       const crown = hex === undefined ? null : parseCrown(await redis.hGet(keys.crowned, colourId(hex)));
-      names.set(i, crown?.name ?? null);
+      names.set(i, crown === null ? null : { name: crown.name, by: crown.by });
     })
   );
-  const rounds = plate.rounds.map((r): Round =>
-    r.kind === 'match' && r.goalPool !== undefined ? { ...r, goalName: names.get(r.goalPool) ?? null } : r
-  );
+  const rounds = plate.rounds.map((r): Round => {
+    if (r.kind !== 'match' || r.goalPool === undefined) return r;
+    const crown = names.get(r.goalPool) ?? null;
+    const { goalBy: _old, ...rest } = r;
+    if (crown === null) return { ...rest, goalName: null };
+    return crown.by === '' ? { ...rest, goalName: crown.name } : { ...rest, goalName: crown.name, goalBy: crown.by };
+  });
   return { ...plate, rounds };
 };

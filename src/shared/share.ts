@@ -2,12 +2,11 @@
  * The share text (PLAN §2.7, §9.28, §9.67). The reply under Results is the
  * score line, `**2,410** points · **14/16** colours · **1:48**`, then the
  * player's own message if they add one. The share sheet (outside Reddit) is
- * a few lines of plain text: the plate, the score in words, the day's result
- * line and an invitation. No emoji grid (dropped 28 Nov): squares rounded to
- * seven emoji colours said little about a colour game. Reddit adds the
- * post's link itself.
+ * two lines: the plate and the score in words. No emoji grid (dropped
+ * 28 Nov): squares rounded to seven emoji colours said little about a colour
+ * game. Reddit adds the post's link itself, and the link's preview carries
+ * the plate's share image (§9.66).
  */
-import { resultLine } from './lines';
 import { isBossDay } from './engine/scoring';
 import type { Plate } from './types';
 
@@ -44,20 +43,15 @@ export const scoreLine = (plate: Plate, run: ShareRun): string =>
  *
  *     Culori · Plate № 6
  *     I got 9 of 16 colours in 0:52 · 1,698 points
- *     Not many windows. The view is still nice.
- *     A new plate of colours every day on r/Culori. How many can you see?
  *
  * On a Sunday, a beaten boss is part of the score line.
  */
-export const shareLines = (plate: Plate, run: ShareRun, subredditName: string): string[] => {
+export const shareLines = (plate: Plate, run: ShareRun): string[] => {
   const total = plate.rounds.length;
   const boss = isBossDay(plate) && run.correct[total - 1] === true ? ' · beat the Sunday boss' : '';
-  const where = subredditName === '' ? 'on Reddit' : `on r/${subredditName}`;
   return [
     `Culori · ${plateName(plate)}`,
     `I got ${run.lit} of ${total} colours in ${clock(run.ms)} · ${fmt(run.score)} points${boss}`,
-    resultLine(plate.number, run.lit, total),
-    `A new plate of colours every day ${where}. How many can you see?`,
   ];
 };
 

@@ -1789,5 +1789,6 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Item | Decision / Now |
 |---|---|
 | Why | The grid of square emoji rounded every colour to one of seven emoji colours; it said little about a colour game. You asked for text instead |
-| Now | The share sheet sends four lines: `Culori · Plate № 6`, `I got 9 of 16 colours in 0:52 · 1,698 points` (plus ` · beat the Sunday boss` on a Sunday win), the day's result line from the card, and `A new plate of colours every day on r/Culori. How many can you see?` (the subreddit the post is in). Reddit puts the post's link first itself |
+| Now | The share sheet sends two lines: `Culori · Plate № 6` and `I got 9 of 16 colours in 0:52 · 1,698 points` (plus ` · beat the Sunday boss` on a Sunday win). Reddit puts the post's link first itself. (A first version also had the result line and an invitation; you dropped them the same day.) |
+| Image | The share sheet can't attach an image (`showShareSheet` takes only title, text, data and post). The picture comes from the link's preview: the post's `shareImageUrl` (§9.66), so only on r/Culori (public) and only on posts created by the new code |
 | Gone | `squareFor`, `shareGrid`, `MISS_SQUARE`. The clipboard fallback says "Copied your score". The comment under Results is unchanged |

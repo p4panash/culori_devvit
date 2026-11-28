@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { checkMessage, scoreLine, shareComment, shareLines } from './share';
-import { resultLine } from './lines';
 import { generatePlate } from './engine/plate';
 
 test('score line, comment and share sheet', () => {
@@ -12,17 +11,12 @@ test('score line, comment and share sheet', () => {
   expect(shareComment(plate, run, 'Missed the teal!')).toBe(
     '**2,410** points · **11/16** colours · **1:48**\n\nMissed the teal!'
   );
-  expect(shareLines(plate, run, 'Culori')).toEqual([
-    'Culori · Plate № 4',
-    'I got 11 of 16 colours in 1:48 · 2,410 points',
-    resultLine(plate.number, 11, 16),
-    'A new plate of colours every day on r/Culori. How many can you see?',
-  ]);
+  expect(shareLines(plate, run)).toEqual(['Culori · Plate № 4', 'I got 11 of 16 colours in 1:48 · 2,410 points']);
   // No emoji squares any more (§9.67).
-  expect(shareLines(plate, run, 'Culori').join('')).not.toMatch(/\p{Extended_Pictographic}/u);
+  expect(shareLines(plate, run).join('')).not.toMatch(/\p{Extended_Pictographic}/u);
   const sunday = generatePlate('2026-11-29');
   const all = { correct: Array.from({ length: 16 }, () => true), score: 4000, lit: 16, ms: 60_000 };
-  expect(shareLines(sunday, all, 'Culori')[1]).toBe('I got 16 of 16 colours in 1:00 · 4,000 points · beat the Sunday boss');
+  expect(shareLines(sunday, all)[1]).toBe('I got 16 of 16 colours in 1:00 · 4,000 points · beat the Sunday boss');
   expect(shareComment(plate, run, 'x')).not.toMatch(/—|streak/);
 });
 

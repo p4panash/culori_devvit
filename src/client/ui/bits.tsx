@@ -73,6 +73,18 @@ export const ShareIcon = () => (
   </svg>
 );
 
+/** Free play (§9.73): an infinity sign, rounds without end. */
+export const FreeIcon = () => (
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+    <path
+      d="M10 10c-1.6-2.4-3-3.4-4.5-3.4a3.4 3.4 0 0 0 0 6.8c1.5 0 2.9-1 4.5-3.4s3-3.4 4.5-3.4a3.4 3.4 0 0 1 0 6.8c-1.5 0-2.9-1-4.5-3.4z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+    />
+  </svg>
+);
+
 /** "Opens": a small chevron after a row's label. */
 export const ChevronIcon = () => (
   <svg className="chev" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">

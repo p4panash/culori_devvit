@@ -59,8 +59,8 @@ Kinds: `match` (bands `easy`, `medium`, `hard`, `hardest`) and the harmony shape
 | `hide_toggle` | **Hide me** / **Show me** on the leaderboard | `on` (hidden) or `off` |
 | `expand` | The header's full-screen button | none |
 | `vote` | A vote for next week's colours that counted (the vote post, or the result card's vote) | `theme`, `random` or `mix` |
-| `vote_open` | "Pick next week's colours" on the result card (opens in place), or "Next week's colours" in the header menu (goes to the vote post) | `card` or `menu` |
-| `free_play` | **Free play** on the start screen, or **Keep playing: Free play** on the result card (PLAN §9.72) | `start` or `card` |
+| `vote_open` | "Vote next week's colours" in the result tray (opens in the card's place, §9.73), or "Next week's colours" in the header menu (goes to the vote post) | `card` or `menu` |
+| `free_play` | **Free play** on the start screen, or the **Free play** button above Comment your score on the result card (PLAN §9.72, §9.73) | `start` or `card` |
 | `sound` | The header's sound button, between full screen and the menu (PLAN §9.71) | `on` or `off` |
 | `flair` | **Wear it** / **No thanks** on the flair offer, or **Flair** in the header menu, when Reddit accepted the change | `on` or `off` |
 

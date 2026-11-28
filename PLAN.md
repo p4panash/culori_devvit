@@ -1843,3 +1843,13 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Free play entry | You chose the start screen (**Free play** beside How to play) and the result card (**Keep playing: Free play**, a quiet link under the tray's buttons), not the menu. Journey `free_play` with `start` / `card` |
 | Closed plates | An old plate's post says so before Play: "This plate has closed: play for fun, it won't count on the leaderboards" in place of the player count. A run finished after the plate closed (`onTime: false`, §9.35) shows "Played after this plate closed: not on the leaderboards or your streak" in the result line's place |
 | Check | The layout check plays three Free play rounds from the start screen (tally and close), needs the Free play link on every result card, runs light reduced-motion passes on a closed plate (both notes must show, and the start note never on an open plate), and needs Named colours to open in the card's place with the tray still there |
+
+### 9.73 The result tray: Free play and the vote as buttons; one closed-plate message (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Redundant | On a closed plate the card said "Played after this plate closed…" and the Leaderboard row "Not ranked". Now only the row says it: "Leaderboard · Late, not ranked" (short enough not to be cut at 288 px). The card's note is gone and the result line is back |
+| Free play | A full button with an infinity sign above Comment your score (and above Log in when logged out), replacing the quiet "Keep playing" link |
+| Vote | "Pick next week's colours" is now **Vote next week's colours** ("See next week's colours" once locked), a tray button below Name a colour instead of a line on the card. "Next plate in …" is always on the card again, and the countdown left the Leaderboard row |
+| Layout | Beside a wide card (≥ 600 px) the tray is one column: Free play, Comment your score + share, Name a colour, Vote. Stacked under the card (narrower), Name and Vote share the third row with short labels ("Name a colour", "Vote next week" / "Next week"); at ≤ 340 px their icons drop so the labels fit. The done screen's tray grows from 120 to 164 px for the three rows |
+| Check | The layout check now fails if a tray button's label is cut, if the tray's buttons run past it, if the closed-plate row text is wrong either way, or if there is no Free play or vote button |

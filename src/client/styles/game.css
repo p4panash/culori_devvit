@@ -840,12 +840,6 @@ button:focus-visible {
   flex-wrap: wrap;
   justify-content: center;
 }
-/* The result tray's quiet way into Free play (§9.72). */
-.free-link {
-  min-height: 32px;
-  color: var(--ink-2);
-  font-size: 14px;
-}
 .tip-line.has-art {
   display: grid;
   grid-template-columns: 40px 1fr;
@@ -892,8 +886,9 @@ button:focus-visible {
 /* ---------------------------------------------------------------- result
    card: a lit facade and one large numeral (PLAN §2.8, §9.13) */
 .app[data-screen='done'] {
-  /* Two stacked buttons (§9.31, §9.32). */
-  --tray-h: 120px;
+  /* Three rows: Free play, Comment your score, then Name and Vote side by
+     side (§9.31, §9.32, §9.73). */
+  --tray-h: 164px;
 }
 .app[data-mode='expanded'][data-screen='done'] {
   --tray-h: 26cqh;
@@ -996,18 +991,6 @@ button:focus-visible {
   stroke: var(--ink-2);
   stroke-dasharray: 2 2;
 }
-/* A run on a closed plate (§9.72): said once, quietly, under the line. */
-.late-note {
-  max-width: 34ch;
-  margin: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  color: var(--ink-2);
-  font-size: 14px;
-  font-weight: 600;
-  text-wrap: balance;
-}
 .played-past {
   max-width: 34ch;
   text-align: center;
@@ -1104,6 +1087,53 @@ button:focus-visible {
 }
 .act-icon {
   padding: 0;
+}
+/* Name a colour and Vote next week's colours (§9.73): side by side under
+   the card, short labels; one per row beside a wide card. */
+.act-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.act-pair[data-n='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pair-short {
+  display: none;
+}
+.act-pair[data-n='2'] .ct-long,
+.act-pair[data-n='2'] .ct-short,
+.act-pair[data-n='2'] .pair-long {
+  display: none;
+}
+.act-pair[data-n='2'] .pair-short {
+  display: inline;
+}
+@container app (min-width: 600px) {
+  .act-pair[data-n='2'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .act-pair[data-n='2'] .ct-long,
+  .act-pair[data-n='2'] .pair-long {
+    display: inline;
+  }
+  .act-pair[data-n='2'] .pair-short {
+    display: none;
+  }
+}
+.act-pair[data-n='2'] .act {
+  gap: 6px;
+  padding: 0 8px;
+}
+/* The narrowest posts: the labels alone fit half the tray. */
+@container app (max-width: 340px) {
+  .act-pair[data-n='2'] .act {
+    font-size: 14px;
+  }
+  .act-pair[data-n='2'] .act-crown,
+  .act-pair[data-n='2'] .vote-dots {
+    display: none;
+  }
 }
 /* The 512px-tall inline post: slimmer buttons so the tray fits (§9.31). */
 @media (max-height: 600px) {

@@ -252,9 +252,19 @@ for (const size of SIZES) {
         }
         await wait(2500);
         await check('result', true);
-        if (late && (await page.$('.late-note')) === null)
-          failures.push(`${tag} result: no "not on the leaderboards" note on a closed plate`);
-        if ((await page.$('.free-link')) === null) failures.push(`${tag} result: no way into Free play`);
+        // A closed plate's run says so once, in the Leaderboard row (§9.73).
+        const standing = await page.$eval('.standing-t', (el) => el.textContent ?? '').catch(() => '');
+        if (late !== /Late, not ranked/.test(standing))
+          failures.push(`${tag} result: the Leaderboard row reads "${standing}" on ${late ? 'a closed' : 'an open'} plate`);
+        if ((await page.$('.tray-result .act-free')) === null) failures.push(`${tag} result: no Free play button`);
+        // Tray buttons: every label shows in full (§9.31, §9.73).
+        const clipped = await page.$$eval('.tray-result .act', (els) =>
+          els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent ?? '')
+        );
+        for (const c of clipped) failures.push(`${tag} result: "${c}" is cut off in its button`);
+        // The tray stays inside the post (three rows at 512 px).
+        const trayCut = await page.$eval('.tray-result', (el) => el.scrollHeight > el.clientHeight + 1);
+        if (trayCut) failures.push(`${tag} result: the tray's buttons run past it`);
         // Nothing on the card runs past its edge (a long Leaderboard pill was
         // cut off on desktop, 28 Nov).
         const cut = await page.$$eval('.stage-result > *', (els) => {
@@ -413,15 +423,12 @@ for (const size of SIZES) {
         await wait(300);
 
         // The colour vote (§9.62). On the result card, Thursday to Sunday:
-        // the line, the countdown in the Leaderboard row, the vote in the
-        // card's place; then the vote post on its own, open, voted, locked.
-        if (await need('.vote-line', 'the result card has no vote line')) {
-          const pill = await page.$eval('.standing-t', (el) => el.textContent ?? '');
-          if (!/next in|next plate is up/.test(pill))
-            failures.push(`${tag}: the countdown is not in the Leaderboard row ("${pill}")`);
-          if ((await page.$('.countdown')) !== null)
-            failures.push(`${tag}: "Next plate in" still shows beside the vote line`);
-          await page.click('.vote-line');
+        // a tray button beside Name a colour (§9.73), the vote in the card's
+        // place; then the vote post on its own, open, voted, locked.
+        if (await need('.tray-result .act-vote', 'the result tray has no vote button')) {
+          if ((await page.$('.countdown')) === null)
+            failures.push(`${tag}: no "Next plate in" on the card`);
+          await page.click('.tray-result .act-vote');
           await page.waitForSelector('.vote .vote-opt', { timeout: 5_000 });
           await wait(400);
           await check('vote-card', true);

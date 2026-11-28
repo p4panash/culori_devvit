@@ -22,11 +22,11 @@ import { askLogin, openPermalink } from '../state/devvit';
 import { THEMES } from '../../shared/themes';
 import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
-import { Avatar, ChevronIcon, CrownIcon, ShapeGlyph, ShareIcon } from './bits';
+import { Avatar, ChevronIcon, CrownIcon, FreeIcon, ShapeGlyph, ShareIcon } from './bits';
 import { Naming } from './Naming';
 import { commentScore, shareScore } from './commentScore';
 import { SCORING } from '../../shared/config';
-import { clockText, countdownText, fmt, ordinal, shortCountdown } from './copy';
+import { clockText, countdownText, fmt, ordinal } from './copy';
 import { Vote } from './Vote';
 import { Flair, FlairChip } from './Flair';
 import type { FlairView } from '../../shared/api';
@@ -141,7 +141,6 @@ export const ResultCard = ({
   }, [loggedIn, synced, onFlair]);
   const offer = info.flair?.state === 'unasked' ? info.flair : null;
 
-  const countdown = left > 0 ? `next in ${shortCountdown(left)}` : 'next plate is up';
 
   const openVote = () => {
     if (!loggedIn) {
@@ -165,6 +164,20 @@ export const ResultCard = ({
     setBusy(false);
     if (permalink !== null) onShared(permalink);
   };
+
+  const freeButton = (
+    <button
+      className="act act-free"
+      type="button"
+      onClick={() => {
+        journeyTap('free_play', 'card');
+        onFree();
+      }}
+    >
+      <FreeIcon />
+      Free play
+    </button>
+  );
 
   const card = (
     <section className="stage stage-result">
@@ -202,12 +215,7 @@ export const ResultCard = ({
           </span>
         ) : null}
       </div>
-      {late ? (
-        // In the line's place: the card has no room for both at 288 px.
-        <p className="late-note">Played after this plate closed: not on the leaderboards or your streak</p>
-      ) : (
-        <p className="line">{resultLine(plate.number, run.lit, total)}</p>
-      )}
+      <p className="line">{resultLine(plate.number, run.lit, total)}</p>
       <button
         className="standing"
         type="button"
@@ -221,8 +229,7 @@ export const ResultCard = ({
         </span>
         <span className="standing-t">
           <b>Leaderboard</b>
-          {today === null ? null : ` · ${rankText(today, loggedIn)}`}
-          {vote === null ? null : ` · ${countdown}`}
+          {late ? ' · Late, not ranked' : today === null ? null : ` · ${rankText(today, loggedIn)}`}
         </span>
         <ChevronIcon />
       </button>
@@ -247,22 +254,9 @@ export const ResultCard = ({
       ) : finale === null ? null : (
         <p className="finale">{finale}</p>
       )}
-      {vote === null ? (
-        <p className="countdown" aria-label="Time to the next plate">
-          {left > 0 ? `Next plate in ${countdownText(left)}` : 'The next plate is up'}
-        </p>
-      ) : (
-        // Thursday to Sunday, for every finisher whatever the score (§9.61, §9.62).
-        <button className="vote-line" type="button" onClick={openVote}>
-          <span className="vote-dots" aria-hidden="true">
-            {VOTE_DOTS.map((hex) => (
-              <i key={hex} style={{ background: hex }} />
-            ))}
-          </span>
-          {vote.status === 'locked' ? "See next week's colours" : "Pick next week's colours"}
-          <ChevronIcon />
-        </button>
-      )}
+      <p className="countdown" aria-label="Time to the next plate">
+        {left > 0 ? `Next plate in ${countdownText(left)}` : 'The next plate is up'}
+      </p>
     </section>
   );
 
@@ -292,6 +286,7 @@ export const ResultCard = ({
       <section className="tray tray-result">
         {loggedIn ? (
           <div className="actions">
+            {freeButton}
             <div className="act-row">
               <button
                 className="act act-primary"
@@ -315,41 +310,53 @@ export const ResultCard = ({
                 <ShareIcon />
               </button>
             </div>
-            <button
-              className="act act-name"
-              type="button"
-              onClick={() => {
-                journeyTap('names_open');
-                if (sideOpen) onCloseSide();
-                setVoting(false);
-                setFlairing(false);
-                setNaming(true);
-              }}
-            >
-              <CrownIcon className="act-crown" />
-              <span className="ct-long">Name a colour, win a crown</span>
-              <span className="ct-short" aria-hidden="true">
-                Name it, win a crown
-              </span>
-            </button>
+            <div className="act-pair" data-n={vote === null ? 1 : 2}>
+              <button
+                className="act act-name"
+                type="button"
+                onClick={() => {
+                  journeyTap('names_open');
+                  if (sideOpen) onCloseSide();
+                  setVoting(false);
+                  setFlairing(false);
+                  setNaming(true);
+                }}
+              >
+                <CrownIcon className="act-crown" />
+                <span className="ct-long">Name a colour, win a crown</span>
+                <span className="ct-short" aria-hidden="true">
+                  Name it, win a crown
+                </span>
+                <span className="pair-short" aria-hidden="true">
+                  Name a colour
+                </span>
+              </button>
+              {vote === null ? null : (
+                // Thursday to Sunday, for every finisher whatever the score (§9.61, §9.62, §9.73).
+                <button className="act act-vote" type="button" onClick={openVote}>
+                  <span className="vote-dots" aria-hidden="true">
+                    {VOTE_DOTS.map((hex) => (
+                      <i key={hex} style={{ background: hex }} />
+                    ))}
+                  </span>
+                  <span className="pair-long">
+                    {vote.status === 'locked' ? "See next week's colours" : "Vote next week's colours"}
+                  </span>
+                  <span className="pair-short" aria-hidden="true">
+                    {vote.status === 'locked' ? 'Next week' : 'Vote next week'}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="actions actions-one">
+            {freeButton}
             <button className="act act-primary" type="button" onClick={askLogin}>
               Log in to keep your streak
             </button>
           </div>
         )}
-        <button
-          className="how free-link"
-          type="button"
-          onClick={() => {
-            journeyTap('free_play', 'card');
-            onFree();
-          }}
-        >
-          Keep playing: Free play
-        </button>
       </section>
     </main>
   );

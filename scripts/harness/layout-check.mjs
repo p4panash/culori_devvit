@@ -22,6 +22,9 @@ const SIZES = [
   { w: 880, h: 512, page: 'inline.html' },
   { w: 320, h: 568, page: 'expanded.html' },
   { w: 390, h: 844, page: 'expanded.html' },
+  // Desktop feed width: the card and the tray side by side, each about
+  // 350 px (the Leaderboard pill was cut off here, 28 Nov).
+  { w: 700, h: 512, page: 'inline.html' },
 ];
 // A Sunday with an S4 boss: four chips and the hardest scaffolds. With
 // mixed shapes (§9.58) Sun 29 Nov is a square day at S3; 6 Dec is triangle.
@@ -224,6 +227,19 @@ for (const size of SIZES) {
         }
         await wait(2500);
         await check('result', true);
+        // Nothing on the card runs past its edge (a long Leaderboard pill was
+        // cut off on desktop, 28 Nov).
+        const cut = await page.$$eval('.stage-result > *', (els) => {
+          const card = els[0]?.parentElement?.getBoundingClientRect();
+          if (card === undefined) return [];
+          return els
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              return r.width > 0 && (r.left < card.left - 1 || r.right > card.right + 1);
+            })
+            .map((el) => el.className);
+        });
+        for (const c of cut) failures.push(`${tag} result: .${c} runs past the card's edge`);
         const lit = await page.$$eval('.win[data-lit="1"]', (els) => {
           const hexes = new Set(els.map((e) => getComputedStyle(e).getPropertyValue('--c').trim().toUpperCase()));
           return hexes.size;

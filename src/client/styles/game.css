@@ -880,6 +880,9 @@ button:focus-visible {
   --tray-h: 26cqh;
 }
 .stage-result {
+  /* One column as wide as the card, not as its widest line: long lines
+     (the Leaderboard pill, the flair offer) shrink instead of being cut. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   align-content: center;
   gap: 8px;
@@ -2114,8 +2117,7 @@ button:focus-visible {
   align-items: center;
   gap: 8px;
   min-height: 36px;
-  /* The card's grid column sizes to its content: cap at the app's width. */
-  max-width: calc(100cqw - 2 * var(--pad, 12px));
+  max-width: 100%;
   margin: -6px 0 -4px;
   padding: 0 6px;
   border: 0;

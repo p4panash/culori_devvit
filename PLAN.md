@@ -1792,3 +1792,12 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Now | The share sheet sends two lines: `Culori · Plate № 6` and `A new plate of colours every day on r/Culori. How many can you match?` (the subreddit the post is in). No score. Reddit puts the post's link first itself. (Earlier the same day it had the score, the result line and an invitation; you cut it down to this) |
 | Image | The share sheet can't attach an image (`showShareSheet` takes only title, text, data and post). The picture comes from the link's preview: the post's `shareImageUrl` (§9.66), so only on r/Culori (public) and only on posts created by the new code |
 | Gone | `squareFor`, `shareGrid`, `MISS_SQUARE`. The clipboard fallback says "Copied your score". The comment under Results is unchanged |
+
+### 9.68 The Leaderboard pill cut off on desktop (found 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Bug | Inline on desktop (about 700 px wide, card and tray side by side), "Leaderboard · 2nd of 2 · next plate is up" was wider than the card's half and was cut at its edge |
+| Cause | The result card's grid column sized itself to its widest line, so `max-width: 100%` on the pill never capped it (the flair line had the same problem at 288 px; its fix capped it at the whole app's width, wrong in the two-column layout) |
+| Fix | `.stage-result` has one column as wide as the card (`minmax(0, 1fr)`); long lines shrink and end in "…", and the result line wraps. The flair line's workaround is gone |
+| Check | The layout check gains a 700×512 inline size and fails when anything on the result card runs past its edge. With the fix undone, a long pill ran to 567 px on a 350 px card; with it, 338 px |

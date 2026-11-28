@@ -4,7 +4,7 @@
  * Join is its own item, never merged with another action, and goes once
  * used (§2.7). Next week's colours shows from Thursday to Sunday (§9.62).
  * Flair On/Off shows once a flair is earned (M10).
- * Practice, Field guide and Hue marks arrive with their milestones, not as
+ * Practice and Field guide arrive with their milestones, not as
  * dead items.
  */
 import { useEffect, useRef } from 'react';

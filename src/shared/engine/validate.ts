@@ -1,8 +1,7 @@
 /**
  * Plate validation (PLAN §3.3). Errors reject the plate and the generator
  * tries the next attempt; warnings are shown on the contact sheet only.
- * The colour-vision floor (CVD_MIN_DELTA_E) is measured by
- * `npm run cvd:report`; enforcing it here waits on a decision (PLAN §9.64).
+ * Colour vision is measured by `npm run cvd:report`, not enforced (PLAN §9.65).
  */
 import {
   FINALE_SLOT,

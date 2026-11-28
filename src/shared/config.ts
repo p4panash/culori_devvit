@@ -215,9 +215,9 @@ export const HUE_GAP: { min: number; max: number } = { min: 20, max: 60 };
 export const SEPARATION = { floor: 0.03, distractors: 0.04 };
 
 /**
- * Colour vision (PLAN §3.3, M11): in a match round the answer and every
- * distractor stay at least this far apart (ΔE OK) under protan, deutan and
- * tritan simulation (Machado 2009, full severity).
+ * Colour vision (PLAN §9.65): the threshold `npm run cvd:report` measures
+ * match rounds against (ΔE OK under protan, deutan and tritan simulation,
+ * Machado 2009). Reported only; the generator doesn't enforce it.
  */
 export const CVD_MIN_DELTA_E = 0.025;
 

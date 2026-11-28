@@ -5,6 +5,7 @@ Culori is a port of my own game, **chromatic-valley**, an Expo/React Native app,
 ## Source
 
 - Original repo (public): https://github.com/p4panash/chromatic-valley
+- Original playable build (public): a web export on GitHub Pages, https://p4panash.github.io/chromatic-valley/, deployed by the repo's "Deploy to GitHub Pages" workflow from 19 to 21 Jan 2026 (last deploy 21 Jan 2026, 11:41 UTC, matching the baseline commit). It has not been redeployed since, and it stays up as it was.
 - Port baseline: commit [`5d2801f71f6a579173b2e704a7a37edd8e2a1ac9`](https://github.com/p4panash/chromatic-valley/tree/5d2801f71f6a579173b2e704a7a37edd8e2a1ac9) (last commit 2026-01-21). The original repo is not modified.
 - Template: [`reddit/devvit-template-react@d6ca73a`](https://github.com/reddit/devvit-template-react/commit/d6ca73ab2a60b6721920e44cc3889ce6419cc789), imported unmodified as this repo's first commit.
 

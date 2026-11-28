@@ -685,12 +685,15 @@ Give the brainstorming model this brief:
 | Round count | 12 for launch; tuned from completion data after the first week |
 | Tower and rewards | **Tower dropped** (12 Nov). **Rewards are in-app trophies, the leaderboard and flair** (decided 12 Nov). Trophies only for the boss round, the Sunday finale, one per shape (§2.6), on a shelf opened from the header menu; flair shows boss glyphs plus streak tiers at 10, 30 and 100 days (kept once reached). Streak tiers are flair only, not trophies; no swatch book. References in §6.1 (naming brief) are historical |
 
-**Still open.**
+**Answered 28 Nov.**
 
-1. **Rollover at 09:00 UTC.** Fine, or do you want a different hour?
-2. **Asking Reddit for allowlisting.** Are you willing to ask in the Devvit Discord whether hackathon entries can be allowlisted for Journeys and user actions without publishing? It decides whether judges see real telemetry and user-authored comments.
-3. **Was the original ever public as a playable build?** The repo has a GitHub Pages deploy workflow. It does not affect eligibility (you own it), but the port declaration should describe it accurately.
-4. **Public repo for the new project?** I recommend yes; the trail in §4.3 is more convincing when judges can see it.
+1. **Rollover hour.** Not 09:00 UTC in the long run, but it stays at 09:00 UTC for now; the new hour is still to be chosen.
+2. **Journeys allowlisting.** Yes: ask in the Devvit Discord (message drafted 28 Nov, posted by you).
+3. **Was the original public as a playable build?** Yes: a web export on GitHub Pages (`p4panash.github.io/chromatic-valley`), deployed 19–21 Jan 2026, not since. Recorded in `PORTING.md`.
+4. **Public repo.** Yes: `p4panash/culori_devvit` made public 28 Nov.
+5. **Result lines.** The 39 drafts in `src/shared/lines.ts` are approved as written.
+6. **All time.** Ranked by total points (§9.12, §9.18), confirmed.
+7. **Calibration step in the Sunday lock (M9 decision 6).** After everything else (M10–M12), before submission.
 
 ---
 

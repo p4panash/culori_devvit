@@ -1076,6 +1076,17 @@ button:focus-visible {
     .stage-result .standing {
       margin-top: 6px;
     }
+    .res-hero {
+      gap: 6px;
+    }
+    .app[data-screen='done'] .tray-result {
+      padding-block: 10px 12px;
+    }
+    /* No room for both in a short post: the flair offer, while unasked,
+       takes the footer line's place (as before §9.76). */
+    .res-foot:has(.flair-line) .res-meta {
+      display: none;
+    }
   }
 }
 /* Under the Leaderboard: the flair offer when unasked, then the footer. */

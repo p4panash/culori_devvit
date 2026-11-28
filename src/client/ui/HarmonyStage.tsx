@@ -102,9 +102,10 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
   const outline = useMemo(
     () =>
       through === null
-        ? shapeOutline(cornerHues, round.socket, s >= 3, path)
+        ? // The whole shape, with the empty corner, at every level (§9.69).
+          shapeOutline(cornerHues, round.socket, false, path)
         : placedOutline(cornerHues, through, path),
-    [cornerHues, round.socket, s, through, path]
+    [cornerHues, round.socket, through, path]
   );
 
   const onEnter = useCallback(() => {
@@ -258,9 +259,7 @@ export const HarmonyStage = ({ round, actions, fx }: StageProps<HarmonyRound>) =
               {round.corners.map((c) => (
                 <Dot key={c.h} hue={c.h} hex={c.hex} glow={glow} />
               ))}
-              {s >= 3 ? null : (
-                <Socket hue={round.socket} open={s === 0} gone={right || trued} />
-              )}
+              <Socket hue={round.socket} open={s === 0} gone={right || trued} />
               {placed.map((p) => (
                 <Dot
                   key={p.hue}

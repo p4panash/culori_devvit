@@ -115,7 +115,7 @@ The theory name ("Triad") appears after the player's first correct answer for th
 | S0 Lit ring | Full ring, shape, socket. The answer colour is visible on the ring under the socket | Match a chip to a place on the ring | Mon |
 | S1 Fogged arc | Ring fades out around the socket: ±50° on easy slots, widening on harder ones until it covers the whole chip run (§9.16) | Extrapolate the gradient | Tue, Wed |
 | S2 Dots only | No ring. Known corners at their positions, shape outline with socket | Recall which hues live where | Thu, Fri |
-| S3 Open shape | Known corners and their edges only; no socket marker | Complete the shape mentally | Sat |
+| S3 Open shape | ~~Known corners and their edges only; no socket marker~~ **Drawn as S2 since 28 Nov** (§9.69): full outline and the empty corner | Complete the shape mentally | Sat |
 | S4 Swatches | Plain swatches in a row plus a small shape icon; the wheel assembles after the answer | The original game's format | Sun finale only (not in Square week, §9.4) |
 
 **Square relief.** Square weeks run one scaffold level lower from S2 up: Thu–Fri at S1, Sat–Sun at S2, and the Sunday boss at S3. With four chips the square's δ can't exceed 36°, and the simulated player can't reach the S2+ targets below that (§9.4; decided 12 Nov). `SCAFFOLD_RELIEF` in `config.ts` lists the shapes this applies to.
@@ -1801,3 +1801,12 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Cause | The result card's grid column sized itself to its widest line, so `max-width: 100%` on the pill never capped it (the flair line had the same problem at 288 px; its fix capped it at the whole app's width, wrong in the two-column layout) |
 | Fix | `.stage-result` has one column as wide as the card (`minmax(0, 1fr)`); long lines shrink and end in "…", and the result line wraps. The flair line's workaround is gone |
 | Check | The layout check gains a 700×512 inline size and fails when anything on the result card runs past its edge. With the fix undone, a long pill ran to 567 px on a 350 px card; with it, 338 px |
+
+### 9.69 The weekend shows the whole shape (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Feedback | On Saturday (S3, "Open shape") only the known corners and their edge were drawn, with no outline to the missing corner and no marker for it: it wasn't obvious what the round asked |
+| Decision | You chose the full outline with the empty corner, as on Thursday and Friday (S2), over a shape icon by the label |
+| Now | `HarmonyStage` draws the whole shape and the socket at every level. S3 keeps its own number (the generator, the week view's ramp and the calibration report still tell it apart); the week view calls it "Dots only" like S2. S4 (the Sunday boss's swatch row) is unchanged |
+| Tuning, knowingly off | The generator still models S3 as harder than S2 (observer noise 22° against 15°, §2.5) and widens δ to hold Saturday's target, so S3 rounds now play easier than predicted. Plates are not regenerated. The calibration step, last before submission, is where to bring S3's model down to S2's (that changes plates, so from a weekly lock) |

@@ -129,6 +129,7 @@ export const SCAFFOLD_NAME: Record<Scaffold, string> = {
   0: 'Lit ring',
   1: 'Fogged ring',
   2: 'Dots only',
-  3: 'Open shape',
+  // Drawn as S2 since 28 Nov (§9.69); the generator still makes it harder.
+  3: 'Dots only',
   4: 'Swatches',
 };

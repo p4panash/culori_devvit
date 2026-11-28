@@ -22,6 +22,7 @@ import { TIP_KINDS, tipField } from './runs';
 import { countPick } from './stats';
 import { currentStreak, unmarkDay } from './streaks';
 import { forgetBossWin } from './bosses';
+import { forgetFlair } from './flair';
 
 /** The public subreddit (PLAN §1); resets are refused there for real plates. */
 export const PUBLIC_SUBREDDIT = 'Culori';
@@ -93,5 +94,7 @@ export const resetRun = async (
   // Testing needs the first-miss tips again too (PLAN §9.11's planned
   // "Reset my tutorial flags", folded in here).
   await redis.hDel(keys.user(userId), [...TIP_KINDS.map(tipField), 'joined', 'onboarded']);
+  // And the flair offer (M10): the flair comes off and is asked for again.
+  await forgetFlair(userId);
   return 'reset';
 };

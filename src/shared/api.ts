@@ -96,6 +96,38 @@ export type BoardResponse = {
     | null;
 };
 
+// ---------------------------------------------------------------- M10
+
+/**
+ * Flair (PLAN §2.6, M10): earned by a Sunday boss or a streak tier (10, 30,
+ * 100 days, from the best streak). Opt-in, asked once: `unasked` until the
+ * player answers, then `on` or `off`, which the menu can change.
+ */
+export type FlairState = 'unasked' | 'on' | 'off';
+
+export type FlairView = {
+  state: FlairState;
+  /** The flair as Reddit shows it: `30 days · 3 bosses`. */
+  text: string;
+  /** Background: the plate colour of the latest award. */
+  bg: string;
+  /** Reddit's flair text colour for that background. */
+  fg: 'dark' | 'light';
+};
+
+export type FlairRequest = { on: boolean };
+
+export type FlairResponse = {
+  type: 'flair';
+  /** Null while nothing is earned. */
+  flair: FlairView | null;
+  /**
+   * After a POST: false when Reddit refused the flair (flair off in the
+   * subreddit, or no permission). The choice is then not stored.
+   */
+  applied: boolean;
+};
+
 export type HideRequest = { hidden: boolean };
 export type HideResponse = { type: 'hide'; hidden: boolean };
 export type SubscribeResponse = { type: 'subscribe'; subscribed: boolean };
@@ -130,6 +162,8 @@ export type InitResponse =
       prologue: boolean;
       /** Next week's vote, Thursday to Sunday (§9.62); null otherwise. */
       vote: VoteLink | null;
+      /** Flair earned and the player's choice (M10); null when nothing is earned or logged out. */
+      flair: FlairView | null;
     }
   | { type: 'init'; status: 'no-plate'; postId: string };
 

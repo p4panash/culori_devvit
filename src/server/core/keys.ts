@@ -36,7 +36,9 @@ export const keys = {
   dist: (n: number) => `dist:${n}`,
   /**
    * Hash: `name`, `plays`, `bestStreak`, `streak`, `streakDate`, `avatar`,
-   * `disc`, `lbHidden`, `subscribed`, `tip:{kind}` (ms first shown), …
+   * `disc`, `lbHidden`, `subscribed`, `tip:{kind}` (ms first shown),
+   * `bosses`, `flair` (`on` / `off`; absent = not asked), `flairTier`,
+   * `flairBosses`, `flairBg` (the awards last seen and their colour), …
    */
   user: (userId: string) => `user:${userId}`,
   /** Sorted set: userId → summed on-time score for the Monday–Sunday week. */

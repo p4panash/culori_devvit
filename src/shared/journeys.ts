@@ -54,6 +54,8 @@ export const JOURNEY_ACTIONS = [
    * opened in place) / `menu` (the header menu, to the vote post).
    */
   'vote_open',
+  /** Flair (M10): the result card's offer or the menu. Details `on` / `off`. */
+  'flair',
 ] as const;
 
 export type JourneyAction = (typeof JOURNEY_ACTIONS)[number];

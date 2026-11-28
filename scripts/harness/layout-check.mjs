@@ -97,7 +97,11 @@ for (const size of SIZES) {
       // Light runs land on a crowned colour, dark ones on an uncrowned one.
       // Reduced-motion runs start as first-timers: the prologue plays first (§9.55).
       const warm = motion === 'reduce';
-      await fetch(`${BASE}/harness/reset?date=${DATE}&crown=${scheme === 'light' ? 1 : 0}&prologue=${warm ? 1 : 0}`);
+      // Dark runs have a flair earned and not yet asked (M10).
+      const flair = scheme === 'dark';
+      await fetch(
+        `${BASE}/harness/reset?date=${DATE}&crown=${scheme === 'light' ? 1 : 0}&prologue=${warm ? 1 : 0}&flair=${flair ? 1 : 0}`
+      );
       const ctx = await browser.newContext({
         viewport: { width: size.w, height: size.h },
         colorScheme: scheme,
@@ -176,6 +180,30 @@ for (const size of SIZES) {
           }
           return true;
         };
+
+        // Flair (M10): the offer line in the finale line's place, the offer
+        // in the card's place, Wear it, then Flair On in the menu.
+        if (flair) {
+          if (await need('.flair-line', 'no flair offer on the result card')) {
+            await page.click('.flair-line');
+            await wait(400);
+            if (await need('.flair .flair-chip', 'the flair offer did not open')) {
+              await check('flair', true);
+              await page.click('.flair-acts .act-primary');
+              await wait(400);
+            }
+            if ((await page.$('.flair-line')) !== null || (await page.$('.sticker')) === null)
+              failures.push(`${tag}: Wear it did not close the offer`);
+            await page.click('[data-menu-button]');
+            await wait(200);
+            if ((await page.$('.menu-item:has-text("Flair") .menu-state:has-text("On")')) === null)
+              failures.push(`${tag}: no "Flair On" in the menu after Wear it`);
+            await page.keyboard.press('Escape');
+            await wait(200);
+          }
+        } else if ((await page.$('.flair-line')) !== null) {
+          failures.push(`${tag}: a flair offer with nothing earned`);
+        }
 
         // Naming (PLAN 9.47): the button spins the hue ring, with only the
         // colours you got right on it, to one of them; the crowned line shows

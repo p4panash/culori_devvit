@@ -23,6 +23,7 @@ import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 import { addToBoard, getStanding } from './leaderboard';
 import { finaleCorrect, recordBossWin } from './bosses';
+import { refreshFlair } from './flair';
 import { getStreak, recordStreakDay } from './streaks';
 import { countPick } from './stats';
 
@@ -419,6 +420,7 @@ export const finishRun = async (
       });
       await redis.hIncrBy(keys.user(userId), 'plays', 1);
       if (finale) await recordBossWin(plate, userId);
+      await refreshFlair(plate, userId, username);
     }
   }
 

@@ -6,7 +6,9 @@
  * finale share and countdown, then Comment your score (Reddit's form,
  * §9.31) with a share icon beside it and "Name a colour, win a crown",
  * which spins the hue ring for one of the colours you got right and
- * names it (§9.47). Every button keeps its label on one line.
+ * names it (§9.47). Once a flair is earned and not yet asked, "Wear it
+ * as flair" takes the finale line's place (M10). Every button keeps its
+ * label on one line.
  * It is also the played state on a later visit, with the countdown.
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -26,6 +28,8 @@ import { commentScore, shareScore } from './commentScore';
 import { SCORING } from '../../shared/config';
 import { clockText, countdownText, fmt, ordinal, shortCountdown } from './copy';
 import { Vote } from './Vote';
+import { Flair, FlairChip } from './Flair';
+import type { FlairView } from '../../shared/api';
 
 const answerHex = (plate: Plate, i: number): string => {
   const r = plate.rounds[i];
@@ -81,6 +85,7 @@ export const ResultCard = ({
   board,
   onBoard,
   onShared,
+  onFlair,
 }: {
   info: Info;
   run: RunState;
@@ -91,10 +96,13 @@ export const ResultCard = ({
   board: ReactNode;
   onBoard: () => void;
   onShared: (permalink: string) => void;
+  /** The flair as the server reports it after this run (M10). */
+  onFlair: (flair: FlairView | null) => void;
 }) => {
   const [busy, setBusy] = useState(false);
   const [naming, setNaming] = useState(false);
   const [voting, setVoting] = useState(false);
+  const [flairing, setFlairing] = useState(false);
   const { plate } = info;
   const loggedIn = info.user !== null;
   const today = useToday();
@@ -108,6 +116,20 @@ export const ResultCard = ({
   const top = today?.rows.slice(0, 3) ?? [];
   const finale = today === null ? null : finaleText(today);
   const vote = info.vote;
+  // A finish can earn a flair: ask the server once the run is in (M10).
+  const synced = serverRun?.done === true;
+  useEffect(() => {
+    if (!loggedIn || !synced) return;
+    let live = true;
+    void api.flair().then((res) => {
+      if (live && res.ok) onFlair(res.data.flair);
+    });
+    return () => {
+      live = false;
+    };
+  }, [loggedIn, synced, onFlair]);
+  const offer = info.flair?.state === 'unasked' ? info.flair : null;
+
   const countdown = left > 0 ? `next in ${shortCountdown(left)}` : 'next plate is up';
 
   const openVote = () => {
@@ -118,6 +140,7 @@ export const ResultCard = ({
     journeyTap('vote_open', 'card');
     if (boardOpen) onBoard();
     setNaming(false);
+    setFlairing(false);
     setVoting(true);
   };
 
@@ -187,7 +210,27 @@ export const ResultCard = ({
         </span>
         <ChevronIcon />
       </button>
-      {finale === null ? null : <p className="finale">{finale}</p>}
+      {offer !== null ? (
+        // Asked once, in the finale line's place, until answered (M10).
+        <button
+          className="flair-line"
+          type="button"
+          onClick={() => {
+            if (boardOpen) onBoard();
+            setNaming(false);
+            setVoting(false);
+            setFlairing(true);
+          }}
+        >
+          <FlairChip flair={offer} />
+          <span className="flair-ask">
+            Wear it<span className="flair-ask-long"> as flair</span>
+          </span>
+          <ChevronIcon />
+        </button>
+      ) : finale === null ? null : (
+        <p className="finale">{finale}</p>
+      )}
       {vote === null ? (
         <p className="countdown" aria-label="Time to the next plate">
           {left > 0 ? `Next plate in ${countdownText(left)}` : 'The next plate is up'}
@@ -211,6 +254,14 @@ export const ResultCard = ({
     <main className="body body-result">
       {boardOpen ? (
         board
+      ) : flairing && offer !== null && info.user !== null ? (
+        <Flair
+          flair={offer}
+          username={info.user.username}
+          subredditName={info.subredditName}
+          onDone={onFlair}
+          onClose={() => setFlairing(false)}
+        />
       ) : voting && vote !== null ? (
         <Vote monday={vote.monday} loggedIn={loggedIn} onClose={() => setVoting(false)} />
       ) : naming && info.user !== null ? (
@@ -255,6 +306,7 @@ export const ResultCard = ({
                 journeyTap('names_open');
                 if (boardOpen) onBoard();
                 setVoting(false);
+                setFlairing(false);
                 setNaming(true);
               }}
             >

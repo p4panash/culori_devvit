@@ -9,6 +9,7 @@ import type {
   BoardTab,
   HideResponse,
   SubscribeResponse,
+  FlairResponse,
   ErrorResponse,
   FinishResponse,
   InitResponse,
@@ -29,6 +30,7 @@ import {
   startRun,
 } from '../core/runs';
 import { getStreak } from '../core/streaks';
+import { chooseFlair, getFlair } from '../core/flair';
 import { keys } from '../core/keys';
 import { playedCount, readBoard, setHidden } from '../core/leaderboard';
 import { redditComments } from '../core/comments';
@@ -105,9 +107,9 @@ api.get('/init', (c) =>
     const now = Date.now();
     const playedP = playedCount(plate.number);
     const yesterdayP = getCrowned(plate.number - 1);
-    const [run, streak, tipsSeen, subscribed, shared, lastName, prologue] =
+    const [run, streak, tipsSeen, subscribed, shared, lastName, prologue, flair] =
       user === null
-        ? [null, null, [], false, null, null, false]
+        ? [null, null, [], false, null, null, false, null]
         : await Promise.all([
             getRun(plate, user.userId),
             getStreak(user.userId, plateDateAt(now)),
@@ -120,6 +122,7 @@ api.get('/init', (c) =>
             ),
             lastNameOf(plate.number - 1, user.userId),
             needsPrologue(plate, user.userId),
+            getFlair(user.userId),
           ]);
     const voteP = voteLink(now, user?.userId ?? null);
     const [played, yesterday, vote] = await Promise.all([playedP, yesterdayP, voteP]);
@@ -142,6 +145,7 @@ api.get('/init', (c) =>
       lastName,
       prologue,
       vote,
+      flair,
     });
   })
 );
@@ -253,6 +257,29 @@ api.post('/leaderboard/hide', (c) =>
   })
 );
 
+
+/** Flair earned and chosen (M10): the result card's offer and the menu. */
+api.get('/flair', (c) =>
+  guarded(c, async () => {
+    const user = player();
+    if (user === null) return fail(c, 401, 'Log in first');
+    const flair = await getFlair(user.userId);
+    return c.json<FlairResponse>({ type: 'flair', flair, applied: flair?.state === 'on' });
+  })
+);
+
+/** Wear the flair or take it off: `{ on }`. Asked once, changeable in the menu. */
+api.post('/flair', (c) =>
+  guarded(c, async () => {
+    const user = player();
+    if (user === null) return fail(c, 401, 'Log in first');
+    const body: unknown = await c.req.json().catch(() => null);
+    const on = typeof body === 'object' && body !== null ? Reflect.get(body, 'on') : undefined;
+    if (typeof on !== 'boolean') return fail(c, 400, 'on must be true or false');
+    const result = await chooseFlair(user.userId, user.username, on);
+    return c.json<FlairResponse>({ type: 'flair', ...result });
+  })
+);
 
 /** "Join r/…" from the menu: its own action, never merged (PLAN §2.7). */
 api.post('/subscribe', (c) =>

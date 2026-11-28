@@ -26,6 +26,7 @@ import { plateLabel } from './copy';
 import { Leaderboard } from './Leaderboard';
 import { Week } from './Week';
 import { Prologue } from './Prologue';
+import { setFlair } from '../state/flair';
 import { Menu, type MenuItem } from './Menu';
 import { ResultCard } from './ResultCard';
 import { StartScreen } from './StartScreen';
@@ -118,6 +119,12 @@ export const App = ({
         else setPanel('vote');
         return;
       }
+      case 'flair': {
+        if (boot.kind !== 'ok' || boot.flair === null) return;
+        const next = await setFlair(boot.flair.state !== 'on', boot.subredditName);
+        if (next !== null) actions.markFlair(next);
+        return;
+      }
       case 'sound':
         saveSound(!sound);
         setSound(!sound);
@@ -156,6 +163,7 @@ export const App = ({
             : `Join r/${boot.subredditName}`
         }
         vote={boot.vote !== null}
+        flair={boot.flair === null ? null : boot.flair.state === 'on'}
         onPick={(item) => void onPick(item)}
         onClose={closeMenu}
       />
@@ -321,6 +329,7 @@ export const App = ({
             setPanel(halfBoard ? null : 'board');
           }}
           onShared={actions.markShared}
+          onFlair={actions.markFlair}
         />
       </>
     );

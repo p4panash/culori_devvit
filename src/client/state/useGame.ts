@@ -13,6 +13,7 @@ import type {
   InitResponse,
   PickRequest,
   PickResponse,
+  FlairView,
   RunView,
   StoredPick,
   TipKind,
@@ -70,6 +71,8 @@ export type Info = {
   prologue: boolean;
   /** Next week's vote, Thursday to Sunday (§9.62). */
   vote: InitOk['vote'];
+  /** Flair earned and chosen (M10); updated by the result card and the menu. */
+  flair: InitOk['flair'];
 };
 
 const infoOf = (d: InitOk): Info => ({
@@ -84,6 +87,7 @@ const infoOf = (d: InitOk): Info => ({
   lastName: d.lastName ?? null,
   shared: d.shared,
   vote: d.vote ?? null,
+  flair: d.flair ?? null,
   // Logged out there is no account to remember it: this device does.
   prologue:
     d.user === null
@@ -403,6 +407,10 @@ export const useGame = (
   const markSubscribed = useCallback(() => {
     setBoot((b) => (b.kind === 'ok' ? { ...b, subscribed: true } : b));
   }, []);
+  /** The flair as the server last reported it (M10). */
+  const markFlair = useCallback((flair: FlairView | null) => {
+    setBoot((b) => (b.kind === 'ok' ? { ...b, flair } : b));
+  }, []);
   const markShared = useCallback((permalink: string) => {
     setBoot((b) => (b.kind === 'ok' ? { ...b, shared: permalink } : b));
   }, []);
@@ -528,6 +536,7 @@ export const useGame = (
     actions: {
       hold,
       markSubscribed,
+      markFlair,
       markShared,
       play,
       drawn,

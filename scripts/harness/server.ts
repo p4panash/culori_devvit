@@ -31,6 +31,7 @@ import { plateColours, poolName } from '../../src/shared/court';
 import type { Plate } from '../../src/shared/types';
 import type { VoteResponse } from '../../src/shared/api';
 import { THEMES } from '../../src/shared/themes';
+import { flairFg } from '../../src/shared/flair';
 import { MIX_ID, candidateView, daySwatches } from '../../src/shared/vote';
 
 const ROOT = resolve('dist/client');
@@ -57,6 +58,12 @@ let crownSpun = true;
 let lbHidden = false;
 /** `?prologue=1` on reset: this player is a first-timer (§9.55). */
 let prologueOn = false;
+/** `?flair=1` on reset: a flair is earned and not yet asked (M10). */
+let flairState: 'none' | 'unasked' | 'on' | 'off' = 'none';
+const flairView = () =>
+  flairState === 'none'
+    ? null
+    : { state: flairState, text: '100 days · 12 bosses', bg: plate.featured, fg: flairFg(plate.featured) };
 const court = (): CourtView => {
   const lit = new Set(
     picks.flatMap((p, i) => {
@@ -220,6 +227,7 @@ const api = (path: string, body: unknown): unknown => {
       shared: null,
       prologue: prologueOn && !started,
       vote: voteLink(),
+      flair: flairView(),
       lastName: {
         name: 'Questionable Screensaver',
         hex: '#B5A0C8',
@@ -227,6 +235,11 @@ const api = (path: string, body: unknown): unknown => {
         crowned: true,
       },
     };
+  if (path === '/api/flair') {
+    const on: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'on') : undefined;
+    if (typeof on === 'boolean' && flairState !== 'none') flairState = on ? 'on' : 'off';
+    return { type: 'flair', flair: flairView(), applied: true };
+  }
   if (path === '/api/court') return court();
   if (path === '/api/court/name') {
     const hex = field(body, 'hex');
@@ -351,6 +364,7 @@ createServer((req, res) => {
     crownSpun = url.searchParams.get('crown') !== '0';
     lbHidden = false;
     prologueOn = url.searchParams.get('prologue') === '1';
+    flairState = url.searchParams.get('flair') === '1' ? 'unasked' : 'none';
     const vs = url.searchParams.get('vote');
     voteStatus = vs === 'locked' || vs === 'none' ? vs : 'open';
     voteMine = null;

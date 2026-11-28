@@ -14,6 +14,7 @@ import type {
   BoardTab,
   HideResponse,
   SubscribeResponse,
+  FlairResponse,
   InitResponse,
   PickRequest,
   PickResponse,
@@ -94,4 +95,6 @@ export const api = {
   /** Next week's colours; `monday` for the result card, none on the vote post (its own week). */
   vote: (monday?: string) => call<VoteResponse>(voteUrl(monday)),
   castVote: (candidate: string, monday?: string) => call<VoteResponse>(voteUrl(monday), { candidate }),
+  flair: () => call<FlairResponse>('/api/flair'),
+  setFlair: (on: boolean) => call<FlairResponse>('/api/flair', { on }),
 };

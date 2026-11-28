@@ -125,8 +125,8 @@ export const saveTip = (kind: TipKind): void => {
 
 // ---------------------------------------------------------------- settings
 
-/** Sound on or off (PLAN §3.7: off until chosen; the cues are `ui/sound.ts`, §9.71). */
-export const loadSound = (): boolean => read('sound') === true;
+/** Sound on or off: on until the player turns it off (§9.71; the cues are `ui/sound.ts`). */
+export const loadSound = (): boolean => read('sound') !== false;
 export const saveSound = (on: boolean): void => write('sound', on);
 
 /** The prologue was shown on this device (logged out, §9.55). */

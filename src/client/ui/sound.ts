@@ -5,8 +5,8 @@
  * tap or a key, so browsers allow it) and only while sound is on.
  */
 
-/** Mirrors the header button; App sets it from storage (off until chosen, §3.7). */
-let on = false;
+/** Mirrors the header button; App sets it from storage (on until turned off, §9.71). */
+let on = true;
 let ctx: AudioContext | null = null;
 
 export const setSoundOn = (value: boolean): void => {

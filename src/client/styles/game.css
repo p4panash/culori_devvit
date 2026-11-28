@@ -566,40 +566,6 @@ button:focus-visible {
   max-width: 100%;
   transition: opacity 360ms ease-out;
 }
-/* S4 (§9.53): no wheel until the pick lands, only the swatch row. */
-.ring-box.is-away {
-  visibility: hidden;
-  opacity: 0;
-  transition: none;
-}
-.swatch-row {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: clamp(12px, 5cqh, 24px);
-  color: var(--ink);
-}
-.swatch-row .glyph-shape {
-  stroke: var(--ink);
-}
-.swatch-cells {
-  display: grid;
-  grid-template-columns: repeat(var(--n), clamp(48px, 17cqw, 80px));
-  gap: clamp(8px, 3cqw, 14px);
-}
-.swatch-cell {
-  aspect-ratio: 1;
-  border-radius: 10px;
-  background: var(--c);
-  box-shadow: 0 0 16px -4px var(--c);
-}
-.swatch-cell.is-slot {
-  border: 2px dashed var(--ink-2);
-  background: none;
-  box-shadow: none;
-}
 .ring {
   display: block;
   width: 100%;

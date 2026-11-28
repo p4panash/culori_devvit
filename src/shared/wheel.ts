@@ -92,26 +92,6 @@ export const shapeOutline = (
   return { points: walk.map((h) => ringPoint(h)), closed: false };
 };
 
-/**
- * S4's swatch row (PLAN §2.3, §9.53): the known corners in the shape's own
- * order, the missing one last. Polygons read round from just after the
- * socket; a path (the fan) reads towards the end that is continued.
- */
-export const rowOrder = (
-  corners: readonly number[],
-  socket: number,
-  path = false
-): number[] => {
-  const isSocket = (h: number): boolean => hueDistance(h, socket) < 1e-6;
-  if (path) {
-    const order = pathOrder([...corners, socket]);
-    return isSocket(order[0] ?? NaN) ? order.reverse() : order;
-  }
-  const order = perimeterOrder([...corners, socket]);
-  const at = order.findIndex(isSocket);
-  return [...order.slice(at + 1), ...order.slice(0, Math.max(0, at)), socket];
-};
-
 /** The outline drawn through a placed hue (the pick, then the answer). */
 export const placedOutline = (
   corners: readonly number[],

@@ -199,14 +199,10 @@ for (const size of SIZES) {
             timeout: 15_000,
           });
           await check(`r${round}`, round === 1 || round === 5);
-          // S4, the Sunday boss (§9.53): the swatch row, no wheel, until the pick.
-          if (init.plate.rounds[round - 1]?.scaffold === 4) {
-            const row = await page.$('.swatch-row .swatch-cell.is-slot');
-            const away = await page.$('.ring-box.is-away');
-            if (row === null || away === null)
-              failures.push(`${tag} r${round}: S4 shows the wheel, not the swatch row`);
-            else await check(`r${round}-s4`, true);
-          }
+          // Every harmony round draws its shape and the empty corner, the
+          // Sunday boss too (§9.69, §9.70).
+          if (init.plate.rounds[round - 1]?.kind === 'harmony' && (await page.$('.ring .socket')) === null)
+            failures.push(`${tag} r${round}: no empty corner on the wheel`);
           const chips = await page.$$('.chip');
           // Varying taps; the order is shuffled, so some are right, some wrong.
           // Round 2 is played on the keyboard (M11): the digit picks that chip.
@@ -337,13 +333,9 @@ for (const size of SIZES) {
         await page.click('.week-list > li:last-child .week-row');
         await page.waitForSelector('.week-play .chip:not([disabled])', { timeout: 10_000 });
         await check('week-try', true);
-        const sundayS4 = (await page.$('.week-play .swatch-row')) !== null;
         await page.click('.week-play .chip');
         await page.waitForSelector('.week-mark', { timeout: 10_000 });
         await check('week-tried', false);
-        // On a Sunday plate the week's Sunday is this plate's own finale.
-        if (!sundayS4 && init.plate.weekday === 6 && init.plate.rounds.at(-1)?.scaffold === 4)
-          failures.push(`${tag}: the week view's Sunday finale is not a swatch row`);
         await page.click('[aria-label="Close the week"]');
         await wait(300);
 

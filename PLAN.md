@@ -116,7 +116,7 @@ The theory name ("Triad") appears after the player's first correct answer for th
 | S1 Fogged arc | Ring fades out around the socket: ±50° on easy slots, widening on harder ones until it covers the whole chip run (§9.16) | Extrapolate the gradient | Tue, Wed |
 | S2 Dots only | No ring. Known corners at their positions, shape outline with socket | Recall which hues live where | Thu, Fri |
 | S3 Open shape | ~~Known corners and their edges only; no socket marker~~ **Drawn as S2 since 28 Nov** (§9.69): full outline and the empty corner | Complete the shape mentally | Sat |
-| S4 Swatches | Plain swatches in a row plus a small shape icon; the wheel assembles after the answer | The original game's format | Sun finale only (not in Square week, §9.4) |
+| S4 Swatches | ~~Plain swatches in a row plus a small shape icon; the wheel assembles after the answer~~ **Drawn as S2 since 28 Nov** (§9.70): the wheel with the shape and its empty corner | The original game's format | Sun finale only (not in Square week, §9.4) |
 
 **Square relief.** Square weeks run one scaffold level lower from S2 up: Thu–Fri at S1, Sat–Sun at S2, and the Sunday boss at S3. With four chips the square's δ can't exceed 36°, and the simulated player can't reach the S2+ targets below that (§9.4; decided 12 Nov). `SCAFFOLD_RELIEF` in `config.ts` lists the shapes this applies to.
 
@@ -1810,3 +1810,13 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Decision | You chose the full outline with the empty corner, as on Thursday and Friday (S2), over a shape icon by the label |
 | Now | `HarmonyStage` draws the whole shape and the socket at every level. S3 keeps its own number (the generator, the week view's ramp and the calibration report still tell it apart); the week view calls it "Dots only" like S2. S4 (the Sunday boss's swatch row) is unchanged |
 | Tuning, knowingly off | The generator still models S3 as harder than S2 (observer noise 22° against 15°, §2.5) and widens δ to hold Saturday's target, so S3 rounds now play easier than predicted. Plates are not regenerated. The calibration step, last before submission, is where to bring S3's model down to S2's (that changes plates, so from a weekly lock) |
+
+### 9.70 Say what we ask: plain labels, and the Sunday boss on the wheel (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Why | "The game is hard as it is; we should at least tell the player what we want." §9.69 already drew the whole shape on Saturday; two places still hid the task |
+| Labels | Plain instructions on the drawing instead of theory words: Bridge "Pick the colour for the other end" (was "Pick the opposite colour"), Triangle and Square "Pick the colour for the empty corner" (were "Complete the triad / tetrad"), Fan "Pick the next colour along the fan" (was "Continue the fan"). The theory names stay in the caption after a miss ("A triad: a third of a turn apart") |
+| Sunday boss | **(b)**: the swatch row is gone. The boss is drawn on the wheel with the whole shape and its empty corner, like every other harmony round. It stays the hardest round through its tighter colours. Removed: the row in `HarmonyStage`, `rowOrder`, the row's CSS and `TIMING.assemble`. The week view calls S4 "Dots only" too |
+| Tuning | As §9.69: the generator still models S4 as hardest (observer noise 30°), so the boss now plays easier than predicted until the calibration step |
+| Check | The layout check now fails if any harmony round, the boss included, has no empty corner on the wheel |

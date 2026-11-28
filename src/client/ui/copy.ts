@@ -6,14 +6,15 @@ import type { TipKind } from '../../shared/api';
 import type { Plate, Scaffold, Shape } from '../../shared/types';
 
 /**
- * The stage label names what the shape is, not just "finish" it (§9.29).
+ * The stage label says what to do on the drawing, in plain words (§9.70);
+ * the theory name comes in the caption after a miss.
  * Arrow, Stair and Crossing come after judging.
  */
 export const STAGE_LABEL: Record<Shape, string> = {
-  bridge: 'Pick the opposite colour',
-  triangle: 'Complete the triad',
-  square: 'Complete the tetrad',
-  fan: 'Continue the fan',
+  bridge: 'Pick the colour for the other end',
+  triangle: 'Pick the colour for the empty corner',
+  square: 'Pick the colour for the empty corner',
+  fan: 'Pick the next colour along the fan',
   arrow: 'Finish the arrow',
   stair: 'Finish the stair',
   crossing: 'Finish the crossing',
@@ -129,7 +130,7 @@ export const SCAFFOLD_NAME: Record<Scaffold, string> = {
   0: 'Lit ring',
   1: 'Fogged ring',
   2: 'Dots only',
-  // Drawn as S2 since 28 Nov (§9.69); the generator still makes it harder.
+  // Drawn as S2 since 28 Nov (§9.69, §9.70); the generator still makes them harder.
   3: 'Dots only',
-  4: 'Swatches',
+  4: 'Dots only',
 };

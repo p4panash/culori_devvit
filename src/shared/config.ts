@@ -26,10 +26,15 @@ export const EPOCH = '2026-11-23';
 export const ROUND_COUNT = 16;
 
 /**
- * A new plate posts at this hour UTC (PLAN §2.1). Between midnight and this
- * hour the current plate is still yesterday's.
+ * A new plate posts at this hour UTC (PLAN §2.1, §9.79): 05:00, midnight on
+ * the US East Coast, 21:00 on the West Coast. Between midnight UTC and this
+ * hour the current plate is still yesterday's. `devvit.json`'s
+ * `daily-rollover` cron must say the same hour.
  */
-export const ROLLOVER_HOUR_UTC = 9;
+export const ROLLOVER_HOUR_UTC = 5;
+
+/** `05:00 UTC`: the rollover as players read it. */
+export const ROLLOVER_TEXT = `${String(ROLLOVER_HOUR_UTC).padStart(2, '0')}:00 UTC`;
 
 
 /** Regenerate with `attempt + 1` up to this many times (PLAN §3.3). */

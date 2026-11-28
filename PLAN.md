@@ -1889,3 +1889,11 @@ You asked for more space under the score row and before Comment your score, and 
 | How | From 600 px wide the result screen's two halves share one grid of rows (CSS `subgrid`): row 2 holds the score block and the buttons above (both sitting on the row's floor), row 3 the Leaderboard and Comment your score with share, row 4 the footer. Spaces are unchanged: 34 px under the score block, 10 px between buttons, 24 px before Comment your score. The card's markup is now score block, Leaderboard, then a footer block (flair offer and the countdown line); the tray's is a top block (Free play, Name, Vote) then the main row (Comment, or Log in when logged out) |
 | Catch | The card was a size container (`container: stage / size`), and containment lays it out on its own, which silently turns subgrid off (the first try shipped to the playtest misaligned by 15–27 px). On the wide result card the container is dropped, and its `cqw` sizes, now the whole post's, are halved to keep the windows and the numeral as they were |
 | Check | At 700 and 880 px the layout check measures both centres and fails if they differ by more than 1 px |
+
+### 9.79 The rollover moves to 05:00 UTC (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Ask | Not 09:00 UTC (§8, item 1): "closer to midnight UTC, but closer to midnight US" |
+| Hour | **05:00 UTC**: midnight on the US East Coast, 21:00 on the West Coast, 06:00 in central Europe (in US summer time, 01:00 Eastern). `ROLLOVER_HOUR_UTC = 5`, the `daily-rollover` cron `0 5 * * *`, and the player-facing times ("Most upvotes by 05:00 UTC wins the crown", Named colours) now read `ROLLOVER_TEXT` from config instead of a written 09:00. The streak deadline, plate closing, the vote's Thursday opening and the Monday handover move with it; the Sunday 20:00 UTC lock does not |
+| Switch-over | Changed on Sat 28 Nov at 20:54 UTC, so plate № 6 (Sat 28 Nov) closes at 05:00 UTC Sun 29 Nov, four hours earlier than it would have. Nothing stored depends on the old hour |

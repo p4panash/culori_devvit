@@ -145,15 +145,15 @@ test('Random is one theme all week, Mix a different one each day, the same howev
 
 // ---------------------------------------------------------------- time
 
-test('phases: dry-run Wednesday, open from Thursday 09:00, lock from Sunday 20:00 to Monday 09:00', () => {
+test('phases: dry-run Wednesday, open from Thursday 05:00, lock from Sunday 20:00 to Monday 05:00', () => {
   expect(phaseAt(at('2026-11-24T10:00:00Z'))).toEqual({ phase: 'idle', monday: NEXT });
-  expect(phaseAt(at('2026-11-25T09:00:30Z')).phase).toBe('dryrun');
-  expect(phaseAt(at('2026-11-26T08:59:00Z')).phase).toBe('dryrun');
-  expect(phaseAt(at('2026-11-26T09:00:30Z')).phase).toBe('open');
+  expect(phaseAt(at('2026-11-25T05:00:30Z')).phase).toBe('dryrun');
+  expect(phaseAt(at('2026-11-26T04:59:00Z')).phase).toBe('dryrun');
+  expect(phaseAt(at('2026-11-26T05:00:30Z')).phase).toBe('open');
   expect(phaseAt(at('2026-11-29T19:59:00Z')).phase).toBe('open');
   expect(phaseAt(at('2026-11-29T20:00:00Z'))).toEqual({ phase: 'lock', monday: NEXT });
-  expect(phaseAt(at('2026-11-30T08:59:00Z'))).toEqual({ phase: 'lock', monday: NEXT });
-  expect(phaseAt(at('2026-11-30T09:00:30Z'))).toEqual({ phase: 'idle', monday: '2026-12-07' });
+  expect(phaseAt(at('2026-11-30T04:59:00Z'))).toEqual({ phase: 'lock', monday: NEXT });
+  expect(phaseAt(at('2026-11-30T05:00:30Z'))).toEqual({ phase: 'idle', monday: '2026-12-07' });
   expect(locksAt(NEXT)).toBe(at('2026-11-29T20:00:00Z'));
 });
 

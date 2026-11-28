@@ -53,7 +53,7 @@ const work = async (now: number, budgetMs?: number): Promise<void> => {
 };
 
 /**
- * `daily-rollover`, cron 0 9 * * * UTC (PLAN §3.5). Then the palette work:
+ * `daily-rollover`, cron 0 5 * * * UTC (`ROLLOVER_HOUR_UTC`, §9.79) (PLAN §3.5). Then the palette work:
  * on Wednesday it starts the dry-run, on Thursday it opens the vote.
  */
 scheduler.post('/daily-rollover', async (c) => {

@@ -1,6 +1,6 @@
 /**
  * The vote post (PLAN §9.14, §9.62): one a week, created once the vote is
- * open (Thursday's 09:00 rollover, or "Open colour vote now" in
+ * open (Thursday's 05:00 rollover, or "Open colour vote now" in
  * r/Culori_dev). It takes pin slot 2 from Thursday to Sunday, the explainer's
  * slot, and Monday's rollover gives slot 2 back to the explainer.
  *

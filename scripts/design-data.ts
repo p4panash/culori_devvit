@@ -286,7 +286,7 @@ const data = {
       { name: 'Late Wheat', by: 'saltmarsh', votes: 18 },
     ],
     suggestion: 'Mustard Field',
-    closes: 'Crowned at 09:00 UTC',
+    closes: 'Crowned at 05:00 UTC',
   },
   board: {
     plate: p9.number,

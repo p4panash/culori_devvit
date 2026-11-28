@@ -26,7 +26,7 @@ const test = createDevvitTest();
 vi.setConfig({ testTimeout: 60_000 });
 
 const at = (iso: string): number => Date.parse(iso);
-/** Plate № 1, Monday 23 Nov; it closes at 09:00 UTC on 24 Nov. */
+/** Plate № 1, Monday 23 Nov; it closes at 05:00 UTC on 24 Nov. */
 const DAY1 = '2026-11-23';
 const OPEN = at('2026-11-23T12:00:00Z');
 

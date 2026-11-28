@@ -4,12 +4,12 @@
  * three colour themes, Random and Mix; the winner colours the match rounds
  * of Monday to Thursday.
  *
- * - **Wednesday** (from the 09:00 rollover): the vote for next week is set
+ * - **Wednesday** (from the 05:00 rollover): the vote for next week is set
  *   up and each theme is dry-run for Monday to Thursday with the pool as it
  *   is. A theme that can't build a day isn't offered; the next theme in
  *   rotation is tried instead, until `VOTE_CANDIDATES` pass. Random and Mix
  *   need no dry-run: a day whose theme fails is built with none.
- * - **Thursday 09:00**: the vote opens (`open`).
+ * - **Thursday 05:00**: the vote opens (`open`).
  * - **Sunday 20:00** (`weekly-lock`): the vote closes, the winner is picked,
  *   the pool is snapshotted, the week's config is written, and its seven
  *   plates are generated (replacing any that exist with no post and no runs:
@@ -154,7 +154,7 @@ export type Phase = 'idle' | 'dryrun' | 'open' | 'lock';
 
 /**
  * What is due at `nowMs`, for the week after the live plate's: from Sunday
- * 20:00 the lock (until Monday's 09:00 rollover moves the live week on);
+ * 20:00 the lock (until Monday's 05:00 rollover moves the live week on);
  * from Thursday's rollover the open vote; on Wednesday the dry-run.
  */
 export const phaseAt = (nowMs: number): { phase: Phase; monday: string } => {

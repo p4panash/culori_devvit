@@ -4,10 +4,11 @@
  * ones aren't on the wheel); **Name** opens Reddit's own form, one text box,
  * posted as your comment. If the colour already has a crown, the line under
  * the wheel and the form say how many upvotes it has, which yours must beat
- * by 09:00 UTC. One name per plate; after it, the panel shows your name.
+ * by the rollover. One name per plate; after it, the panel shows your name.
  */
 import { useEffect, useState } from 'react';
 import type { CourtView } from '../../shared/api';
+import { ROLLOVER_TEXT } from '../../shared/config';
 import { NAME_ERRORS, NAME_MAX, checkName } from '../../shared/names';
 import { api } from '../state/api';
 import { askText, askToPostAsUser, openPermalink, toast } from '../state/devvit';
@@ -69,8 +70,8 @@ export const Naming = ({
           problem !== ''
             ? problem
             : crown === null
-              ? 'Posts as your comment. Most upvotes by 09:00 UTC wins the crown.'
-              : `Posts as your comment. Beat ${crown.name}'s ${upvotes(crown.votes)} by 09:00 UTC to take the crown.`,
+              ? `Posts as your comment. Most upvotes by ${ROLLOVER_TEXT} wins the crown.`
+              : `Posts as your comment. Beat ${crown.name}'s ${upvotes(crown.votes)} by ${ROLLOVER_TEXT} to take the crown.`,
         label: 'Colour name',
         helpText: `Up to ${NAME_MAX} letters, three words at most`,
         value,
@@ -117,7 +118,7 @@ export const Naming = ({
           <p className="naming-note">
             {mine.crowned
               ? 'Crowned. It is in Named colours with your name.'
-              : 'Posted. Most upvotes by 09:00 UTC wins the crown.'}
+              : `Posted. Most upvotes by ${ROLLOVER_TEXT} wins the crown.`}
           </p>
           <button className="act act-primary naming-go" type="button" onClick={() => openPermalink(mine.permalink)}>
             See your comment

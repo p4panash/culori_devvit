@@ -1,12 +1,13 @@
 /**
  * Named colours (the Colour Atlas, then the Swatch Book, renamed §9.72;
  * §9.42): every crowned colour, newest first, with its name, its namer and
- * the plate's date. It grows each day at 09:00 UTC: what this community has
+ * the plate's date. It grows each day at the rollover: what this community has
  * named so far. Opened from the header menu; on the result card it takes
  * the card's place, like the leaderboard (§9.72).
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AtlasResponse } from '../../shared/api';
+import { ROLLOVER_TEXT } from '../../shared/config';
 import { api } from '../state/api';
 import { dayMonth, fmt } from './copy';
 import { CloseIcon } from './RunHeader';
@@ -62,7 +63,7 @@ export const Atlas = ({
           </li>
         ) : atlas.entries.length === 0 ? (
           <li className="lb-empty">
-            Names are crowned at 09:00 UTC: the most upvoted name wins.
+            Names are crowned at {ROLLOVER_TEXT}: the most upvoted name wins.
           </li>
         ) : (
           atlas.entries.map((e, j) => (

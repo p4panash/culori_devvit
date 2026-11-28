@@ -48,8 +48,8 @@ test('with mixed shapes the queue never stops for Arrow (§9.58)', async () => {
   expect((await ensurePlate('2026-12-21')).shape).toBe('bridge');
 });
 
-test('before 09:00 UTC the live plate is still yesterday’s', async () => {
-  const q = await topUpQueue(at('2026-11-24T08:59:00Z'), 1);
+test('before 05:00 UTC the live plate is still yesterday’s', async () => {
+  const q = await topUpQueue(at('2026-11-24T04:59:00Z'), 1);
   expect(q.added).toEqual(['2026-11-23']);
 });
 

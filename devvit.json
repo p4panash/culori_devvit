@@ -148,7 +148,7 @@
     "tasks": {
       "daily-rollover": {
         "endpoint": "/internal/scheduler/daily-rollover",
-        "cron": "0 9 * * *"
+        "cron": "0 5 * * *"
       },
       "weekly-lock": {
         "endpoint": "/internal/scheduler/weekly-lock",

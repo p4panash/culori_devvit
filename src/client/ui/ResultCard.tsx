@@ -293,7 +293,7 @@ export const ResultCard = ({
                 disabled={busy}
                 onClick={() => {
                   journeyTap('share_sheet');
-                  void shareScore(info, run);
+                  void shareScore(info);
                 }}
               >
                 <ShareIcon />

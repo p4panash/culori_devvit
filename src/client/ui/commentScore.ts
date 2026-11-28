@@ -2,7 +2,7 @@
  * Comment your score (PLAN §2.7, §9.31): straight to Reddit's form, which
  * names where the comment goes and whose name it posts under before
  * anything is posted, then a reply under the stickied Results comment.
- * Share elsewhere is the native share sheet: the plate and the score.
+ * Share elsewhere is the native share sheet: the plate and an invitation.
  */
 import type { RunState } from '../../shared/engine/runReducer';
 import {
@@ -80,10 +80,10 @@ export const commentScore = async (
   }
 };
 
-export const shareScore = async (info: Info, run: RunState): Promise<void> => {
+export const shareScore = async (info: Info): Promise<void> => {
   const ok = await shareElsewhere(
     `${plateName(info.plate)} · Culori`,
-    shareLines(info.plate, mine(run)).join('\n')
+    shareLines(info.plate, info.subredditName).join('\n')
   );
   if (!ok) toast('Sharing isn’t available here');
 };

@@ -35,7 +35,10 @@ import { expandView, webViewMode, type ViewMode } from './devvit';
 import {
   clearClock,
   loadClock,
+  clearOffline,
+  loadOffline,
   loadPending,
+  saveOffline,
   loadPrologueSeen,
   loadTips,
   saveClock,
@@ -221,6 +224,26 @@ export const useGame = (
 
       let picks: StoredPick[] = d.run?.picks ?? [];
       let started = d.run?.started ?? false;
+      // A run played logged out on this plate (M12): carried into the
+      // account once logged in, unless it already has a run here; resumed
+      // from this device while still logged out.
+      const offline = loadOffline(plate.number);
+      let migrated = false;
+      if (offline !== null && d.user !== null) {
+        if (d.run === null && offline.picks.length > 0) {
+          const moved = await api.migrate({ startedAt: offline.startedAt, picks: offline.picks });
+          if (moved.ok) {
+            picks = moved.data.run.picks;
+            started = true;
+            migrated = true;
+            setServerRun(moved.data.run);
+          }
+        }
+        clearOffline();
+      } else if (offline !== null && d.user === null) {
+        picks = offline.picks.map(({ choice, ms }) => ({ choice, ms }));
+        started = true;
+      }
       // Picks an earlier view sent but never saw confirmed go first.
       if (onlineRef.current && queueRef.current.length === 0) {
         for (const p of loadPending(plate.number)) {
@@ -238,7 +261,7 @@ export const useGame = (
       // A moderator reset (PLAN §9.19) leaves the server with no run while
       // this view still shows one: start over instead of keeping it.
       const wiped =
-        d.user !== null && d.run === null && local.status === 'done';
+        d.user !== null && d.run === null && !migrated && local.status === 'done';
       if (!force && same && !wiped && picks.length <= local.results.length) {
         // Nothing new on the server; keep the round on screen as it is.
         setBoot({ kind: 'ok', ...infoOf(d), plate });
@@ -333,6 +356,10 @@ export const useGame = (
         onlineRef.current = false;
       }
     }
+    const plate = plateRef.current;
+    if (!onlineRef.current && plate !== null) {
+      saveOffline({ plate: plate.number, startedAt: Date.now(), picks: [] });
+    }
     apply(runReducer(runRef.current, { type: 'start' }));
   }, [apply]);
 
@@ -354,7 +381,15 @@ export const useGame = (
       busyRef.current = true;
       apply(next);
       clearClock();
-      const reply = send({ round: s.round, choice, ms, sentAt: Date.now() });
+      const sentAt = Date.now();
+      const reply = send({ round: s.round, choice, ms, sentAt });
+      const plate = plateRef.current;
+      if (!onlineRef.current && plate !== null) {
+        const kept = loadOffline(plate.number) ?? { plate: plate.number, startedAt: sentAt - ms, picks: [] };
+        if (kept.picks.length === s.round) {
+          saveOffline({ ...kept, picks: [...kept.picks, { round: s.round, choice, ms, sentAt }] });
+        }
+      }
       const total = plateRef.current?.rounds.length ?? 0;
       const round = plateRef.current?.rounds[s.round];
       if (round !== undefined) journeyRound(s.round, total, round, result.correct);

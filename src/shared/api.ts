@@ -183,6 +183,23 @@ export type PickRequest = {
   sentAt?: number;
 };
 
+/**
+ * A run played logged out, sent once after login (M12). `sentAt` is when
+ * each pick was made and `startedAt` when Play was tapped, on that device's
+ * clock; the server replays them through the normal pick path.
+ */
+export type MigrateRequest = {
+  startedAt: number;
+  picks: { round: number; choice: number; ms: number; sentAt: number }[];
+};
+
+export type MigrateResponse = {
+  type: 'migrate';
+  /** `migrated`, or `kept` when this account already had a run here. */
+  status: 'migrated' | 'kept';
+  run: RunView;
+};
+
 export type PickResponse = {
   type: 'pick';
   /** True when this round was already answered; the stored pick stands. */

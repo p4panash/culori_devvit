@@ -430,3 +430,58 @@ export const finishRun = async (
   ]);
   return { run: { ...view, standing }, streak };
 };
+
+const DAY_MS = 86_400_000;
+
+/** The run as stored, with its standing once finished on time. */
+const runNow = async (plate: Plate, userId: string): Promise<RunView> =>
+  (await getRun(plate, userId)) ?? toView(plate, await readHash(plate, userId), null);
+
+/**
+ * A run played logged out on this plate, sent after login (M12). Replayed
+ * through `startRun` and `recordPick` at the times the picks were made, so
+ * the clamps, tips, stats, streak and the on-time rule all apply as if it
+ * had been played logged in. Refused (400) unless the times are in order,
+ * within this plate's day and not in the future, and only while the plate
+ * is open, so it can't fill in a missed day. If this account already has a
+ * run here, that run stands (`kept`). Marked `migrated` on the run.
+ */
+export const migrateRun = async (
+  plate: Plate,
+  userId: string,
+  username: string,
+  nowMs: number,
+  req: { startedAt: number; picks: { round: number; choice: number; ms: number; sentAt: number }[] }
+): Promise<{ status: 'migrated' | 'kept'; run: RunView }> => {
+  const closes = plateClosesAt(plate.date);
+  if (nowMs >= closes) throw new RunError(409, 'This plate has closed');
+  const existing = await readHash(plate, userId);
+  if (Object.keys(existing).length > 0) {
+    return { status: 'kept', run: await runNow(plate, userId) };
+  }
+  const opens = closes - DAY_MS;
+  const { startedAt, picks } = req;
+  const bad = (why: string): never => {
+    throw new RunError(400, `Run not migrated: ${why}`);
+  };
+  if (!Number.isFinite(startedAt) || startedAt < opens || startedAt > nowMs) bad('start time');
+  if (picks.length > plate.rounds.length) bad('too many picks');
+  let prev = startedAt;
+  picks.forEach((p, i) => {
+    if (p.round !== i) bad('rounds out of order');
+    if (!Number.isFinite(p.sentAt) || p.sentAt < prev || p.sentAt > nowMs) bad('pick times');
+    prev = p.sentAt;
+  });
+
+  await startRun(plate, userId, startedAt);
+  for (const p of picks) {
+    await recordPick(plate, userId, username, p.sentAt, {
+      round: p.round,
+      choice: p.choice,
+      ms: p.ms,
+      sentAt: p.sentAt,
+    });
+  }
+  await redis.hSet(keys.run(plate.number, userId), { migrated: '1' });
+  return { status: 'migrated', run: await runNow(plate, userId) };
+};

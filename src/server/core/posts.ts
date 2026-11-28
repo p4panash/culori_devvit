@@ -18,6 +18,7 @@ import {
   unbuildableReason,
 } from '../../shared/engine/calendar';
 import type { Plate } from '../../shared/types';
+import { uploadShareImage } from './shareImage';
 import { keys } from './keys';
 import { ensurePlate, getPlate, topUpQueue, type QueueReport } from './plates';
 
@@ -97,9 +98,12 @@ export const plateForPost = async (
 };
 
 const createPlatePost = async (plate: Plate): Promise<string> => {
+  // The share image (M12): link previews and compact-feed thumbnails.
+  const shareImageUrl = await uploadShareImage(plate);
   const post = await reddit.submitCustomPost({
     title: postTitle(plate),
     entry: 'default',
+    ...(shareImageUrl === null ? {} : { styles: { shareImageUrl } }),
     postData: { plate: plate.number, date: plate.date },
     textFallback: {
       text: `${GAME_NAME} · ${postTitle(plate)}. A daily colour game: open this post in the Reddit app or on new Reddit to play.`,

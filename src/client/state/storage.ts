@@ -80,6 +80,31 @@ export const loadPending = (plate: number): PickRequest[] => {
   return v.picks.filter(isPick);
 };
 
+// ---------------------------------------------------------------- logged out
+
+/**
+ * A run played logged out (M12): kept on this device so a reload resumes it,
+ * and sent once (`/api/run/migrate`) the next time the player is logged in
+ * on the same plate. Times are this device's clock (`Date.now()`).
+ */
+export type OfflineRun = {
+  plate: number;
+  startedAt: number;
+  picks: { round: number; choice: number; ms: number; sentAt: number }[];
+};
+
+const isOfflinePick = (v: unknown): v is OfflineRun['picks'][number] =>
+  isRecord(v) && isNum(v.round) && isNum(v.choice) && isNum(v.ms) && isNum(v.sentAt);
+
+export const loadOffline = (plate: number): OfflineRun | null => {
+  const v = read('offline');
+  if (!isRecord(v) || v.plate !== plate || !isNum(v.startedAt) || !Array.isArray(v.picks)) return null;
+  return { plate, startedAt: v.startedAt, picks: v.picks.filter(isOfflinePick) };
+};
+
+export const saveOffline = (run: OfflineRun): void => write('offline', run);
+export const clearOffline = (): void => drop('offline');
+
 // ---------------------------------------------------------------- tips
 
 /**

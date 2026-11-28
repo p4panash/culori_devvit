@@ -15,6 +15,8 @@ import type {
   HideResponse,
   SubscribeResponse,
   FlairResponse,
+  MigrateRequest,
+  MigrateResponse,
   InitResponse,
   PickRequest,
   PickResponse,
@@ -80,6 +82,7 @@ export const api = {
   },
   start: () => call<StartResponse>('/api/run/start', {}),
   pick: (req: PickRequest) => call<PickResponse>('/api/run/pick', req),
+  migrate: (req: MigrateRequest) => call<MigrateResponse>('/api/run/migrate', req),
   board: (tab: BoardTab) =>
     call<BoardResponse>(`/api/leaderboard?tab=${tab}`),
   hide: (hidden: boolean) =>

@@ -8,6 +8,7 @@
  * `?date=YYYY-MM-DD` picks the plate (default: the epoch). Not for
  * production: one fake user, no Redis, nothing persisted.
  */
+import { gzipSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -58,6 +59,9 @@ let crownSpun = true;
 let lbHidden = false;
 /** `?prologue=1` on reset: this player is a first-timer (§9.55). */
 let prologueOn = false;
+/** `?out=1` on reset, or `/harness/login`: logged out until then (M12). */
+let loggedOut = false;
+let migrateCalls = 0;
 /** `?flair=1` on reset: a flair is earned and not yet asked (M10). */
 let flairState: 'none' | 'unasked' | 'on' | 'off' = 'none';
 const flairView = () =>
@@ -208,8 +212,8 @@ const api = (path: string, body: unknown): unknown => {
       plate,
       closesAt: plateClosesAt(plate.date),
       serverNow: Date.now(),
-      user: { userId: 't2_harness', username: 'harness' },
-      run: started ? view() : null,
+      user: loggedOut ? null : { userId: 't2_harness', username: 'harness' },
+      run: !loggedOut && started ? view() : null,
       streak: { current: 3, best: 5 },
       tipsSeen: [],
       played: 42,
@@ -260,6 +264,23 @@ const api = (path: string, body: unknown): unknown => {
     }
     return vote();
   }
+  if (path === '/api/run/migrate') {
+    migrateCalls++;
+    if (!started && typeof body === 'object' && body !== null) {
+      const sent: unknown = Reflect.get(body, 'picks');
+      if (Array.isArray(sent)) {
+        picks = sent.flatMap((p: unknown) =>
+          typeof p === 'object' && p !== null
+            ? [{ choice: Number(Reflect.get(p, 'choice')), ms: Number(Reflect.get(p, 'ms')) }]
+            : []
+        );
+        started = true;
+        return { type: 'migrate', status: 'migrated', run: view() };
+      }
+    }
+    return { type: 'migrate', status: 'kept', run: view() };
+  }
+  if (loggedOut && path.startsWith('/api/run/')) return { type: 'error', message: 'Log in first' };
   if (path === '/api/run/start') {
     started = true;
     return { type: 'start', run: view() };
@@ -354,6 +375,11 @@ createServer((req, res) => {
     res.end('ok');
     return;
   }
+  if (url.pathname === '/harness/login') {
+    loggedOut = false;
+    res.end(String(migrateCalls));
+    return;
+  }
   if (url.pathname === '/harness/reset') {
     const date = url.searchParams.get('date') ?? EPOCH;
     plate = generatePlate(date);
@@ -365,6 +391,8 @@ createServer((req, res) => {
     lbHidden = false;
     prologueOn = url.searchParams.get('prologue') === '1';
     flairState = url.searchParams.get('flair') === '1' ? 'unasked' : 'none';
+    loggedOut = url.searchParams.get('out') === '1';
+    migrateCalls = 0;
     const vs = url.searchParams.get('vote');
     voteStatus = vs === 'locked' || vs === 'none' ? vs : 'open';
     voteMine = null;
@@ -395,6 +423,12 @@ createServer((req, res) => {
         'content-type',
         TYPES[extname(file)] ?? 'application/octet-stream'
       );
+      // Compressed as Reddit serves it, so Lighthouse measures what players get.
+      if (/\bgzip\b/.test(req.headers['accept-encoding'] ?? '') && /\.(js|css|html)$/.test(file)) {
+        res.setHeader('content-encoding', 'gzip');
+        res.end(gzipSync(data));
+        return;
+      }
       res.end(data);
     })
     .catch(() => {

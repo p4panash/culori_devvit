@@ -10,6 +10,8 @@ import type {
   HideResponse,
   SubscribeResponse,
   FlairResponse,
+  MigrateRequest,
+  MigrateResponse,
   ErrorResponse,
   FinishResponse,
   InitResponse,
@@ -24,6 +26,7 @@ import { hintOf, plateForPost } from '../core/posts';
 import {
   RunError,
   finishRun,
+  migrateRun,
   getRun,
   getTipsSeen,
   recordPick,
@@ -66,6 +69,25 @@ const platePost = async (): Promise<{
 const player = (): { userId: string; username: string } | null => {
   const { userId, username } = context;
   return userId === undefined ? null : { userId, username: username ?? userId };
+};
+
+/** `{ startedAt, picks: [{ round, choice, ms, sentAt }] }`, or null. */
+const migrateBody = (body: unknown): MigrateRequest | null => {
+  if (typeof body !== 'object' || body === null) return null;
+  const picks: unknown = Reflect.get(body, 'picks');
+  if (!Array.isArray(picks)) return null;
+  const out: MigrateRequest['picks'] = [];
+  for (const p of picks) {
+    const pick = {
+      round: numberField(p, 'round'),
+      choice: numberField(p, 'choice'),
+      ms: numberField(p, 'ms'),
+      sentAt: numberField(p, 'sentAt'),
+    };
+    if (!Object.values(pick).every(Number.isFinite)) return null;
+    out.push(pick);
+  }
+  return { startedAt: numberField(body, 'startedAt'), picks: out };
 };
 
 const numberField = (body: unknown, name: string): number => {
@@ -208,6 +230,17 @@ api.post('/run/pick', (c) =>
       }
     );
     return c.json<PickResponse>({ type: 'pick', ...result });
+  })
+);
+
+/** A logged-out run on this plate, after login (M12). */
+api.post('/run/migrate', (c) =>
+  withRun(c, async (plate, user) => {
+    const body: unknown = await c.req.json().catch(() => null);
+    const req = migrateBody(body);
+    if (req === null) return fail(c, 400, 'Expected { startedAt, picks }');
+    const result = await migrateRun(plate, user.userId, user.username, Date.now(), req);
+    return c.json<MigrateResponse>({ type: 'migrate', ...result });
   })
 );
 

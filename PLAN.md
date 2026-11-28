@@ -1783,3 +1783,11 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Lighthouse | Mobile, 390×512, inline, against the harness, which now gzips as Reddit does: **performance 95–96** (FCP 2.0 s, LCP 2.6 s, TBT 0), accessibility 92 (the only flag is the viewport's `user-scalable=no`), best practices 96. JS is 112 KB gzipped (84 KB at M5) |
 | Tests | `shareImage.test.ts` (Node's zlib reads the deflate back; the image is 1200×630, under 40 KB, colours as shown, no harmony answers), `migrate.test.ts` (a whole run, a part run, kept, refused) |
 | Yours | The manual pass: iOS app, Android app, mobile web and desktop, both themes, inline and expanded. And a look at a shared r/Culori link once a new plate posts |
+
+### 9.67 Share text without the emoji grid (asked 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Why | The grid of square emoji rounded every colour to one of seven emoji colours; it said little about a colour game. You asked for text instead |
+| Now | The share sheet sends four lines: `Culori · Plate № 6`, `I got 9 of 16 colours in 0:52 · 1,698 points` (plus ` · beat the Sunday boss` on a Sunday win), the day's result line from the card, and `A new plate of colours every day on r/Culori. How many can you see?` (the subreddit the post is in). Reddit puts the post's link first itself |
+| Gone | `squareFor`, `shareGrid`, `MISS_SQUARE`. The clipboard fallback says "Copied your score". The comment under Results is unchanged |

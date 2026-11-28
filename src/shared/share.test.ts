@@ -1,16 +1,7 @@
 import { expect, test } from 'vitest';
-import { MISS_SQUARE, checkMessage, scoreLine, shareComment, shareLines, squareFor } from './share';
+import { checkMessage, scoreLine, shareComment, shareLines } from './share';
+import { resultLine } from './lines';
 import { generatePlate } from './engine/plate';
-
-test('nearest square by hue', () => {
-  expect(squareFor('#D23A3A')).toBe('🟥');
-  expect(squareFor('#E8892B')).toBe('🟧');
-  expect(squareFor('#E9CF4A')).toBe('🟨');
-  expect(squareFor('#4FA65A')).toBe('🟩');
-  expect(squareFor('#3C82D8')).toBe('🟦');
-  expect(squareFor('#8A5CC8')).toBe('🟪');
-  expect(squareFor('#E4E4E2')).toBe('⬜');
-});
 
 test('score line, comment and share sheet', () => {
   const plate = generatePlate('2026-11-26');
@@ -21,10 +12,17 @@ test('score line, comment and share sheet', () => {
   expect(shareComment(plate, run, 'Missed the teal!')).toBe(
     '**2,410** points · **11/16** colours · **1:48**\n\nMissed the teal!'
   );
-  const lines = shareLines(plate, run);
-  expect(lines.slice(0, 2)).toEqual(['Culori · Plate № 4', '2,410 points · 11/16 colours · 1:48']);
-  expect(lines).toHaveLength(6); // title, score line, a 4 × 4 grid
-  expect([...(lines[3] ?? '')][1]).toBe(MISS_SQUARE);
+  expect(shareLines(plate, run, 'Culori')).toEqual([
+    'Culori · Plate № 4',
+    'I got 11 of 16 colours in 1:48 · 2,410 points',
+    resultLine(plate.number, 11, 16),
+    'A new plate of colours every day on r/Culori. How many can you see?',
+  ]);
+  // No emoji squares any more (§9.67).
+  expect(shareLines(plate, run, 'Culori').join('')).not.toMatch(/\p{Extended_Pictographic}/u);
+  const sunday = generatePlate('2026-11-29');
+  const all = { correct: Array.from({ length: 16 }, () => true), score: 4000, lit: 16, ms: 60_000 };
+  expect(shareLines(sunday, all, 'Culori')[1]).toBe('I got 16 of 16 colours in 1:00 · 4,000 points · beat the Sunday boss');
   expect(shareComment(plate, run, 'x')).not.toMatch(/—|streak/);
 });
 

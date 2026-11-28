@@ -116,7 +116,7 @@ export const shareElsewhere = async (title: string, text: string): Promise<boole
     console.info('Share sheet unavailable:', error);
     try {
       await navigator.clipboard.writeText(text);
-      toast('Copied your grid');
+      toast('Copied your score');
       return true;
     } catch {
       return false;

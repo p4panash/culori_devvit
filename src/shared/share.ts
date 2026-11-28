@@ -1,42 +1,15 @@
 /**
- * The share text (PLAN §2.7, §9.28). The reply under Results is the score
- * line, `**2,410** points · **14/16** colours · **1:48**`, then the player's
- * own message if they add one. The share sheet (outside Reddit) adds the
- * sixteen rounds as four rows of four squares (twelve as three on plates
- * before v3): a lit round is the coloured
- * square nearest its answer, a miss is ⬛. Built from the server's stored run
- * for the comment.
+ * The share text (PLAN §2.7, §9.28, §9.67). The reply under Results is the
+ * score line, `**2,410** points · **14/16** colours · **1:48**`, then the
+ * player's own message if they add one. The share sheet (outside Reddit) is
+ * a few lines of plain text: the plate, the score in words, the day's result
+ * line and an invitation. No emoji grid (dropped 28 Nov): squares rounded to
+ * seven emoji colours said little about a colour game. Reddit adds the
+ * post's link itself.
  */
-import { deltaEOK, hexToOklab, type Oklab } from './color/oklab';
+import { resultLine } from './lines';
+import { isBossDay } from './engine/scoring';
 import type { Plate } from './types';
-
-/** Square emoji and the colour each draws as on most platforms. */
-const SQUARES: readonly { emoji: string; hex: string }[] = [
-  { emoji: '🟥', hex: '#DD2E44' },
-  { emoji: '🟧', hex: '#F4900C' },
-  { emoji: '🟨', hex: '#FDCB58' },
-  { emoji: '🟩', hex: '#78B159' },
-  { emoji: '🟦', hex: '#55ACEE' },
-  { emoji: '🟪', hex: '#AA8ED6' },
-  { emoji: '🟫', hex: '#C1694F' },
-  { emoji: '⬜', hex: '#E6E7E8' },
-];
-export const MISS_SQUARE = '⬛';
-
-const LABS = SQUARES.map((s) => ({ emoji: s.emoji, lab: hexToOklab(s.hex) }));
-
-/** Lightness counts half: hue and chroma decide which square reads closest. */
-const distance = (x: Oklab, y: Oklab): number =>
-  deltaEOK({ ...x, l: x.l * 0.5 }, { ...y, l: y.l * 0.5 });
-
-export const squareFor = (hex: string): string => {
-  const lab = hexToOklab(hex);
-  let best = LABS[0];
-  for (const s of LABS) {
-    if (best === undefined || distance(lab, s.lab) < distance(lab, best.lab)) best = s;
-  }
-  return best?.emoji ?? MISS_SQUARE;
-};
 
 export type ShareRun = {
   /** Per round, in order: answered right or not. */
@@ -56,15 +29,6 @@ const clock = (ms: number): string => {
 export const plateName = (plate: Plate): string =>
   plate.number >= 1 ? `Plate № ${plate.number}` : 'Rehearsal plate';
 
-export const shareGrid = (plate: Plate, correct: readonly boolean[]): string[] => {
-  const cells = plate.rounds.map((r, i) =>
-    correct[i] === true ? squareFor(r.choices[r.answer]?.hex ?? '#000000') : MISS_SQUARE
-  );
-  const rows: string[] = [];
-  for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4).join(''));
-  return rows;
-};
-
 /** Points, colours hit and the time: `2,410 points`, `14/16 colours`, `1:48`. */
 export const scoreParts = (plate: Plate, run: ShareRun): [string, string, string] => [
   `${fmt(run.score)} points`,
@@ -75,12 +39,27 @@ export const scoreParts = (plate: Plate, run: ShareRun): [string, string, string
 export const scoreLine = (plate: Plate, run: ShareRun): string =>
   scoreParts(plate, run).join(' · ');
 
-/** For the share sheet, outside Reddit: the plate, the score line, the grid. */
-export const shareLines = (plate: Plate, run: ShareRun): string[] => [
-  `Culori · ${plateName(plate)}`,
-  scoreLine(plate, run),
-  ...shareGrid(plate, run.correct),
-];
+/**
+ * For the share sheet, outside Reddit:
+ *
+ *     Culori · Plate № 6
+ *     I got 9 of 16 colours in 0:52 · 1,698 points
+ *     Not many windows. The view is still nice.
+ *     A new plate of colours every day on r/Culori. How many can you see?
+ *
+ * On a Sunday, a beaten boss is part of the score line.
+ */
+export const shareLines = (plate: Plate, run: ShareRun, subredditName: string): string[] => {
+  const total = plate.rounds.length;
+  const boss = isBossDay(plate) && run.correct[total - 1] === true ? ' · beat the Sunday boss' : '';
+  const where = subredditName === '' ? 'on Reddit' : `on r/${subredditName}`;
+  return [
+    `Culori · ${plateName(plate)}`,
+    `I got ${run.lit} of ${total} colours in ${clock(run.ms)} · ${fmt(run.score)} points${boss}`,
+    resultLine(plate.number, run.lit, total),
+    `A new plate of colours every day ${where}. How many can you see?`,
+  ];
+};
 
 /** The reply under Results: the score line in bold, then the player's message. */
 export const shareComment = (plate: Plate, run: ShareRun, message: string): string => {

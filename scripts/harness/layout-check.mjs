@@ -265,6 +265,18 @@ for (const size of SIZES) {
         // The tray stays inside the post (three rows at 512 px).
         const trayCut = await page.$eval('.tray-result', (el) => el.scrollHeight > el.clientHeight + 1);
         if (trayCut) failures.push(`${tag} result: the tray's buttons run past it`);
+        // Beside a wide card the Leaderboard and Comment your score share a
+        // row: their centres line up (§9.78).
+        if (size.w >= 600) {
+          const mid = (sel) =>
+            page.$eval(sel, (el) => {
+              const r = el.getBoundingClientRect();
+              return r.top + r.height / 2;
+            });
+          const [a, b] = [await mid('.stage-result .standing'), await mid('.tray-result .act-row')];
+          if (Math.abs(a - b) > 1)
+            failures.push(`${tag} result: Leaderboard (${a.toFixed(1)}) and Comment your score (${b.toFixed(1)}) are not level`);
+        }
         // Nothing on the card runs past its edge (a long Leaderboard pill was
         // cut off on desktop, 28 Nov), nor past its top or bottom ("Next
         // plate in" went under the three-row tray at 288×512, §9.74).

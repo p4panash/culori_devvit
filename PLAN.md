@@ -1868,3 +1868,24 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 | Result line | Gone, whatever the score ("Quiet night. The wheel will still be here tomorrow." and the rest). `shared/lines.ts` and its test are deleted; nothing else used them. The Leaderboard row keeps a 10 px gap under the score line instead |
 | Tray spacing | Comment your score sits 16 px under the Name / Vote row (8 px more than between the others), in every layout |
 | Phone (full screen) | The tray is taller, `max(28cqh, 200px)` (was 26cqh), and the facade smaller, `min(34cqw, 136px)` (was 42cqw / 168 px). 200 px keeps the naming wheel above 100 px at 320×568 (216 px made it 96 px) |
+
+### 9.76 The result screen, balanced (decided 28 Nov 2026)
+
+You asked for more space under the score row and before Comment your score, and for a pass to make the screen more symmetrical and polished on desktop, mobile inline and full screen.
+
+| Item | Decision / Now |
+|---|---|
+| Card | Three blocks on one spacing scale, 22 px apart (12 px in short stacked posts): **score** (windows, numeral, one row with lit/time, streak and the Sunday glyph, which no longer takes a line of its own), **social** (Leaderboard and, when unasked, the flair offer), **footer** (one quiet line: "0% got the finale · Next plate in …", wrapping only when it must) |
+| Symmetry | The Leaderboard pill is as wide as the tray's buttons (up to 360 px, 44 px tall). Beside a wide card the two halves mirror: the same width blocks, both centred on the same line |
+| Tray | 10 px between buttons, 24 px before Comment your score. Stacked under the card the tray is as tall as its buttons (no empty band above Free play on a tall phone) and the card takes the rest, its blocks centred in it |
+| Short posts | At 512 px tall a panel opened in the card's place (naming, the vote, the board) hides Free play while it is open, so the naming wheel keeps its 100 px |
+| Follow-up (§9.77) | The Leaderboard block sits 12 px further under the score block (34 px in all; 18 px in short stacked posts), and the pill's avatars grow from 22 to 28 px (overlap 8 px). Below 300 px they still drop so the pill keeps to one line |
+
+### 9.78 Desktop: the Leaderboard level with Comment your score (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Ask | Beside a wide card, line the Leaderboard up with the Comment your score row while keeping the spaces between the buttons |
+| How | From 600 px wide the result screen's two halves share one grid of rows (CSS `subgrid`): row 2 holds the score block and the buttons above (both sitting on the row's floor), row 3 the Leaderboard and Comment your score with share, row 4 the footer. Spaces are unchanged: 34 px under the score block, 10 px between buttons, 24 px before Comment your score. The card's markup is now score block, Leaderboard, then a footer block (flair offer and the countdown line); the tray's is a top block (Free play, Name, Vote) then the main row (Comment, or Log in when logged out) |
+| Catch | The card was a size container (`container: stage / size`), and containment lays it out on its own, which silently turns subgrid off (the first try shipped to the playtest misaligned by 15–27 px). On the wide result card the container is dropped, and its `cqw` sizes, now the whole post's, are halved to keep the windows and the numeral as they were |
+| Check | At 700 and 880 px the layout check measures both centres and fails if they differ by more than 1 px |

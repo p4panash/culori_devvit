@@ -21,7 +21,14 @@ import { askLogin, openPermalink } from '../state/devvit';
 import { THEMES } from '../../shared/themes';
 import { journeyTap } from '../state/journeys';
 import type { Info } from '../state/useGame';
-import { Avatar, ChevronIcon, CrownIcon, FreeIcon, ShapeGlyph, ShareIcon } from './bits';
+import {
+  Avatar,
+  ChevronIcon,
+  CrownIcon,
+  FreeIcon,
+  ShapeGlyph,
+  ShareIcon,
+} from './bits';
 import { Naming } from './Naming';
 import { commentScore, shareScore } from './commentScore';
 import { SCORING } from '../../shared/config';
@@ -68,7 +75,9 @@ const rankText = (b: BoardResponse, loggedIn: boolean): string => {
 };
 
 /** The vote line's dots: the first colour of the first four themes. */
-const VOTE_DOTS: readonly string[] = THEMES.slice(0, 4).flatMap((t) => (t.colours[0] === undefined ? [] : [t.colours[0].hex]));
+const VOTE_DOTS: readonly string[] = THEMES.slice(0, 4).flatMap((t) =>
+  t.colours[0] === undefined ? [] : [t.colours[0].hex]
+);
 
 const finaleText = (b: BoardResponse): string | null => {
   const fin = b.finale;
@@ -140,7 +149,6 @@ export const ResultCard = ({
   }, [loggedIn, synced, onFlair]);
   const offer = info.flair?.state === 'unasked' ? info.flair : null;
 
-
   const openVote = () => {
     if (!loggedIn) {
       askLogin();
@@ -180,40 +188,49 @@ export const ResultCard = ({
 
   const card = (
     <section className="stage stage-result">
-      <div
-        className="windows"
-        role="img"
-        aria-label={`${run.lit} of ${total} lit`}
-        style={{ '--rows': Math.ceil(total / 4) }}
-      >
-        {run.results.map((res, i) => (
-          <span
-            key={i}
-            className="win"
-            data-lit={res.correct ? '1' : '0'}
-            style={{ '--c': answerHex(plate, i), '--i': i }}
-          />
-        ))}
+      <div className="res-hero">
+        <div
+          className="windows"
+          role="img"
+          aria-label={`${run.lit} of ${total} lit`}
+          style={{ '--rows': Math.ceil(total / 4) }}
+        >
+          {run.results.map((res, i) => (
+            <span
+              key={i}
+              className="win"
+              data-lit={res.correct ? '1' : '0'}
+              style={{ '--c': answerHex(plate, i), '--i': i }}
+            />
+          ))}
+        </div>
+        <div className="sticker">
+          <span className="big">{fmt(run.score)}</span>
+          {/* One row: lit and time, streak, and on a Sunday its glyph (§9.76). */}
+          <span className="sub">
+            <span className="sub-lit">
+              {run.lit}/{total} in {clockText(run.ms)}
+            </span>
+            {streak === null ? null : (
+              <span className="sub-streak">Streak {streak}</span>
+            )}
+            {boss && finaleLit ? (
+              <span className="sub-trophy" style={{ '--c': plate.featured }}>
+                <ShapeGlyph shape={plate.shape} size={18} />
+                Sunday plate +{SCORING.bossBonus}
+              </span>
+            ) : boss && !finaleLit ? (
+              <span
+                className="sub-trophy is-empty"
+                aria-label="Sunday plate missed"
+              >
+                <ShapeGlyph shape={plate.shape} size={18} />
+              </span>
+            ) : null}
+          </span>
+        </div>
       </div>
-      <div className="sticker">
-        <span className="big">{fmt(run.score)}</span>
-        <span className="sub">
-          <span className="sub-lit">
-            {run.lit}/{total} in {clockText(run.ms)}
-          </span>
-          {streak === null ? null : <span className="sub-streak">Streak {streak}</span>}
-        </span>
-        {boss && finaleLit ? (
-          <span className="sub-trophy" style={{ '--c': plate.featured }}>
-            <ShapeGlyph shape={plate.shape} size={20} />
-            Sunday plate +{SCORING.bossBonus}
-          </span>
-        ) : boss && !finaleLit ? (
-          <span className="sub-trophy is-empty" aria-label="Sunday plate missed">
-            <ShapeGlyph shape={plate.shape} size={20} />
-          </span>
-        ) : null}
-      </div>
+      {/* The anchor row: beside a wide card it lines up with Comment your score (§9.78). */}
       <button
         className="standing"
         type="button"
@@ -222,39 +239,61 @@ export const ResultCard = ({
       >
         <span className="avatars">
           {top.map((p) => (
-            <Avatar key={`${p.rank}:${p.name}`} p={p} className="av" initial={false} />
+            <Avatar
+              key={`${p.rank}:${p.name}`}
+              p={p}
+              className="av"
+              initial={false}
+            />
           ))}
         </span>
         <span className="standing-t">
           <b>Leaderboard</b>
-          {late ? ' · Late, not ranked' : today === null ? null : ` · ${rankText(today, loggedIn)}`}
+          {late
+            ? ' · Late, not ranked'
+            : today === null
+              ? null
+              : ` · ${rankText(today, loggedIn)}`}
         </span>
         <ChevronIcon />
       </button>
-      {offer !== null ? (
-        // Asked once, in the finale line's place, until answered (M10).
-        <button
-          className="flair-line"
-          type="button"
-          onClick={() => {
-            if (sideOpen) onCloseSide();
-            setNaming(false);
-            setVoting(false);
-            setFlairing(true);
-          }}
-        >
-          <FlairChip flair={offer} />
-          <span className="flair-ask">
-            Wear it<span className="flair-ask-long"> as flair</span>
+      <div className="res-foot">
+        {offer !== null ? (
+          // Asked once, in the finale line's place, until answered (M10).
+          <button
+            className="flair-line"
+            type="button"
+            onClick={() => {
+              if (sideOpen) onCloseSide();
+              setNaming(false);
+              setVoting(false);
+              setFlairing(true);
+            }}
+          >
+            <FlairChip flair={offer} />
+            <span className="flair-ask">
+              Wear it<span className="flair-ask-long"> as flair</span>
+            </span>
+            <ChevronIcon />
+          </button>
+        ) : null}
+        {/* The footer: one quiet line, the finale's share and the countdown (§9.76). */}
+        <p className="res-meta">
+          {offer !== null || finale === null ? null : (
+            <>
+              <span className="finale">{finale}</span>
+              <span className="res-dot" aria-hidden="true">
+                ·
+              </span>
+            </>
+          )}
+          <span className="countdown" aria-label="Time to the next plate">
+            {left > 0
+              ? `Next plate in ${countdownText(left)}`
+              : 'The next plate is up'}
           </span>
-          <ChevronIcon />
-        </button>
-      ) : finale === null ? null : (
-        <p className="finale">{finale}</p>
-      )}
-      <p className="countdown" aria-label="Time to the next plate">
-        {left > 0 ? `Next plate in ${countdownText(left)}` : 'The next plate is up'}
-      </p>
+        </p>
+      </div>
     </section>
   );
 
@@ -271,7 +310,11 @@ export const ResultCard = ({
           onClose={() => setFlairing(false)}
         />
       ) : voting && vote !== null ? (
-        <Vote monday={vote.monday} loggedIn={loggedIn} onClose={() => setVoting(false)} />
+        <Vote
+          monday={vote.monday}
+          loggedIn={loggedIn}
+          onClose={() => setVoting(false)}
+        />
       ) : naming && info.user !== null ? (
         <Naming
           username={info.user.username}
@@ -281,47 +324,60 @@ export const ResultCard = ({
       ) : (
         card
       )}
-      <section className="tray tray-result">
+      {/* With a panel in the card's place, short posts drop Free play to give it room (§9.76). */}
+      <section
+        className={`tray tray-result${sideOpen || naming || voting || flairing ? ' has-panel' : ''}`}
+      >
         {loggedIn ? (
           <div className="actions">
-            {freeButton}
-            <div className="act-pair" data-n={vote === null ? 1 : 2}>
-              <button
-                className="act act-name"
-                type="button"
-                onClick={() => {
-                  journeyTap('names_open');
-                  if (sideOpen) onCloseSide();
-                  setVoting(false);
-                  setFlairing(false);
-                  setNaming(true);
-                }}
-              >
-                <CrownIcon className="act-crown" />
-                <span className="ct-long">Name a colour, win a crown</span>
-                <span className="ct-short" aria-hidden="true">
-                  Name it, win a crown
-                </span>
-                <span className="pair-short" aria-hidden="true">
-                  Name a colour
-                </span>
-              </button>
-              {vote === null ? null : (
-                // Thursday to Sunday, for every finisher whatever the score (§9.61, §9.62, §9.73).
-                <button className="act act-vote" type="button" onClick={openVote}>
-                  <span className="vote-dots" aria-hidden="true">
-                    {VOTE_DOTS.map((hex) => (
-                      <i key={hex} style={{ background: hex }} />
-                    ))}
-                  </span>
-                  <span className="pair-long">
-                    {vote.status === 'locked' ? "See next week's colours" : "Vote next week's colours"}
+            <div className="act-top">
+              {freeButton}
+              <div className="act-pair" data-n={vote === null ? 1 : 2}>
+                <button
+                  className="act act-name"
+                  type="button"
+                  onClick={() => {
+                    journeyTap('names_open');
+                    if (sideOpen) onCloseSide();
+                    setVoting(false);
+                    setFlairing(false);
+                    setNaming(true);
+                  }}
+                >
+                  <CrownIcon className="act-crown" />
+                  <span className="ct-long">Name a colour, win a crown</span>
+                  <span className="ct-short" aria-hidden="true">
+                    Name it, win a crown
                   </span>
                   <span className="pair-short" aria-hidden="true">
-                    {vote.status === 'locked' ? 'Next week' : 'Vote next week'}
+                    Name a colour
                   </span>
                 </button>
-              )}
+                {vote === null ? null : (
+                  // Thursday to Sunday, for every finisher whatever the score (§9.61, §9.62, §9.73).
+                  <button
+                    className="act act-vote"
+                    type="button"
+                    onClick={openVote}
+                  >
+                    <span className="vote-dots" aria-hidden="true">
+                      {VOTE_DOTS.map((hex) => (
+                        <i key={hex} style={{ background: hex }} />
+                      ))}
+                    </span>
+                    <span className="pair-long">
+                      {vote.status === 'locked'
+                        ? "See next week's colours"
+                        : "Vote next week's colours"}
+                    </span>
+                    <span className="pair-short" aria-hidden="true">
+                      {vote.status === 'locked'
+                        ? 'Next week'
+                        : 'Vote next week'}
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
             {/* Comment your score last, at the bottom of the tray (§9.74). */}
             <div className="act-row">
@@ -331,7 +387,9 @@ export const ResultCard = ({
                 disabled={busy}
                 onClick={(e) => void comment(e.nativeEvent)}
               >
-                {info.shared === null ? 'Comment your score' : 'See your comment'}
+                {info.shared === null
+                  ? 'Comment your score'
+                  : 'See your comment'}
               </button>
               <button
                 className="act act-icon"
@@ -350,8 +408,12 @@ export const ResultCard = ({
           </div>
         ) : (
           <div className="actions actions-one">
-            {freeButton}
-            <button className="act act-primary" type="button" onClick={askLogin}>
+            <div className="act-top">{freeButton}</div>
+            <button
+              className="act act-primary act-anchor"
+              type="button"
+              onClick={askLogin}
+            >
               Log in to keep your streak
             </button>
           </div>

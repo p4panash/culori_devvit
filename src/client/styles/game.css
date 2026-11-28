@@ -890,17 +890,31 @@ button:focus-visible {
      side (§9.31, §9.32, §9.73). */
   --tray-h: 164px;
 }
-.app[data-mode='expanded'][data-screen='done'] {
-  /* Three rows and the gap before Comment your score, with room (§9.75). */
-  --tray-h: max(28cqh, 200px);
+/* Stacked, the result tray is as tall as its buttons (§9.76): no empty band
+   above Free play, and the card takes the rest. */
+@container app (max-width: 599px) {
+  .app[data-screen='done'] .body-result {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  @media (max-height: 600px) {
+    .tray-result.has-panel .act-free {
+      display: none;
+    }
+  }
+  .app[data-screen='done'] .tray-result {
+    padding-block: 14px 16px;
+  }
 }
 .stage-result {
   /* One column as wide as the card, not as its widest line: long lines
-     (the Leaderboard pill, the flair offer) shrink instead of being cut. */
+     (the Leaderboard pill, the flair offer) shrink instead of being cut.
+     Three blocks on one spacing scale (§9.76): the score (windows, numeral,
+     its row), the social block (Leaderboard, flair offer), the footer. */
+  --res-gap: 22px;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   align-content: center;
-  gap: 8px;
+  gap: var(--res-gap);
   padding: var(--pad);
   text-align: center;
 }
@@ -929,7 +943,7 @@ button:focus-visible {
 @media (max-height: 600px) {
   @container app (max-width: 599px) {
     .stage-result {
-      gap: 5px;
+      --res-gap: 12px;
       padding-block: 8px;
     }
     .windows {
@@ -954,10 +968,16 @@ button:focus-visible {
   box-shadow: none;
   animation-name: win-dark;
 }
+/* The score block: the windows, then the numeral and its row. */
+.res-hero {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
 .sticker {
   display: grid;
   justify-items: center;
-  gap: 2px;
+  gap: 4px;
   animation: sticker-in 360ms cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
   animation-delay: 920ms;
 }
@@ -971,7 +991,11 @@ button:focus-visible {
 }
 .sub {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 12px;
+  row-gap: 2px;
   margin: 0;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1020,10 +1044,11 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  /* Room under the score line, now the result line is gone (§9.75). */
-  margin-top: 10px;
-  padding: 0 12px 0 10px;
+  /* As wide as the tray's buttons, so the two halves mirror (§9.76). */
+  box-sizing: border-box;
+  width: min(100%, 360px);
+  min-height: 44px;
+  padding: 0 14px 0 10px;
   border: 1px solid var(--hairline);
   border-radius: 20px;
   background: none;
@@ -1042,8 +1067,39 @@ button:focus-visible {
 .standing:disabled {
   cursor: default;
 }
-.standing {
-  max-width: 100%;
+/* More room under the score block than between the others (§9.77). */
+.stage-result .standing {
+  margin-top: 12px;
+}
+@media (max-height: 600px) {
+  @container app (max-width: 599px) {
+    .stage-result .standing {
+      margin-top: 6px;
+    }
+  }
+}
+/* Under the Leaderboard: the flair offer when unasked, then the footer. */
+.res-foot {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+}
+/* The footer line: the finale's share and the countdown. */
+.res-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 6px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.res-meta .finale,
+.res-meta .countdown {
+  margin: 0;
+  white-space: nowrap;
 }
 .standing-t {
   min-width: 0;
@@ -1063,15 +1119,16 @@ button:focus-visible {
 .av {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  /* A tad larger in the 44 px Leaderboard pill (§9.77). */
+  width: 28px;
+  height: 28px;
   overflow: hidden;
   border-radius: 50%;
   background: var(--c);
   box-shadow: 0 0 0 2px var(--ground-stage);
 }
 .av + .av {
-  margin-left: -6px;
+  margin-left: -8px;
 }
 .av img,
 .lb-av img {
@@ -1088,7 +1145,7 @@ button:focus-visible {
    colour. Labels never wrap (§9.31). */
 .actions {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   max-width: 360px;
 }
@@ -1134,8 +1191,78 @@ button:focus-visible {
   }
 }
 /* Comment your score sits apart from the rows above it (§9.75). */
-.tray-result .act-pair + .act-row {
-  margin-top: 8px;
+/* Free play, Name a colour and Vote: the rows above the main action. */
+.act-top {
+  display: grid;
+  gap: 10px;
+}
+.tray-result .act-top + .act-row,
+.tray-result .act-top + .act-anchor {
+  /* 24 px in all: the main action stands apart (§9.75, §9.76). */
+  margin-top: 14px;
+}
+/* Beside a wide card the two halves share their rows (§9.78): the score
+   block and the buttons above in one row, the Leaderboard and Comment your
+   score in the next, the footer under. The spaces stay as stacked: 34 px
+   under the score block, 10 px between buttons, 24 px before the main one. */
+@container app (min-width: 600px) {
+  .body-result {
+    grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  }
+  .body-result > * {
+    grid-row: 1 / -1;
+  }
+  .stage-result,
+  .tray-result {
+    grid-template-rows: subgrid;
+    align-content: normal;
+    gap: 0;
+  }
+  /* A size container is laid out on its own, which turns subgrid off:
+     nothing on the result card needs the stage's container here. */
+  .stage-result {
+    container-type: normal;
+  }
+  /* Its cqw are now the whole post's, twice the card's: halved to keep
+     the sizes they had (24cqw and 17cqw of the card). */
+  .stage-result .windows {
+    width: min(12cqw, 128px);
+  }
+  .stage-result .big {
+    font-size: clamp(48px, 8.5cqw, 96px);
+  }
+  .stage-result .res-hero {
+    grid-row: 2;
+    align-self: end;
+    margin-bottom: 34px;
+  }
+  .stage-result .standing {
+    grid-row: 3;
+    align-self: center;
+    margin-top: 0;
+  }
+  .stage-result .res-foot {
+    grid-row: 4;
+    align-self: start;
+    margin-top: 22px;
+  }
+  .tray-result .actions {
+    grid-row: 2 / 5;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    align-self: stretch;
+  }
+  .tray-result .act-top {
+    grid-row: 1;
+    align-self: end;
+    margin-bottom: 24px;
+  }
+  .tray-result .act-top + .act-row,
+  .tray-result .act-top + .act-anchor {
+    grid-row: 2;
+    align-self: center;
+    margin-top: 0;
+  }
 }
 .act-pair[data-n='2'] .act {
   gap: 6px;
@@ -1209,16 +1336,13 @@ button:focus-visible {
   text-underline-offset: 4px;
 }
 .finale {
-  margin: -2px 0 0;
+  margin: 0;
   color: var(--ink-2);
   font-size: 14px;
   font-weight: 600;
 }
-.finale + .countdown {
-  margin-top: -8px;
-}
 .countdown {
-  margin: -4px 0 0;
+  margin: 0;
   color: var(--ink-2);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -2088,7 +2212,7 @@ button:focus-visible {
   gap: 8px;
   min-height: 36px;
   max-width: 100%;
-  margin: -6px 0 -4px;
+  margin: 0;
   padding: 0 6px;
   border: 0;
   background: none;

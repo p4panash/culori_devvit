@@ -13,7 +13,6 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { BoardResponse, RunView } from '../../shared/api';
-import { resultLine } from '../../shared/lines';
 import type { RunState } from '../../shared/engine/runReducer';
 import { isBossDay } from '../../shared/engine/scoring';
 import type { Plate } from '../../shared/types';
@@ -215,7 +214,6 @@ export const ResultCard = ({
           </span>
         ) : null}
       </div>
-      <p className="line">{resultLine(plate.number, run.lit, total)}</p>
       <button
         className="standing"
         type="button"

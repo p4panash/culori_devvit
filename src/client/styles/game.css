@@ -891,7 +891,8 @@ button:focus-visible {
   --tray-h: 164px;
 }
 .app[data-mode='expanded'][data-screen='done'] {
-  --tray-h: 26cqh;
+  /* Three rows and the gap before Comment your score, with room (§9.75). */
+  --tray-h: max(28cqh, 200px);
 }
 .stage-result {
   /* One column as wide as the card, not as its widest line: long lines
@@ -914,7 +915,7 @@ button:focus-visible {
   background: var(--mullion);
 }
 .app[data-mode='expanded'] .windows {
-  width: min(42cqw, 168px);
+  width: min(34cqw, 136px);
   gap: 4px;
   padding: 4px;
 }
@@ -1012,12 +1013,6 @@ button:focus-visible {
   text-align: center;
   text-wrap: balance;
 }
-.line {
-  max-width: 30ch;
-  margin: 0;
-  font-size: clamp(15px, 4.2cqw, 17px);
-  text-wrap: balance;
-}
 /* The Leaderboard row (§9.32): a hairline pill with the top three, your
    rank and a chevron. */
 .standing {
@@ -1026,7 +1021,8 @@ button:focus-visible {
   justify-content: center;
   gap: 8px;
   min-height: 40px;
-  margin-top: 2px;
+  /* Room under the score line, now the result line is gone (§9.75). */
+  margin-top: 10px;
   padding: 0 12px 0 10px;
   border: 1px solid var(--hairline);
   border-radius: 20px;
@@ -1136,6 +1132,10 @@ button:focus-visible {
   .act-pair[data-n='2'] .pair-short {
     display: none;
   }
+}
+/* Comment your score sits apart from the rows above it (§9.75). */
+.tray-result .act-pair + .act-row {
+  margin-top: 8px;
 }
 .act-pair[data-n='2'] .act {
   gap: 6px;

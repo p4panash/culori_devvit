@@ -1860,3 +1860,11 @@ You approved the mock as it was, chose to give the vote pin slot 2 from Thursday
 |---|---|
 | Order | Seen on desktop, you preferred the main action last: the tray now reads Free play, Name a colour (and Vote next week's colours), then **Comment your score** with the share icon at the bottom. Stacked under a narrow card it is the same order: Free play, Name + Vote side by side, Comment + share. Logged out: Free play, then Log in |
 | Fit | With three tray rows, a Sunday result at 288×512 pushed "Next plate in …" under the tray. In a short post (≤ 600 px tall) with the card stacked, the facade shrinks to 76 px, the numeral to at most 72 px and the card's spacing tightens. The layout check now also fails when anything on the card runs past its top or bottom |
+
+### 9.75 The result card loses its line; more room in the tray (decided 28 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Result line | Gone, whatever the score ("Quiet night. The wheel will still be here tomorrow." and the rest). `shared/lines.ts` and its test are deleted; nothing else used them. The Leaderboard row keeps a 10 px gap under the score line instead |
+| Tray spacing | Comment your score sits 16 px under the Name / Vote row (8 px more than between the others), in every layout |
+| Phone (full screen) | The tray is taller, `max(28cqh, 200px)` (was 26cqh), and the facade smaller, `min(34cqw, 136px)` (was 42cqw / 168 px). 200 px keeps the naming wheel above 100 px at 320×568 (216 px made it 96 px) |

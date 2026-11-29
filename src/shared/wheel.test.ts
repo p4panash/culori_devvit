@@ -103,7 +103,8 @@ describe('fog', () => {
         for (const c of r.choices) expect(fogOpacity(c.h, r.socket, half)).toBeLessThan(1);
       }
     }
-  });
+    // 21 plates take about 20 s; CI runners can pass 30 (timed out on #11).
+  }, 90_000);
 
   it('fades to nothing at the socket', () => {
     expect(fogOpacity(100, 100, 50)).toBe(0);

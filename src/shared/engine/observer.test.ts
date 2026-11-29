@@ -61,13 +61,16 @@ describe('simulated observer', () => {
     expect(at(0.04)).toBeLessThan(at(0.08));
   });
 
-  it('harmony success falls as the scaffold hides more of the ring', () => {
+  it('harmony success falls as the scaffold hides more of the ring, then holds from S2', () => {
     const ring = { l: 0.72, c: 0.12 };
     const chips = [200, 170, 230, 260].map((h) => oklchToOklab({ ...ring, h }));
     const at = (s: 0 | 1 | 2 | 3 | 4): number =>
       simulateHarmony(ring, 200, chips, 0, s, 4000, createRng('h'));
     expect(at(0)).toBeGreaterThan(at(1));
     expect(at(1)).toBeGreaterThan(at(2));
-    expect(at(2)).toBeGreaterThan(at(4));
+    // S3 and S4 draw the whole shape like S2 (§9.69, §9.70), so the default
+    // player reads them alike until the Sunday refit says otherwise (§9.80).
+    expect(at(3)).toBe(at(2));
+    expect(at(4)).toBe(at(2));
   });
 });

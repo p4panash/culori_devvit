@@ -111,6 +111,12 @@ export type Plate = {
    * Thursday of a themed week. Absent means the full mixed pool.
    */
   theme?: string;
+  /**
+   * The simulated player it was built with, when the Sunday lock has refitted
+   * it away from `DEFAULT_OBSERVER` (§9.80). Absent: the default. The
+   * validator replays with it.
+   */
+  observer?: { colourRms: number; angleSigma: number[] };
   seed: string;
   attempt: number;
   chipCount: number;

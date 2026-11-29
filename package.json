@@ -21,6 +21,7 @@
     "harness": "node --import ./scripts/ts-resolve.mjs scripts/harness/server.ts",
     "layout:check": "node scripts/harness/layout-check.mjs",
     "cvd:report": "node --import ./scripts/ts-resolve.mjs scripts/cvd-report.ts",
+    "calib:compare": "node --import ./scripts/ts-resolve.mjs scripts/calib-compare.ts",
     "panel:check": "node scripts/harness/panel-check.mjs"
   },
   "engines": {

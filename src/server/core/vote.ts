@@ -20,6 +20,9 @@
  * schedules `palette-work` to carry on, and the hourly watchdog picks up any
  * chain that broke. Every step is idempotent.
  */
+import { currentObserver, refitForWeek, sameObserver } from './calibrate';
+import type { ObserverNoise } from '../../shared/config';
+import type { Plate } from '../../shared/types';
 import { redis, scheduler } from '@devvit/web/server';
 import type { VoteLink, VoteResponse, VoteStatus } from '../../shared/api';
 import { GENERATOR_VERSION, THEMED_WEEKDAYS, VOTE_CANDIDATES } from '../../shared/config';
@@ -232,6 +235,7 @@ type Step = 'done' | 'more';
 export const dryRunStep = async (r: VoteRecord, stop: () => boolean): Promise<Step> => {
   if (r.status !== 'dryrun') return 'done';
   const pool = await readPool(r.poolVersion);
+  const observer = await currentObserver();
   let progressed = false;
   for (;;) {
     if (progressed && stop()) {
@@ -261,7 +265,7 @@ export const dryRunStep = async (r: VoteRecord, stop: () => boolean): Promise<St
       continue;
     }
     // A theme taken out of `themes.ts` throws: it fails, like one that can't build.
-    const step: GenerateStep = themeById(c.id) === undefined ? { kind: 'failed' } : generateFrom(date, { theme: c.id, pool }, c.attempt, stop);
+    const step: GenerateStep = themeById(c.id) === undefined ? { kind: 'failed' } : generateFrom(date, { theme: c.id, pool, observer }, c.attempt, stop);
     if (step.kind === 'paused') {
       c.attempt = step.next;
     } else if (step.kind === 'failed') {
@@ -405,10 +409,11 @@ export const voteView = async (monday: string, userId: string | null): Promise<V
 // ---------------------------------------------------------------- lock
 
 /** Was the stored plate built with what the config now asks of its day? */
-const matches = (plate: { date: string; theme?: string; poolVersion?: number; generatorVersion: number }, c: WeekConfig): boolean =>
+const matches = (plate: Plate, c: WeekConfig, observer: ObserverNoise): boolean =>
   (plate.theme ?? null) === themeOn(c, plate.date) &&
   (plate.poolVersion ?? 0) === c.poolVersion &&
-  plate.generatorVersion === GENERATOR_VERSION;
+  plate.generatorVersion === GENERATOR_VERSION &&
+  sameObserver(plate, observer);
 
 const advance = (c: WeekConfig): void => {
   const date = c.cursor?.date;
@@ -427,6 +432,9 @@ export const lockStep = async (monday: string, nowMs: number, stop: () => boolea
   const r = await getVote(monday);
   let config = await getWeekConfig(monday);
   if (config === null || config.source === 'test') {
+    // The calibration step (§2.5, §9.80): refit the simulated player from
+    // last week's answers before this week is built. Once per week.
+    await refitForWeek(monday, nowMs);
     const { choice, voted } = pickWinner(r, await readTally(monday));
     const recent = r?.recent ?? (await getWeekConfig(addDays(monday, -7)))?.themes ?? [];
     config = {
@@ -451,6 +459,7 @@ export const lockStep = async (monday: string, nowMs: number, stop: () => boolea
   }
   let progressed = false;
   const pool = await readPool(config.poolVersion);
+  const observer = await currentObserver();
   while (config.cursor !== null) {
     if (progressed && stop()) {
       await setWeekConfig(config);
@@ -464,7 +473,7 @@ export const lockStep = async (monday: string, nowMs: number, stop: () => boolea
       continue;
     }
     const stored = await getPlateForDate(date);
-    if (stored !== null && attempt === 0 && !fallback && matches(stored, config)) {
+    if (stored !== null && attempt === 0 && !fallback && matches(stored, config, observer)) {
       advance(config);
       continue;
     }
@@ -477,7 +486,7 @@ export const lockStep = async (monday: string, nowMs: number, stop: () => boolea
       }
     }
     const theme = fallback ? null : themeOn(config, date);
-    const step = generateFrom(date, { theme, pool }, attempt, stop);
+    const step = generateFrom(date, { theme, pool, observer }, attempt, stop);
     if (step.kind === 'paused') {
       config.cursor = { date, attempt: step.next, fallback };
     } else if (step.kind === 'plate') {

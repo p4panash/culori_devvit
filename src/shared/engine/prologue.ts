@@ -21,7 +21,9 @@ const TRIES = 10;
 export const prologueRounds = (plate: Plate): Round[] | null => {
   const palette = PALETTES[plate.palette] ?? PALETTES[DEFAULT_PALETTE];
   if (palette === undefined) return null;
-  const used: string[] = [];
+  // Never one of the plate's own answers: the warm-up gives nothing away.
+  const plateAnswers = plate.rounds.flatMap((r) => (r.choices[r.answer]?.hex ?? []));
+  const used: string[] = [...plateAnswers];
   let first = null;
   let second = null;
   let third = null;
@@ -29,9 +31,9 @@ export const prologueRounds = (plate: Plate): Round[] | null => {
     const seed = `prologue:${plate.date}:${t}`;
     const rng = createRng(seed);
     first ??= generateMatchRound(rng, { slot: 1, tier: 'easy', target: 0.97, chipCount: 2, plateSeed: seed, usedAnswers: used });
-    if (first !== null && used.length === 0) used.push(first.goal.hex);
+    if (first !== null && !used.includes(first.goal.hex)) used.push(first.goal.hex);
     second ??= generateMatchRound(rng, { slot: 2, tier: 'easy', target: 0.9, chipCount: 4, plateSeed: seed, usedAnswers: used });
-    third ??= generateHarmonyRound(rng, {
+    const shape = generateHarmonyRound(rng, {
       slot: 3,
       shape: plate.shape,
       scaffold: 0,
@@ -40,6 +42,7 @@ export const prologueRounds = (plate: Plate): Round[] | null => {
       chipCount: 3,
       plateSeed: seed,
     });
+    if (third === null && shape !== null && !plateAnswers.includes(shape.choices[shape.answer]?.hex ?? '')) third = shape;
   }
   return first === null || second === null || third === null ? null : [first, second, third];
 };

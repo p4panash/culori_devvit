@@ -14,6 +14,8 @@ import {
   chipCountFor,
   slotScaffold,
   slotSpecs,
+  DEFAULT_OBSERVER,
+  type ObserverNoise,
   type Palette,
 } from '../config';
 import { createRng, shuffle, type Rng } from '../rng';
@@ -22,6 +24,7 @@ import { dateInfo, dayShape, otherShapes, plateSeed } from './calendar';
 import { generateHarmonyRound } from './rounds/harmony';
 import { generateMatchRound } from './rounds/match';
 import { themeById } from '../themes';
+import { withObserver } from './observer';
 import { validatePlate } from './validate';
 
 export type PlateOptions = {
@@ -36,7 +39,14 @@ export type PlateOptions = {
    * the match goals come from its colours. Ignored Friday to Sunday.
    */
   theme?: string | null;
+  /**
+   * The simulated player to solve the dials with (§9.80): the server's
+   * current refit. Absent is `DEFAULT_OBSERVER`.
+   */
+  observer?: ObserverNoise;
 };
+
+const sameNoise = (a: ObserverNoise, b: ObserverNoise): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 export const resolvePalette = (id: string): Palette => {
   const p = PALETTES[id];
@@ -44,11 +54,22 @@ export const resolvePalette = (id: string): Palette => {
   return p;
 };
 
-/** One attempt, without validation. Null when a round could not be built. */
-export const buildPlate = (
+/**
+ * One attempt, without validation. Null when a round could not be built.
+ * Solved with `options.observer`; a plate built with anything but the default
+ * records it, so the validator replays the same player (§9.80).
+ */
+export const buildPlate = (date: string, attempt: number, options: PlateOptions = {}): Plate | null => {
+  const noise = options.observer ?? DEFAULT_OBSERVER;
+  const plate = withObserver(noise, () => buildWith(date, attempt, options));
+  if (plate === null || sameNoise(noise, DEFAULT_OBSERVER)) return plate;
+  return { ...plate, observer: { colourRms: noise.colourRms, angleSigma: [...noise.angleSigma] } };
+};
+
+const buildWith = (
   date: string,
   attempt: number,
-  options: PlateOptions = {}
+  options: PlateOptions
 ): Plate | null => {
   const palette = resolvePalette(options.palette ?? DEFAULT_PALETTE);
   const { number, week, weekday } = dateInfo(date);

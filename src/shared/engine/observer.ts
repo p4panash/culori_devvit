@@ -9,7 +9,7 @@
  * Predictions are seeded, so the validator reproduces the generator's numbers
  * exactly.
  */
-import { OBSERVER } from '../config';
+import { OBSERVER, type ObserverNoise } from '../config';
 import { hexToOklab, oklchToOklab, type Oklab } from '../color/oklab';
 import { createRng, type Rng } from '../rng';
 import type { Round, Ring, Scaffold } from '../types';
@@ -29,6 +29,25 @@ export const createGaussian = (rng: Rng): (() => number) => {
     spare = r * Math.sin(2 * Math.PI * v);
     return r * Math.cos(2 * Math.PI * v);
   };
+};
+
+/**
+ * Runs `fn` with the simulated player set to `noise` (§9.80), then puts the
+ * old one back. Generation and validation are synchronous, so nothing else
+ * can run in between. Undefined leaves the model as it is.
+ */
+export const withObserver = <T>(noise: ObserverNoise | undefined, fn: () => T): T => {
+  if (noise === undefined) return fn();
+  const colour = OBSERVER.colourRms;
+  const angles = [...OBSERVER.angleSigma];
+  OBSERVER.colourRms = noise.colourRms;
+  OBSERVER.angleSigma.splice(0, OBSERVER.angleSigma.length, ...noise.angleSigma);
+  try {
+    return fn();
+  } finally {
+    OBSERVER.colourRms = colour;
+    OBSERVER.angleSigma.splice(0, OBSERVER.angleSigma.length, ...angles);
+  }
 };
 
 /** Per-axis σ for OKLab noise: the configured RMS radius split over 3 axes. */

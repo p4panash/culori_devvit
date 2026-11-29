@@ -127,4 +127,10 @@ export const keys = {
   statsMs: (n: number, slot: number) => `stats:${n}:ms:${slot}`,
   /** Hash: `{shape}|S{k}|{δ}:n` / `:c` and `match|{tier}:n` / `:c`, all plates. */
   calib: 'calib',
+
+  // ---------------------------------------------------------------- §9.80
+  /** String, JSON `ObserverNoise`: the simulated player plates are built with now. */
+  observer: 'calib:observer',
+  /** String, JSON `RefitReport`: the Sunday lock's refit for the week from `monday`. */
+  calibLog: (monday: string) => `calib:log:${monday}`,
 };

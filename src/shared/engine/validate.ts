@@ -17,6 +17,7 @@ import {
   THEMED_WEEKDAYS,
   slotScaffold,
   slotSpecs,
+  DEFAULT_OBSERVER,
 } from '../config';
 import { ringMaxChroma, isInGamut } from '../color/gamut';
 import { getHueZone } from '../color/hsl';
@@ -28,7 +29,7 @@ import {
 } from '../color/oklab';
 import type { HarmonyRound, MatchRound, Plate, Round, Swatch } from '../types';
 import { dayShape, otherShapes, plateSeed } from './calendar';
-import { predictRound } from './observer';
+import { predictRound, withObserver } from './observer';
 import { designedRate } from './rounds/harmony';
 import { medoidIndex } from './rounds/match';
 import { themeById } from '../themes';
@@ -416,10 +417,12 @@ export const validateRound = (r: Round, seed: string): Issue[] => {
   return out;
 };
 
-export const validatePlate = (plate: Plate): PlateReport => {
-  const issues: Issue[] = [];
-  checkStructure(plate, issues);
-  for (const r of plate.rounds) issues.push(...validateRound(r, plate.seed));
-  checkPlateLevel(plate, issues);
-  return { ok: !issues.some((i) => i.level === 'error'), issues };
-};
+export const validatePlate = (plate: Plate): PlateReport =>
+  // Replayed with the simulated player the plate was built with (§9.80).
+  withObserver(plate.observer ?? DEFAULT_OBSERVER, () => {
+    const issues: Issue[] = [];
+    checkStructure(plate, issues);
+    for (const r of plate.rounds) issues.push(...validateRound(r, plate.seed));
+    checkPlateLevel(plate, issues);
+    return { ok: !issues.some((i) => i.level === 'error'), issues };
+  });

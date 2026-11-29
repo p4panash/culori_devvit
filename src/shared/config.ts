@@ -341,11 +341,26 @@ export const slotScaffold = (spec: Extract<SlotSpec, { kind: 'harmony' }>, shape
  */
 export const OBSERVER = {
   colourRms: 0.025,
-  angleSigma: [0, 8, 15, 22, 30] satisfies readonly number[],
+  /**
+   * S0–S4. S3 and S4 were 22° and 30° while they hid more of the wheel; since
+   * every harmony round draws the whole shape and its empty corner (§9.69,
+   * §9.70) they read like S2, so they start at S2's 15° (§9.80). The Sunday
+   * lock refits these from real answers (`core/calibrate.ts`).
+   */
+  angleSigma: [0, 8, 15, 15, 15],
   /** Trials for the stored prediction and the validator. */
   trials: 2000,
   /** Trials per step while the generator searches a dial. */
   tuneTrials: 600,
+};
+
+/** The simulated player's noise: what the Sunday lock refits (§9.80). */
+export type ObserverNoise = { colourRms: number; angleSigma: number[] };
+
+/** The model plates are built with until the first refit. */
+export const DEFAULT_OBSERVER: ObserverNoise = {
+  colourRms: OBSERVER.colourRms,
+  angleSigma: [...OBSERVER.angleSigma],
 };
 
 /**

@@ -9,6 +9,7 @@
  * themed). A week with no config (every week before M9, and a week whose lock
  * never ran) has no themes and pool 0, which is what the old queue built.
  */
+import { currentObserver } from './calibrate';
 import { redis } from '@devvit/web/server';
 import { THEMED_WEEKDAYS } from '../../shared/config';
 import { createRng, pick, shuffle } from '../../shared/rng';
@@ -126,10 +127,11 @@ export const dayInputs = async (date: string): Promise<DayInputs> => {
   return { theme: themeOn(c, date), poolVersion: c?.poolVersion ?? 0 };
 };
 
-/** `generatePlate` options for these inputs. */
+/** `generatePlate` options for these inputs, with the current simulated player (§9.80). */
 export const optionsFor = async (inputs: DayInputs): Promise<PlateOptions> => ({
   theme: inputs.theme,
   pool: await readPool(inputs.poolVersion),
+  observer: await currentObserver(),
 });
 
 /** The inputs a stored plate was built with (no theme and pool 0 before M9). */

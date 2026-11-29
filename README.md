@@ -1,26 +1,86 @@
-## Devvit React Starter
+# Culori
 
-A starter to build web applications on Reddit's developer platform
+**A new plate of colours every day on [r/Culori](https://www.reddit.com/r/Culori/). How many can you match?**
 
-- [Devvit](https://developers.reddit.com/): A way to build and deploy immersive games on Reddit
-- [Vite](https://vite.dev/): For compiling the webView
-- [React](https://react.dev/): For UI
-- [Hono](https://hono.dev/): For backend logic
-- [TypeScript](https://www.typescriptlang.org/): For type safety
+Culori (Romanian for "colours") is a daily colour game that you play right in your Reddit feed. Everyone gets the same sixteen rounds each day, called the day's *plate*. One run takes about two minutes, and you can compare your score with everyone who played the same plate.
 
-## Getting Started
+## How to play
 
-> Make sure you have Node 22 downloaded on your machine before running!
+Open today's plate post on r/Culori and tap **Play**. There are two kinds of round.
 
-1. Run `npm create devvit@latest --template=react`
-2. Go through the installation wizard. You will need to create a Reddit account and connect it to Reddit developers
-3. Copy the command on the success page into your terminal
+**Match the colour.** A colour fills the screen. Tap the chip below it that is the same colour. Some are easy. Others differ only by a touch of warmth or brightness.
 
-## Commands
+**Finish the shape.** A colour wheel shows a shape, such as a line, a triangle or a square, with one corner empty. Pick the chip whose colour belongs in that corner. The shapes are the classic colour harmonies:
 
-- `npm run dev`: Starts a development server where you can develop your application live on Reddit.
-- `npm run build`: Builds your client and server projects
-- `npm run deploy`: Uploads a new version of your app
-- `npm run launch`: Publishes your app for review
-- `npm run login`: Logs your CLI into Reddit
-- `npm run type-check`: Type checks, lints, and prettifies your app
+| Shape | What it means |
+|---|---|
+| Bridge | The opposite colour, half a turn around the wheel |
+| Triangle | Three colours a third of a turn apart |
+| Square | Four colours a quarter turn apart |
+| Fan | Neighbouring colours, an eighth of a turn apart |
+
+If you get one wrong, the game shows you the right chip and how your pick differed (for example "a bit greener"). That way every miss teaches you something.
+
+## Scoring
+
+- A right answer scores **100 points**, plus up to **50 more** for answering quickly (full bonus within 5 seconds).
+- Right answers in a row build a **multiplier**, from ×1.0 up to ×2.0. A miss resets it.
+- The **16th round is the finale** and counts double.
+- A perfect run scores 4,275 points.
+
+The leaderboards rank today, this week and all time (by total points). There is also one for the players whose colour names were crowned.
+
+## The week
+
+The plates get harder from Monday to Sunday:
+
+- **Monday** has three chips per round and a fully lit wheel.
+- **During the week** there are four chips. The wheel fades to a fog, then to bare dots, and the colours sit closer together.
+- **Sunday** brings the hardest finale of the week. Get it right for a **+500** bonus.
+
+Each week has a shape of its own, and the other shapes appear in between.
+
+## Play every day
+
+- **Streak.** Finish a plate before the next one arrives at **05:00 UTC** (midnight on the US East Coast) to keep your streak going.
+- **Old plates.** You can still play them for fun from their posts, but they don't count on the leaderboards or toward your streak.
+- **Free play.** For as many rounds as you like, with no score and no clock, tap **Free play** on the start screen or after your run. It gets harder as you get answers right and eases off after a miss.
+
+## The community
+
+- **Name a colour, win a crown.** After your run, a spin picks one of the colours you got right, and you give it a name. Your name is posted as a comment. The name with the most upvotes at the next 05:00 UTC wins the crown.
+- **Named colours.** Every crowned name is kept in **Named colours** (in the menu), along with who named it. Crowned colours come back in later plates: "Match this colour", with the colour's name and who named it.
+- **Vote for next week's colours.** From Thursday to Sunday you can vote on a colour theme for the following Monday to Thursday.
+- **Flair.** Earn a flair next to your name on r/Culori for streaks of 10, 30 and 100 days and for each Sunday plate you get right. It's optional: you're asked once, and you can turn it off in the menu.
+
+## Comfort and access
+
+- **Sound.** There's a short chime for a right answer and a soft tone for a miss. The speaker button at the top turns it on and off.
+- **Full screen.** Tap the arrows at the top to play full screen.
+- **Keyboard.** On a computer, keys 1–4 pick a chip.
+- **Reduced motion.** If your device asks for less motion, the game uses simple fades instead of animations.
+- **Contrast.** All text meets WCAG contrast (4.5:1) in both light and dark themes.
+
+## Fair by design
+
+Every plate is generated ahead of time, checked in a perceptual colour space (OKLab), and played through by a simulated player before it is posted, so each round is solvable and lands near its intended difficulty. Each Sunday the simulated player is adjusted to match how real players did that week.
+
+## Credits
+
+Culori is a port of my earlier game [chromatic-valley](https://github.com/p4panash/chromatic-valley) (React Native), rebuilt for Reddit's Developer Platform for the Reddit Game of the Day hackathon. [`PORTING.md`](PORTING.md) records what came from the original and what is new.
+
+---
+
+## For developers
+
+Built with [Devvit Web](https://developers.reddit.com/) 0.15: a React 19 client in the post, a Hono server, and Redis for plates, runs, leaderboards and names. The design notes and every decision are in [`PLAN.md`](PLAN.md).
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Playtest on a test subreddit |
+| `npm run deploy` | Type-check, lint, then upload a new version |
+| `npm test` | Run the test suite |
+| `npm run type-check` / `npm run lint` | Check types / lint |
+| `npm run plates:preview` | HTML contact sheet of upcoming plates |
+| `npm run calib:compare` | Compare plates under two simulated players |
+| `NODE_PATH=$(npm root -g) npm run layout:check` | Play the game in a headless browser at six sizes and check its layout |

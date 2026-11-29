@@ -29,17 +29,17 @@
   },
   "dependencies": {
     "@2toad/profanity": "^3.3.0",
-    "@devvit/analytics": "0.15.3",
-    "@devvit/start": "0.15.3",
-    "@devvit/web": "0.15.3",
+    "@devvit/analytics": "0.15.6",
+    "@devvit/start": "0.15.6",
+    "@devvit/web": "0.15.6",
     "@hono/node-server": "2.1.11",
-    "devvit": "0.15.3",
+    "devvit": "0.15.6",
     "hono": "4.13.21",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@devvit/test": "0.15.3",
+    "@devvit/test": "0.15.6",
     "@eslint/js": "10.0.1",
     "@types/node": "^24.13.3",
     "@types/react": "19.3.1",

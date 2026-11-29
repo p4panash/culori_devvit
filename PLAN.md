@@ -1909,3 +1909,13 @@ You asked for more space under the score row and before Comment your score, and 
 | Plates | Every plate is built with the current model (`optionsFor`, the lock, the dry-run, regenerate and reroll). A plate built with anything but the default records it (`plate.observer`), and `validatePlate` replays with it. Stored plates are never rebuilt by a refit; the lock rebuilds an unposted, unplayed plate only if it was built with another model. Plate № 1's golden hash is unchanged (`GENERATOR_VERSION` stays 4) |
 | When | Tonight's lock (Sun 29 Nov, 20:00 UTC) builds 30 Nov–6 Dec, if this version is installed by then. With r/Culori a day old there are no 50-answer levels yet, so the first refits will keep the model; the plates still get the S2-level weekend |
 | Found on the way | The prologue never checked its rounds against the plate: with the new weekend plates one warm-up answer equalled a real one. The prologue now avoids every answer on the plate |
+
+### 9.81 Demo data for recordings (built 29 Nov 2026)
+
+| Item | Decision / Now |
+|---|---|
+| Ask | Hard-coded demo data for the submission recordings: colour names, leaderboard scores including all time, and players with and without flair |
+| Where | Two moderator actions, r/Culori_dev only (refused in r/Culori): **Load demo data** and **Clear demo data** (`core/demo.ts`). Loading again clears first, so it refreshes for the day |
+| What | 22 made-up players (half with Reddit's default avatars, the rest discs) with runs on every plate of this week up to today (plate board, fastest line, finale share, distribution), the week's sums, an all-time history, crowned names on up to 23 colours of the ten plates before today (names picked by colour family; the start screen's "Yesterday" line included), and the Namers board. Streaks and flair as a season in would look, not as plate № 7 does: some wear flair, some turned it down, some never earned any |
+| Flair on the boards | New for this, kept for real players: a board row shows the flair a player wears (`flair` on), as Reddit colours it, beside the streak |
+| Safety | Every demo row is listed in `demo:seed`, and the clear takes back only those: real runs, real crowns and the calibration answers (`stats:{n}`) are never touched. Crowned demo colours join the pool at the next lock like any crown; the pool is append-only, so after a clear they stay in it with no name |

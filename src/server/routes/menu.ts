@@ -13,6 +13,7 @@ import {
 import { plateDateAt } from '../../shared/engine/calendar';
 import { plateNumberForPost, postTestWeek, repostPlate, rollover, testWeeks } from '../core/posts';
 import { canReset, resetRun } from '../core/reset';
+import { clearDemo, loadDemo } from '../core/demo';
 import { redditComments } from '../core/comments';
 import { crownByMod, disqualify } from '../core/names';
 import { resultsAfterPost } from '../core/results';
@@ -590,5 +591,29 @@ menu.post('/lock-vote-now', async (c) => {
   } catch (error) {
     console.error('lock-vote-now failed:', error);
     return c.json<UiResponse>({ showToast: 'Locking the vote failed; see the logs' });
+  }
+});
+
+/** Demo data for recordings (§9.81), r/Culori_dev only. */
+menu.post('/load-demo', async (c) => {
+  if (inPublicSub()) return c.json<UiResponse>({ showToast: 'Demo data is for r/Culori_dev only' });
+  try {
+    const r = await loadDemo(plateDateAt(Date.now()));
+    return c.json<UiResponse>({
+      showToast: `Demo loaded: ${r.players} players on ${r.plates} plate${r.plates === 1 ? '' : 's'}, ${r.crowns} crowned names`,
+    });
+  } catch (error) {
+    console.error('load-demo failed:', error);
+    return c.json<UiResponse>({ showToast: 'Loading the demo failed; see the logs' });
+  }
+});
+
+menu.post('/clear-demo', async (c) => {
+  if (inPublicSub()) return c.json<UiResponse>({ showToast: 'Demo data is for r/Culori_dev only' });
+  try {
+    return c.json<UiResponse>({ showToast: (await clearDemo()) ? 'Demo data cleared' : 'No demo data to clear' });
+  } catch (error) {
+    console.error('clear-demo failed:', error);
+    return c.json<UiResponse>({ showToast: 'Clearing the demo failed; see the logs' });
   }
 });

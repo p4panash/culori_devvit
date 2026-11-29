@@ -13,15 +13,13 @@
 import { context, reddit, redis } from '@devvit/web/server';
 import type { FlairState, FlairView } from '../../shared/api';
 import { isHex } from '../../shared/color/hex';
-import { flairFg, flairText, tierOf } from '../../shared/flair';
+import { FLAIR_DEFAULT_BG, flairFg, flairText, tierOf } from '../../shared/flair';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 
 export { flairFg, flairText, tierOf };
 
-/** Background before any award has a colour of its own. */
-const DEFAULT_BG = '#6f5bd0';
-
+const DEFAULT_BG = FLAIR_DEFAULT_BG;
 
 export type FlairPort = {
   set: (username: string, text: string, bg: string, fg: 'dark' | 'light') => Promise<void>;

@@ -362,7 +362,17 @@ const api = (path: string, body: unknown): unknown => {
   if (path.startsWith('/api/leaderboard')) {
     const tab = new URLSearchParams(path.split('?')[1] ?? '').get('tab');
     const me = { name: 'harness', avatar: null, disc: '#9AA0A6', streak: 3, points: 900, ms: 61_000, plays: 1 };
-    const other = { name: 'gouache_gal', avatar: null, disc: '#C58A6B', streak: 4, points: 700, ms: 74_000, plays: 1 };
+    // A worn flair, long on purpose: it shrinks before the streak wraps (§9.81).
+    const other = {
+      name: 'gouache_gal',
+      avatar: null,
+      disc: '#C58A6B',
+      streak: 4,
+      points: 700,
+      ms: 74_000,
+      plays: 1,
+      flair: { text: '100 days · 12 Sunday plates', bg: '#6f5bd0', fg: flairFg('#6f5bd0') },
+    };
     const rows = (lbHidden ? [other] : [me, other]).map((r, i) => ({ ...r, rank: i + 1 }));
     return {
       type: 'board',

@@ -5,6 +5,9 @@
 import { hexToRgb } from './color/hex';
 import { srgbToLinear } from './color/oklab';
 
+/** Background before any award has a colour of its own. */
+export const FLAIR_DEFAULT_BG = '#6f5bd0';
+
 /** Streak tiers, highest first (PLAN §2.6). */
 export const FLAIR_TIERS: readonly number[] = [100, 30, 10];
 

@@ -1631,6 +1631,35 @@ button:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Flair beside the streak (§9.81), coloured as Reddit shows it. */
+.lb-meta {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+/* The streak gives way first: the flair keeps its words longest. */
+.lb-meta .lb-streak {
+  flex: 0 100 auto;
+  min-width: 0;
+}
+.lb-flair {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--fl);
+  color: #111;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-flair.is-light {
+  color: #fff;
+}
 .lb-score {
   display: grid;
   justify-items: end;

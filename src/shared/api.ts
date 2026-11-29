@@ -58,7 +58,12 @@ export type BoardPlayer = {
   disc: string;
   /** Current streak, 0 once a whole day is missed (PLAN §9.12). */
   streak: number;
+  /** The flair they wear on r/Culori, shown beside the name (§9.81); absent if none. */
+  flair?: BoardFlair | null;
 };
+
+/** A flair as a board row shows it. */
+export type BoardFlair = { text: string; bg: string; fg: 'dark' | 'light' };
 
 export type BoardRow = BoardPlayer & {
   /** 1-based among visible players: a hidden player ahead doesn't take a place. */

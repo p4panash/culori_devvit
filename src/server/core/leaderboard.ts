@@ -14,6 +14,7 @@
  */
 import { redis } from '@devvit/web/server';
 import type {
+  BoardFlair,
   BoardPlayer,
   BoardResponse,
   BoardRow,
@@ -21,6 +22,8 @@ import type {
   Standing,
 } from '../../shared/api';
 import { addDays, mondayOf } from '../../shared/engine/calendar';
+import { isHex } from '../../shared/color/hex';
+import { FLAIR_DEFAULT_BG, flairFg, flairText, tierOf } from '../../shared/flair';
 import type { Plate } from '../../shared/types';
 import { keys } from './keys';
 
@@ -144,6 +147,15 @@ export const looks = (u: UserHash): { avatar: string | null; disc: string } => (
   disc: u.disc ?? DEFAULT_DISC,
 });
 
+/** The flair a player wears (`flair` on), as `flair.ts` sets it on Reddit. */
+const wornFlair = (u: UserHash): BoardFlair | null => {
+  if (u.flair !== 'on') return null;
+  const text = flairText(tierOf(Number(u.bestStreak ?? 0)), Number(u.bosses ?? 0));
+  if (text === null) return null;
+  const bg = u.flairBg !== undefined && isHex(u.flairBg) ? u.flairBg : FLAIR_DEFAULT_BG;
+  return { text, bg, fg: flairFg(bg) };
+};
+
 const toPlayer = (
   userId: string,
   u: UserHash,
@@ -152,6 +164,7 @@ const toPlayer = (
   name: u.name ?? userId,
   ...looks(u),
   streak: shownStreak(u, liveDate),
+  flair: wornFlair(u),
 });
 
 const isHidden = (u: UserHash): boolean => u.lbHidden === '1';

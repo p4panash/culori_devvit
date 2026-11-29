@@ -81,6 +81,20 @@
         "endpoint": "/internal/menu/lock-vote-now"
       },
       {
+        "label": "Load demo data",
+        "description": "Culori (r/Culori_dev only): made-up players on this week's boards, crowned names and flair, for recordings; loading again refreshes it",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/load-demo"
+      },
+      {
+        "label": "Clear demo data",
+        "description": "Culori (r/Culori_dev only): take the made-up players, runs and crowns back off",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/clear-demo"
+      },
+      {
         "label": "Calibration report",
         "description": "Culori: per-round success rate and median time for any plate",
         "location": "subreddit",

@@ -69,7 +69,16 @@ const Row = ({ b, r, j }: { b: BoardResponse; r: BoardRow; j: number }) => (
     <Avatar p={r} medal={medalFor(r.rank)} />
     <span className="lb-who">
       <span className="lb-name">u/{r.name}</span>
-      {r.streak > 0 ? <span className="lb-streak">{r.streak}-day streak</span> : null}
+      {r.streak > 0 || r.flair ? (
+        <span className="lb-meta">
+          {r.flair ? (
+            <span className={`lb-flair is-${r.flair.fg}`} style={{ '--fl': r.flair.bg }} title={r.flair.text}>
+              {r.flair.text}
+            </span>
+          ) : null}
+          {r.streak > 0 ? <span className="lb-streak">{r.streak}-day streak</span> : null}
+        </span>
+      ) : null}
     </span>
     <span className="lb-score">
       <span className="lb-points">{points(b, r.points)}</span>

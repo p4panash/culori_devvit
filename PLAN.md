@@ -1919,3 +1919,14 @@ You asked for more space under the score row and before Comment your score, and 
 | What | 22 made-up players (half with Reddit's default avatars, the rest discs) with runs on every plate of this week up to today (plate board, fastest line, finale share, distribution), the week's sums, an all-time history, crowned names on up to 23 colours of the ten plates before today (names picked by colour family; the start screen's "Yesterday" line included), and the Namers board. Streaks and flair as a season in would look, not as plate № 7 does: some wear flair, some turned it down, some never earned any |
 | Flair on the boards | New for this, kept for real players: a board row shows the flair a player wears (`flair` on), as Reddit colours it, beside the streak |
 | Safety | Every demo row is listed in `demo:seed`, and the clear takes back only those: real runs, real crowns and the calibration answers (`stats:{n}`) are never touched. Crowned demo colours join the pool at the next lock like any crown; the pool is append-only, so after a clear they stay in it with no name |
+
+### 9.82 The header on phones, and Hide me on a slow network (5 Dec 2026)
+
+Feedback: on mobile, inline, the plate number is covered by the pips; and on a board where you are the only player, Hide me then moving through the tabs still breaks.
+
+| Item | Decision / Now |
+|---|---|
+| Header | The pips strip (§9.16) was set below 360 px when there were 12 pips. With 16 pips, a four-digit score and the clock, one row needs about 461 px inline and 421 px expanded, so from 360 px up the pips ran out both sides over "№ 14" and the score. The strip now starts below 470 px inline and 430 px expanded, and only for the run header (`.hd:has(> .pips)`), so panel headers keep their height. The layout check fails if a pip covers the plate number or the score |
+| Hide me, cause | The harness answers at once, Reddit's server in hundreds of ms and not in order. Hide me kept the tab it was tapped on: switch tabs while it was in flight and it kept that tab's old copy, dropped the one on screen and refetched the wrong one, and a board request sent before the hide could land after it and put you back on the board until the next 15 s refresh. On a board of one, that reads as "No one on this board yet" swapping with your own row |
+| Hide me, now | Every board fetch is stamped with a Hide me count; a reply from before the latest Hide me / Show me is dropped. After the toggle the tab on screen (not the tapped one) loses your row at once and loads afresh; other tabs' copies are dropped. A failed load is per tab, so one tab's error no longer shows on another. GET calls skip the HTTP cache (`cache: 'no-store'`) |
+| Harness | `?solo=1` on reset: you are the only player on the boards |

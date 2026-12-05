@@ -220,6 +220,18 @@ for (const size of SIZES) {
             timeout: 15_000,
           });
           await check(`r${round}`, round === 1 || round === 5);
+          // The pips never run over the plate number or the score (§9.82).
+          if (round === 1) {
+            const over = await page.evaluate(() => {
+              const box = (s) => document.querySelector(s)?.getBoundingClientRect();
+              const [plate, score, a, b] = [box('.hd-plate'), box('.score'), box('.pip:first-child'), box('.pip:last-child')];
+              if (!plate || !score || !a || !b) return 'header parts missing';
+              const hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+              const row = { left: a.left, right: b.right, top: a.top, bottom: a.bottom };
+              return hit(row, plate) ? 'the pips cover the plate number' : hit(row, score) ? 'the pips cover the score' : null;
+            });
+            if (over !== null) failures.push(`${tag} r1: ${over}`);
+          }
           // A player-named goal says who named it under the label (§9.71).
           const named = init.plate.rounds[round - 1];
           if (named?.kind === 'match' && named.goalBy !== undefined && (await page.$('.stage-namer')) === null)

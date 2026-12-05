@@ -76,6 +76,8 @@ let mine: MyName | null = null;
 let crownSpun = true;
 /** Hide me on the boards (§9.51): two players, you first unless hidden. */
 let lbHidden = false;
+/** `?solo=1` on reset: you are the only player on the boards. */
+let lbSolo = false;
 /** `?prologue=1` on reset: this player is a first-timer (§9.55). */
 let prologueOn = false;
 /** `?out=1` on reset, or `/harness/login`: logged out until then (M12). */
@@ -373,14 +375,14 @@ const api = (path: string, body: unknown): unknown => {
       plays: 1,
       flair: { text: '100 days · 12 Sunday plates', bg: '#6f5bd0', fg: flairFg('#6f5bd0') },
     };
-    const rows = (lbHidden ? [other] : [me, other]).map((r, i) => ({ ...r, rank: i + 1 }));
+    const rows = (lbHidden ? (lbSolo ? [] : [other]) : lbSolo ? [me] : [me, other]).map((r, i) => ({ ...r, rank: i + 1 }));
     return {
       type: 'board',
       tab: tab === 'week' || tab === 'all' ? tab : 'today',
       plate: plate.number,
       monday: plate.date,
       weekPlates: 1,
-      of: 2,
+      of: lbSolo ? 1 : 2,
       rows,
       fastest: rows[0] === undefined ? null : { name: rows[0].name, ms: rows[0].ms },
       finale: null,
@@ -418,6 +420,7 @@ createServer((req, res) => {
     mine = null;
     crownSpun = url.searchParams.get('crown') !== '0';
     lbHidden = false;
+    lbSolo = url.searchParams.get('solo') === '1';
     prologueOn = url.searchParams.get('prologue') === '1';
     flairState = url.searchParams.get('flair') === '1' ? 'unasked' : 'none';
     loggedOut = url.searchParams.get('out') === '1';

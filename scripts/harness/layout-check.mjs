@@ -396,12 +396,15 @@ for (const size of SIZES) {
         await page.click('[aria-label="Close named colours"]');
         await wait(300);
 
-        // The week view left the menu, and Sound is a header button (§9.71).
+        // The week view left the menu; Sound is in it, not the header (§9.83).
+        if ((await page.$('.hd [aria-label="Sound"]')) !== null)
+          failures.push(`${tag}: Sound is still a header button`);
         await page.click('[data-menu-button]');
         await wait(200);
-        for (const gone of ['This week', 'Sound'])
-          if ((await page.$(`.menu-item:has-text("${gone}")`)) !== null)
-            failures.push(`${tag}: "${gone}" is still in the menu`);
+        if ((await page.$('.menu-item:has-text("This week")')) !== null)
+          failures.push(`${tag}: "This week" is still in the menu`);
+        if ((await page.$('.menu-item:has-text("Sound")')) === null)
+          failures.push(`${tag}: no Sound in the menu`);
         await page.keyboard.press('Escape');
         await wait(200);
 

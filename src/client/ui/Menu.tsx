@@ -1,7 +1,8 @@
 /**
  * The header menu (PLAN §9.13): Leaderboard, Named colours (M8b, §9.72) and
- * Join r/…. The week view left it, and Sound moved to its own header
- * button (§9.71).
+ * Sound On/Off, and
+ * Join r/…. The week view left it. Sound was a header button (§9.71) and
+ * came back here to give the header room on phones (§9.83).
  * Join is its own item, never merged with another action, and goes once
  * used (§2.7). Next week's colours shows from Thursday to Sunday (§9.62).
  * Flair On/Off shows once a flair is earned (M10).
@@ -10,11 +11,12 @@
  */
 import { useEffect, useRef } from 'react';
 
-export type MenuItem = 'leaderboard' | 'atlas' | 'vote' | 'flair' | 'join';
+export type MenuItem = 'leaderboard' | 'atlas' | 'vote' | 'sound' | 'flair' | 'join';
 
 export const Menu = ({
   join,
   vote,
+  sound,
   flair,
   onPick,
   onClose,
@@ -23,6 +25,8 @@ export const Menu = ({
   join: string | null;
   /** Show "Next week's colours" (Thursday to Sunday). */
   vote: boolean;
+  /** Sound on (true) or off (false). */
+  sound: boolean;
   /** Flair worn (true) or not (false); null hides the item (nothing earned). */
   flair: boolean | null;
   onPick: (item: MenuItem) => void;
@@ -60,6 +64,15 @@ export const Menu = ({
           Next week's colours
         </button>
       ) : null}
+      <button
+        className="menu-item"
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={sound}
+        onClick={() => onPick('sound')}
+      >
+        Sound <span className="menu-state">{sound ? 'On' : 'Off'}</span>
+      </button>
       {flair === null ? null : (
         <button
           className="menu-item"

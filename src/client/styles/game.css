@@ -177,19 +177,41 @@ button:focus-visible {
   font-size: 20px;
   font-weight: 400;
 }
-/* Below ~360 px the header can't hold everything at 14 px (PLAN §9.6): the
-   pips drop to a strip under it (decided 13 Nov, §9.16). */
-@container app (max-width: 359px) {
-  .hd {
+/* When the header can't hold everything at 14 px (PLAN §9.6) the pips drop
+   to a strip under it (decided 13 Nov, §9.16). With 16 pips, a four-digit
+   score and the clock, one row needs about 461 px inline and 421 px
+   expanded (no expand button); below that the pips ran over the plate
+   number and the score on phones (§9.82). */
+@container app (max-width: 469px) {
+  .app:not([data-mode='expanded']) .hd:has(> .pips) {
     flex-wrap: wrap;
     height: auto;
     row-gap: 0;
   }
-  .hd > .hd-plate {
+  .app:not([data-mode='expanded']) .hd > .hd-plate {
     margin-right: auto;
     line-height: var(--hd-h);
   }
-  .hd > .pips {
+  .app:not([data-mode='expanded']) .hd > .pips {
+    order: 9;
+    flex: 0 0 100%;
+    height: 10px;
+    padding-right: calc(var(--pad) - 4px);
+    margin-top: -6px;
+    padding-bottom: 4px;
+  }
+}
+@container app (max-width: 429px) {
+  .app[data-mode='expanded'] .hd:has(> .pips) {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 0;
+  }
+  .app[data-mode='expanded'] .hd > .hd-plate {
+    margin-right: auto;
+    line-height: var(--hd-h);
+  }
+  .app[data-mode='expanded'] .hd > .pips {
     order: 9;
     flex: 0 0 100%;
     height: 10px;

@@ -5,7 +5,7 @@
  * line, refetched every 15 s while open, and Hide me. Narrow frames give it
  * the whole post; on a wide result card it takes only the card's half.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BoardResponse, BoardRow, BoardTab } from '../../shared/api';
 import { api } from '../state/api';
 import { toast } from '../state/devvit';
@@ -87,35 +87,67 @@ const Row = ({ b, r, j }: { b: BoardResponse; r: BoardRow; j: number }) => (
   </li>
 );
 
-/** Board data per tab, refetched every 15 s while mounted. */
+/**
+ * Your row off a board you just hid from, the rest moved up, so the board
+ * changes at once instead of after the refetch (§9.82).
+ */
+const withoutYou = (b: BoardResponse): BoardResponse => {
+  const you = b.you;
+  if (you === null || !b.rows.some((r) => r.name === you.name)) return b;
+  return {
+    ...b,
+    rows: b.rows.filter((r) => r.name !== you.name).map((r, j) => ({ ...r, rank: j + 1 })),
+    fastest: b.fastest?.name === you.name ? null : b.fastest,
+  };
+};
+
+/**
+ * Board data per tab, refetched every 15 s while mounted. Every fetch is
+ * stamped with the Hide me epoch it started in; one that started before
+ * the latest Hide me / Show me is dropped when it lands, so a slow reply
+ * can't put you back on (or take you off) a board (§9.82).
+ */
 const useBoard = (tab: BoardTab) => {
   const [boards, setBoards] = useState<Partial<Record<BoardTab, BoardResponse>>>({});
-  const [failed, setFailed] = useState(false);
-  const fetchTab = useCallback(async (t: BoardTab) => {
-    const res = await api.board(t);
-    if (res.ok) {
-      setBoards((b) => ({ ...b, [t]: res.data }));
-      setFailed(false);
-    } else {
-      setFailed(true);
-    }
+  const [failed, setFailed] = useState<Partial<Record<BoardTab, boolean>>>({});
+  const epoch = useRef(0);
+  // The tab on screen, for Hide me replies that land after a tab change.
+  const shown = useRef(tab);
+  const fetchTab = useCallback((t: BoardTab) => {
+    const at = epoch.current;
+    void api.board(t).then((res) => {
+      if (at !== epoch.current) return;
+      if (res.ok) setBoards((b) => ({ ...b, [t]: res.data }));
+      setFailed((f) => ({ ...f, [t]: !res.ok }));
+    });
   }, []);
   useEffect(() => {
-    let live = true;
-    void api.board(tab).then((res) => {
-      if (!live) return;
-      if (res.ok) setBoards((b) => ({ ...b, [tab]: res.data }));
-      else setFailed(true);
-    });
+    shown.current = tab;
+    fetchTab(tab);
     const id = setInterval(() => {
-      if (!document.hidden) void fetchTab(tab);
+      if (!document.hidden) fetchTab(tab);
     }, REFRESH_MS);
-    return () => {
-      live = false;
-      clearInterval(id);
-    };
+    return () => clearInterval(id);
   }, [fetchTab, tab]);
-  return { board: boards[tab] ?? null, failed, refetch: fetchTab, setBoards };
+  /**
+   * After Hide me / Show me: replies in flight are void, the tab on screen
+   * keeps a corrected copy (you off it when hiding) and loads afresh, and
+   * every other tab's copy is dropped so a later visit can't show the old
+   * rows.
+   */
+  const afterHide = useCallback(
+    (hidden: boolean) => {
+      epoch.current += 1;
+      const t = shown.current;
+      setBoards((b) => {
+        const here = b[t];
+        return here === undefined ? {} : { [t]: hidden ? withoutYou(here) : here };
+      });
+      fetchTab(t);
+    },
+    [fetchTab]
+  );
+  return { board: boards[tab] ?? null, failed: failed[tab] === true, afterHide };
 };
 
 export const Leaderboard = ({
@@ -131,7 +163,7 @@ export const Leaderboard = ({
   onClose: () => void;
 }) => {
   const [tab, setTab] = useState<BoardTab>('today');
-  const { board, failed, refetch, setBoards } = useBoard(tab);
+  const { board, failed, afterHide } = useBoard(tab);
   const [hiding, setHiding] = useState(false);
   // Hide me is one setting for every tab: set by the toggle, else read
   // from the board on show (§9.51).
@@ -149,14 +181,9 @@ export const Leaderboard = ({
       return;
     }
     setHiddenSet(res.data.hidden);
-    // Every other tab's copy still has you on (or off) it: drop them so
-    // the next visit loads afresh instead of flashing the old rows.
-    setBoards((b) => {
-      const here = b[tab];
-      return here === undefined ? {} : { [tab]: here };
-    });
+    // The tab on screen now, not the one Hide me was tapped on.
+    afterHide(res.data.hidden);
     toast(res.data.hidden ? 'Hidden from the boards. You still see your place.' : 'You’re back on the boards');
-    void refetch(tab);
   };
 
   const i = TABS.findIndex((t) => t.key === tab);

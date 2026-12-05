@@ -35,12 +35,14 @@ const messageOf = (body: unknown, fallback: string): string => {
   return fallback;
 };
 
+/** GETs skip the HTTP cache: a WebView may otherwise answer with a board
+ * from before Hide me (§9.82). */
 const call = <T>(path: string, body?: object): Promise<ApiResult<T>> =>
   read<T>(
     fetch(
       path,
       body === undefined
-        ? undefined
+        ? { cache: 'no-store' }
         : {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

@@ -1930,3 +1930,14 @@ Feedback: on mobile, inline, the plate number is covered by the pips; and on a b
 | Hide me, cause | The harness answers at once, Reddit's server in hundreds of ms and not in order. Hide me kept the tab it was tapped on: switch tabs while it was in flight and it kept that tab's old copy, dropped the one on screen and refetched the wrong one, and a board request sent before the hide could land after it and put you back on the board until the next 15 s refresh. On a board of one, that reads as "No one on this board yet" swapping with your own row |
 | Hide me, now | Every board fetch is stamped with a Hide me count; a reply from before the latest Hide me / Show me is dropped. After the toggle the tab on screen (not the tapped one) loses your row at once and loads afresh; other tabs' copies are dropped. A failed load is per tab, so one tab's error no longer shows on another. GET calls skip the HTTP cache (`cache: 'no-store'`) |
 | Harness | `?solo=1` on reset: you are the only player on the boards |
+
+### 9.83 Sound into the menu, and the header measures itself (5 Dec 2026)
+
+Feedback on 0.0.11 in r/Culori_dev: on a phone, inline, "№ 13" is still covered by the pips; suggestion: put the sound button under the menu.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | §9.82 picked the strip from fixed widths measured in the harness at 14 px. A phone drawing text larger (system font size, display zoom) needs a longer row than that, so the pips still ran over the plate number |
+| Sound | Out of the header and into the menu as **Sound On/Off**, built like Flair (reverses the header button of §9.71). It saves about 44 px of header: one row now needs about 417 px inline, 377 px expanded at 14 px text |
+| Strip | RunHeader adds up what one row needs (plate, the pips at full size, score, clock, buttons, gaps) and sets `data-strip` when it doesn't fit; a ResizeObserver redoes it when the frame, the score, the clock or the fonts change size. No breakpoint: checked at 320–480 px with 14 and 18 px header text, inline and expanded, with no overlap anywhere |
+| Checks | The layout check looks for Sound in the menu and not in the header; the pip-overlap check of §9.82 stays. README's Sound line points to the menu |

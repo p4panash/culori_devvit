@@ -119,6 +119,11 @@ export const App = ({
         else setPanel('vote');
         return;
       }
+      case 'sound':
+        journeyTap('sound', sound ? 'off' : 'on');
+        saveSound(!sound);
+        setSound(!sound);
+        return;
       case 'flair': {
         if (boot.kind !== 'ok' || boot.flair === null) return;
         const next = await setFlair(boot.flair.state !== 'on', boot.subredditName);
@@ -146,12 +151,6 @@ export const App = ({
       actions.expand(e.nativeEvent);
     },
     onMenu,
-    sound,
-    onSound: () => {
-      journeyTap('sound', sound ? 'off' : 'on');
-      saveSound(!sound);
-      setSound(!sound);
-    },
   };
 
   const menu =
@@ -163,6 +162,7 @@ export const App = ({
             : `Join r/${boot.subredditName}`
         }
         vote={boot.vote !== null}
+        sound={sound}
         flair={boot.flair === null ? null : boot.flair.state === 'on'}
         onPick={(item) => void onPick(item)}
         onClose={closeMenu}

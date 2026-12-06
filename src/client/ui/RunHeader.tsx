@@ -2,10 +2,10 @@
  * The header (PLAN §5.2): plate, pips, score × multiplier, clock, sound,
  * expand (inline only; full screen has Reddit's own collapse and close) and
  * menu. What shows is measured, not guessed from the width (§9.83, §9.85):
- * everything on one row when it fits (desktop, full screen); inline, the
- * plate and sound give way first (the post title says the plate, the menu
- * has Sound); then the pips drop to a strip under it (PLAN §9.16). Full
- * screen keeps the plate and sound and takes the strip instead.
+ * everything on one row when it fits (desktop, wide full screen). Inline,
+ * the plate and sound give way first (the post title says the plate, the
+ * menu has Sound); in full screen only the sound does (no post title in
+ * view, §9.86). Then the pips drop to a strip under it (PLAN §9.16).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { clockText, fmt } from './copy';
@@ -129,8 +129,8 @@ const widthOf = (hd: HTMLElement, sel: string): number => {
 
 /**
  * Picks the header's layout and keeps it right as the frame or the fonts
- * change size: `data-lean` (inline only) hides the plate and sound,
- * `data-strip` puts the pips on their own row. Measured with everything
+ * change size: `data-mute` hides the sound button, `data-lean` (inline
+ * only) the plate as well, `data-strip` puts the pips on their own row. Measured with everything
  * shown; the score and clock keep room for their widest (§9.84), so the
  * choice holds for the whole run.
  */
@@ -140,16 +140,22 @@ const useFit = (count: number, mode: Controls['mode']) => {
     const hd = ref.current;
     if (hd === null) return;
     const fit = () => {
+      delete hd.dataset.mute;
       delete hd.dataset.lean;
       delete hd.dataset.strip;
       const room = hd.clientWidth - 2;
-      const full = oneRowWidth(hd);
-      if (full <= room) return;
+      const gap = parseFloat(getComputedStyle(hd).columnGap) || 0;
+      let need = oneRowWidth(hd);
+      if (need <= room) return;
+      // Sound first (it is in the menu), then inline the plate (the post
+      // title says it), then the pips take a strip.
+      need -= widthOf(hd, '.hd-sound') + gap;
+      hd.dataset.mute = '';
+      if (need <= room) return;
       if (mode === 'inline') {
-        const gap = parseFloat(getComputedStyle(hd).columnGap) || 0;
-        const lean = full - widthOf(hd, '.hd-plate') - widthOf(hd, '.hd-sound') - 2 * gap;
+        need -= widthOf(hd, '.hd-plate') + gap;
         hd.dataset.lean = '';
-        if (lean <= room) return;
+        if (need <= room) return;
       }
       hd.dataset.strip = '';
     };

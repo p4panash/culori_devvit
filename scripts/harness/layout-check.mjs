@@ -231,9 +231,9 @@ for (const size of SIZES) {
               return plate && hit(row, plate) ? 'the pips cover the plate number' : hit(row, score) ? 'the pips cover the score' : null;
             });
             if (over !== null) failures.push(`${tag} r1: ${over}`);
-            // The plate and sound show wherever they fit: full screen, and
-            // inline on desktop; inline on a phone they give way (§9.84,
-            // §9.85). From 360 px the inline header is one row.
+            // Desktop sizes show plate and sound; a phone shows the plate in
+            // full screen only and the sound in neither (§9.84–§9.86). From
+            // 360 px the header is one row.
             const hd = await page.$eval('.hd', (el) => {
               const shown = (s) => {
                 const e = el.querySelector(s);
@@ -241,12 +241,13 @@ for (const size of SIZES) {
               };
               return { plate: shown('.hd-plate'), sound: shown('.hd-sound'), strip: el.hasAttribute('data-strip') };
             });
-            const roomy = size.page === 'expanded.html' || size.w >= 600;
-            if (roomy && !(hd.plate && hd.sound))
-              failures.push(`${tag} r1: the header hides the ${hd.plate ? 'sound button' : 'plate number'}`);
-            if (!roomy && (hd.plate || hd.sound))
-              failures.push(`${tag} r1: the phone inline header shows the ${hd.plate ? 'plate number' : 'sound button'}`);
-            if (size.page === 'inline.html' && size.w >= 360 && hd.strip) failures.push(`${tag} r1: the header takes two rows`);
+            const wide = size.w >= 600;
+            const wantPlate = wide || size.page === 'expanded.html';
+            if (hd.plate !== wantPlate)
+              failures.push(`${tag} r1: the header ${wantPlate ? 'hides' : 'shows'} the plate number`);
+            if (hd.sound !== wide)
+              failures.push(`${tag} r1: the header ${wide ? 'hides' : 'shows'} the sound button`);
+            if (size.w >= 360 && hd.strip) failures.push(`${tag} r1: the header takes two rows`);
           }
           // A player-named goal says who named it under the label (§9.71).
           const named = init.plate.rounds[round - 1];

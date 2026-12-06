@@ -183,12 +183,12 @@ button:focus-visible {
   font-size: 20px;
   font-weight: 400;
 }
-/* RunHeader measures the row (§9.83, §9.85). Inline, when it can't hold
-   everything, `data-lean` hides the plate (the post title says it) and the
-   sound button (Sound is in the menu). Then, or in full screen straight
-   away, `data-strip` puts the pips on a strip under it (§9.16). */
-.hd[data-lean] > .hd-plate,
-.hd[data-lean] > .hd-sound {
+/* RunHeader measures the row (§9.83, §9.85, §9.86). When it can't hold
+   everything, `data-mute` hides the sound button (Sound is in the menu);
+   inline, `data-lean` hides the plate too (the post title says it); last,
+   `data-strip` puts the pips on a strip under it (§9.16). */
+.hd[data-mute] > .hd-sound,
+.hd[data-lean] > .hd-plate {
   display: none;
 }
 .hd[data-strip] {

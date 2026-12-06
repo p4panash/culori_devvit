@@ -1964,3 +1964,22 @@ Feedback on 0.0.13: on desktop sizes and in full screen the header should still 
 | Where that lands | At 14 px text: inline from about 440 px everything is on one row (700 and 880 px feeds), phones inline (≈361–430 px) lean on one row; full screen on a phone (≤ 390 px) shows plate and sound with the pips on the strip, from 430 px one row. No overlap and no change of layout mid-run at 288–880 px with 14, 16 and 18 px text |
 | Sound | The header button is back (§9.71) wherever it fits; Sound stays in the menu at every size, so a phone always has it in one place |
 | Checks | The layout check wants plate and sound in the header in full screen and inline from 600 px, neither in a phone's inline header, and one row inline from 360 px |
+
+### 9.86 Full screen on a phone: plate number, no sound button (6 Dec 2026)
+
+Feedback on 0.0.14: full screen on a phone showed "№ 14" and the sound button with the pips on a second row; it should show only the plate number, without the sound.
+
+| Item | Decision / Now |
+|---|---|
+| Rule | When the row doesn't fit, the sound button goes first at every size (`data-mute`; Sound is in the menu); inline the plate goes next (`data-lean`, the post title says it); the pips take the strip last. Full screen never drops the plate |
+| Where that lands | At 14 px text: full screen on a phone (361–390 px) is one row with "№ 14" and no sound button; from about 430 px everything shows. Inline: phones as in §9.84, about 400–440 px plate without sound, desktop feeds everything. No overlap, no change mid-run at 288–880 px with 14–18 px text |
+| Checks | The layout check wants the sound button only from 600 px, the plate in full screen and inline from 600 px, and one row from 360 px in both modes |
+
+### 9.87 The Sunday bonus in the result card's score (6 Dec 2026)
+
+Found while taking README screenshots: on a Sunday with the finale right, the header read 4,190 and the result card's big number 3,690, with "Sunday plate +500" beside it.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | The header scores with `isBossDay(plate)`; the run state (`runReducer`'s `withPicks`) called `scoreRun` without it, so `run.score` never held the bonus. The server's stored score did, so boards and the posted comment were right; the result card and the "Comment your score" form's preview line were 500 short |
+| Now | `RunState.boss`, set by `createRun` from the plate's weekday, goes to `scoreRun`: the card, the form and the header all show the server's number. Tests in `runReducer.test.ts` (right finale, missed finale, weekday) |

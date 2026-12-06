@@ -4,6 +4,8 @@
  * dropped with those mechanics.
  */
 import { describe, expect, it } from 'vitest';
+import { SCORING } from '../config';
+import { scoreRun } from './scoring';
 import {
   createRun,
   currentRoundMs,
@@ -222,5 +224,33 @@ describe('run reducer: restore', () => {
         roundMs: 900,
       }).roundMs
     ).toBe(0);
+  });
+});
+
+describe('run reducer: the Sunday bonus (PLAN §9.59)', () => {
+  const playAll = (s: RunState, finaleRight: boolean): RunState => {
+    let out = run([{ type: 'start' }], s);
+    for (let i = 0; i < 12; i++) {
+      out = play(out, i === 11 && !finaleRight ? wrongOf(i) : answerOf(i), 2000, i * 10_000);
+    }
+    return out;
+  };
+  const picks = (finaleRight: boolean) =>
+    Array.from({ length: 12 }, (_, i) => ({ correct: i < 11 || finaleRight, ms: 2000 }));
+
+  it('adds the bonus to the score when Sunday\'s finale is right, as the server does', () => {
+    const s = playAll(createRun({ ...plate, weekday: 6 }), true);
+    expect(s.score).toBe(scoreRun(picks(true), 12).score + SCORING.bossBonus);
+    expect(s.score).toBe(scoreRun(picks(true), 12, true).score);
+  });
+
+  it('adds nothing when the finale is missed', () => {
+    const s = playAll(createRun({ ...plate, weekday: 6 }), false);
+    expect(s.score).toBe(scoreRun(picks(false), 12).score);
+  });
+
+  it('adds nothing on other days', () => {
+    const s = playAll(createRun({ ...plate, weekday: 2 }), true);
+    expect(s.score).toBe(scoreRun(picks(true), 12).score);
   });
 });

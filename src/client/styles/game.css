@@ -85,7 +85,7 @@ button:focus-visible {
 .hd {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   height: var(--hd-h);
   padding: 0 4px 0 var(--pad);
@@ -109,7 +109,7 @@ button:focus-visible {
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 .pip {
@@ -132,10 +132,15 @@ button:focus-visible {
 .pip.is-new {
   animation: pip-pop 380ms ease-out;
 }
+/* Room for the widest score ("9,999 ×2.0") from the start, so the header
+   never changes to two rows part way through a run (§9.84). */
 .score {
   display: inline-flex;
+  flex: none;
+  justify-content: flex-end;
   gap: 4px;
   align-items: baseline;
+  min-width: 5.2em;
   overflow: hidden;
 }
 .score-n {
@@ -150,7 +155,8 @@ button:focus-visible {
   font-weight: 700;
 }
 .clock {
-  min-width: 3.2ch;
+  /* Room for "12:59", so a long run doesn't change the header (§9.84). */
+  min-width: 4.6ch;
   text-align: right;
 }
 .hd-gap {
@@ -187,8 +193,10 @@ button:focus-visible {
   row-gap: 0;
 }
 .hd[data-strip] > .hd-plate {
-  margin-right: auto;
   line-height: var(--hd-h);
+}
+.hd[data-strip] > .score {
+  margin-left: auto;
 }
 .hd[data-strip] > .pips {
   order: 9;

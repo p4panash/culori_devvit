@@ -100,6 +100,12 @@ export const App = ({
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const closePanel = useCallback(() => setPanel(null), []);
 
+  const toggleSound = () => {
+    journeyTap('sound', sound ? 'off' : 'on');
+    saveSound(!sound);
+    setSound(!sound);
+  };
+
   const onPick = async (item: MenuItem) => {
     setMenuOpen(false);
     switch (item) {
@@ -120,9 +126,7 @@ export const App = ({
         return;
       }
       case 'sound':
-        journeyTap('sound', sound ? 'off' : 'on');
-        saveSound(!sound);
-        setSound(!sound);
+        toggleSound();
         return;
       case 'flair': {
         if (boot.kind !== 'ok' || boot.flair === null) return;
@@ -151,6 +155,8 @@ export const App = ({
       actions.expand(e.nativeEvent);
     },
     onMenu,
+    sound,
+    onSound: toggleSound,
   };
 
   const menu =

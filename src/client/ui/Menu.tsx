@@ -1,8 +1,8 @@
 /**
  * The header menu (PLAN §9.13): Leaderboard, Named colours (M8b, §9.72) and
  * Sound On/Off, and
- * Join r/…. The week view left it. Sound was a header button (§9.71) and
- * came back here to give the header room on phones (§9.83).
+ * Join r/…. The week view left it. Sound is here always (§9.83) and in the
+ * header too when it has room (§9.85).
  * Join is its own item, never merged with another action, and goes once
  * used (§2.7). Next week's colours shows from Thursday to Sunday (§9.62).
  * Flair On/Off shows once a flair is earned (M10).

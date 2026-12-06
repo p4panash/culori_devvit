@@ -183,10 +183,14 @@ button:focus-visible {
   font-size: 20px;
   font-weight: 400;
 }
-/* When the header can't hold everything at 14 px (PLAN §9.6) the pips drop
-   to a strip under it (decided 13 Nov, §9.16). RunHeader measures the row
-   and sets `data-strip` (§9.83): a fixed width missed phones with larger
-   text, where the pips ran over the plate number (§9.82). */
+/* RunHeader measures the row (§9.83, §9.85). Inline, when it can't hold
+   everything, `data-lean` hides the plate (the post title says it) and the
+   sound button (Sound is in the menu). Then, or in full screen straight
+   away, `data-strip` puts the pips on a strip under it (§9.16). */
+.hd[data-lean] > .hd-plate,
+.hd[data-lean] > .hd-sound {
+  display: none;
+}
 .hd[data-strip] {
   flex-wrap: wrap;
   height: auto;

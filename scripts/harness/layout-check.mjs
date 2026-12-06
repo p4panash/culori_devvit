@@ -231,11 +231,22 @@ for (const size of SIZES) {
               return plate && hit(row, plate) ? 'the pips cover the plate number' : hit(row, score) ? 'the pips cover the score' : null;
             });
             if (over !== null) failures.push(`${tag} r1: ${over}`);
-            // Inline the plate number is the post title's, not the header's;
-            // from 360 px the header is one row (§9.84).
-            const hd = await page.$eval('.hd', (el) => ({ plate: el.querySelector('.hd-plate') !== null, strip: el.hasAttribute('data-strip') }));
-            if (size.page === 'inline.html' && hd.plate) failures.push(`${tag} r1: the plate number is in the inline header`);
-            if (size.w >= 360 && hd.strip) failures.push(`${tag} r1: the header takes two rows`);
+            // The plate and sound show wherever they fit: full screen, and
+            // inline on desktop; inline on a phone they give way (§9.84,
+            // §9.85). From 360 px the inline header is one row.
+            const hd = await page.$eval('.hd', (el) => {
+              const shown = (s) => {
+                const e = el.querySelector(s);
+                return e !== null && e.getBoundingClientRect().width > 0;
+              };
+              return { plate: shown('.hd-plate'), sound: shown('.hd-sound'), strip: el.hasAttribute('data-strip') };
+            });
+            const roomy = size.page === 'expanded.html' || size.w >= 600;
+            if (roomy && !(hd.plate && hd.sound))
+              failures.push(`${tag} r1: the header hides the ${hd.plate ? 'sound button' : 'plate number'}`);
+            if (!roomy && (hd.plate || hd.sound))
+              failures.push(`${tag} r1: the phone inline header shows the ${hd.plate ? 'plate number' : 'sound button'}`);
+            if (size.page === 'inline.html' && size.w >= 360 && hd.strip) failures.push(`${tag} r1: the header takes two rows`);
           }
           // A player-named goal says who named it under the label (§9.71).
           const named = init.plate.rounds[round - 1];
@@ -401,9 +412,7 @@ for (const size of SIZES) {
         await page.click('[aria-label="Close named colours"]');
         await wait(300);
 
-        // The week view left the menu; Sound is in it, not the header (§9.83).
-        if ((await page.$('.hd [aria-label="Sound"]')) !== null)
-          failures.push(`${tag}: Sound is still a header button`);
+        // The week view left the menu; Sound is always in it (§9.83).
         await page.click('[data-menu-button]');
         await wait(200);
         if ((await page.$('.menu-item:has-text("This week")')) !== null)

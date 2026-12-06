@@ -1953,3 +1953,14 @@ Feedback on 0.0.12 (screenshot, iPhone, r/Culori_dev, inline): the plate number 
 | No flip mid-run | The score keeps room for "9,999 ×2.0" (5.2em) and the clock for "12:59" (4.6ch) from the first round, so the measured strip (§9.83) is decided once and never changes part way through a run. Checked at 288–430 px with 14, 16 and 18 px header text, inline and expanded: same rows before and after the widest score and clock, no overlap |
 | Strip | When a frame is too narrow anyway (under ~354 px, or larger text), the strip is as before; inline, the score row is pushed right |
 | Checks | The layout check fails if the inline header shows the plate number or if the header takes two rows from 360 px |
+
+### 9.85 Plate and sound back wherever they fit (6 Dec 2026)
+
+Feedback on 0.0.13: on desktop sizes and in full screen the header should still show the sound button and the plate number, even when the post is not expanded.
+
+| Item | Decision / Now |
+|---|---|
+| Rule | The header is measured with everything in it and takes the first layout that fits. **Inline:** one row with plate and sound (desktop feed); else `data-lean` hides the plate and sound (a phone: the post title says the plate, the menu has Sound); else the pips strip as well. **Full screen:** the plate and sound always show; when the row is too narrow the pips take the strip, since full screen has height to spare |
+| Where that lands | At 14 px text: inline from about 440 px everything is on one row (700 and 880 px feeds), phones inline (≈361–430 px) lean on one row; full screen on a phone (≤ 390 px) shows plate and sound with the pips on the strip, from 430 px one row. No overlap and no change of layout mid-run at 288–880 px with 14, 16 and 18 px text |
+| Sound | The header button is back (§9.71) wherever it fits; Sound stays in the menu at every size, so a phone always has it in one place |
+| Checks | The layout check wants plate and sound in the header in full screen and inline from 600 px, neither in a phone's inline header, and one row inline from 360 px |

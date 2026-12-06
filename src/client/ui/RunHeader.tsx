@@ -1,10 +1,11 @@
 /**
- * The header (PLAN §5.2): plate (expanded only, §9.84), pips, score ×
- * multiplier, clock, and
+ * The header (PLAN §5.2): plate, pips, score × multiplier, clock, sound,
  * expand (inline only; full screen has Reddit's own collapse and close) and
- * menu. Sound lives in the menu (§9.83). When one row can't hold it all the
- * pips drop to a strip under it (PLAN §9.16), measured, not guessed from
- * the width: phones with larger text need it sooner (§9.83).
+ * menu. What shows is measured, not guessed from the width (§9.83, §9.85):
+ * everything on one row when it fits (desktop, full screen); inline, the
+ * plate and sound give way first (the post title says the plate, the menu
+ * has Sound); then the pips drop to a strip under it (PLAN §9.16). Full
+ * screen keeps the plate and sound and takes the strip instead.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { clockText, fmt } from './copy';
@@ -12,12 +13,17 @@ import { clockText, fmt } from './copy';
 export type PipState = 'todo' | 'now' | 'lit' | 'miss';
 export type Pip = { state: PipState; hex: string };
 
-type IconName = 'expand' | 'menu' | 'close';
+type IconName = 'expand' | 'menu' | 'close' | 'sound-on' | 'sound-off';
+
+/** The speaker, then its waves (on) or a cross (off). */
+const SPEAKER = 'M3 8h3l4-3.5v11L6 12H3z';
 
 const ICON_PATHS: Record<IconName, string[]> = {
   expand: ['M12 3h5v5', 'M17 3l-5.5 5.5', 'M8 17H3v-5', 'M3 17l5.5-5.5'],
   close: ['M5 5l10 10', 'M15 5L5 15'],
   menu: ['M3 6h14', 'M3 10h14', 'M3 14h14'],
+  'sound-on': [SPEAKER, 'M13 7.5a3.5 3.5 0 0 1 0 5', 'M15.2 5a7 7 0 0 1 0 10'],
+  'sound-off': [SPEAKER, 'M13 7.5l4 5', 'M17 7.5l-4 5'],
 };
 
 const Icon = ({ name }: { name: IconName }) => {
@@ -44,11 +50,16 @@ export type Controls = {
   mode: 'inline' | 'expanded';
   onExpand: (e: MouseEvent) => void;
   onMenu: (e: MouseEvent) => void;
+  sound: boolean;
+  onSound: () => void;
 };
 
 /** Full screen has Reddit's own collapse and close, so no button of ours. */
-export const HeaderControls = ({ mode, onExpand, onMenu }: Controls) => (
+export const HeaderControls = ({ mode, onExpand, onMenu, sound, onSound }: Controls) => (
   <>
+    <button className="hd-btn hd-sound" type="button" aria-label="Sound" aria-pressed={sound} onClick={onSound}>
+      <Icon name={sound ? 'sound-on' : 'sound-off'} />
+    </button>
     {mode === 'inline' ? (
       <button className="hd-btn" type="button" aria-label="Full screen" onClick={onExpand}>
         <Icon name="expand" />
@@ -111,36 +122,52 @@ const oneRowWidth = (hd: HTMLElement): number => {
   return need + gap * Math.max(0, kids.length - 1);
 };
 
+const widthOf = (hd: HTMLElement, sel: string): number => {
+  const el = hd.querySelector(sel);
+  return el instanceof HTMLElement ? el.offsetWidth : 0;
+};
+
 /**
- * Sets `data-strip` on the header when one row can't hold it, and keeps it
- * right as the score, the clock, the fonts or the frame change size.
+ * Picks the header's layout and keeps it right as the frame or the fonts
+ * change size: `data-lean` (inline only) hides the plate and sound,
+ * `data-strip` puts the pips on their own row. Measured with everything
+ * shown; the score and clock keep room for their widest (§9.84), so the
+ * choice holds for the whole run.
  */
-const useStrip = (count: number) => {
+const useFit = (count: number, mode: Controls['mode']) => {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const hd = ref.current;
     if (hd === null) return;
     const fit = () => {
-      const strip = oneRowWidth(hd) + 2 > hd.clientWidth;
-      if (strip) hd.dataset.strip = '';
-      else delete hd.dataset.strip;
+      delete hd.dataset.lean;
+      delete hd.dataset.strip;
+      const room = hd.clientWidth - 2;
+      const full = oneRowWidth(hd);
+      if (full <= room) return;
+      if (mode === 'inline') {
+        const gap = parseFloat(getComputedStyle(hd).columnGap) || 0;
+        const lean = full - widthOf(hd, '.hd-plate') - widthOf(hd, '.hd-sound') - 2 * gap;
+        hd.dataset.lean = '';
+        if (lean <= room) return;
+      }
+      hd.dataset.strip = '';
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(hd);
     for (const k of Array.from(hd.children)) if (!k.classList.contains('pips')) ro.observe(k);
     return () => ro.disconnect();
-  }, [count]);
+  }, [count, mode]);
   return ref;
 };
 
 export const RunHeader = (p: RunHeaderProps) => {
   const now = useTick(p.running);
-  const hd = useStrip(p.pips.length);
+  const hd = useFit(p.pips.length, p.mode);
   return (
     <header ref={hd} className="hd">
-      {/* Inline, the post title right above says the plate (§9.84). */}
-      {p.mode === 'expanded' ? <span className="hd-plate">{p.plate}</span> : null}
+      <span className="hd-plate">{p.plate}</span>
       <span className="pips" role="img" aria-label={`Round ${p.round + 1} of ${p.pips.length}`}>
         {p.pips.map((pip, i) => (
           <span
@@ -162,7 +189,13 @@ export const RunHeader = (p: RunHeaderProps) => {
       <span className="clock" aria-label="Time">
         {clockText(p.clock(now))}
       </span>
-      <HeaderControls mode={p.mode} onExpand={p.onExpand} onMenu={p.onMenu} />
+      <HeaderControls
+        mode={p.mode}
+        onExpand={p.onExpand}
+        onMenu={p.onMenu}
+        sound={p.sound}
+        onSound={p.onSound}
+      />
     </header>
   );
 };

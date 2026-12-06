@@ -55,7 +55,7 @@ Each week has a shape of its own, and the other shapes appear in between.
 
 ## Comfort and access
 
-- **Sound.** There's a short chime for a right answer and a soft tone for a miss. Turn it on and off with Sound in the menu (☰).
+- **Sound.** There's a short chime for a right answer and a soft tone for a miss. Turn it on and off with the speaker button at the top, or with Sound in the menu (☰) when the post is narrow.
 - **Full screen.** Tap the arrows at the top to play full screen.
 - **Keyboard.** On a computer, keys 1–4 pick a chip.
 - **Reduced motion.** If your device asks for less motion, the game uses simple fades instead of animations.

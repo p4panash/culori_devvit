@@ -1941,3 +1941,15 @@ Feedback on 0.0.11 in r/Culori_dev: on a phone, inline, "№ 13" is still covere
 | Sound | Out of the header and into the menu as **Sound On/Off**, built like Flair (reverses the header button of §9.71). It saves about 44 px of header: one row now needs about 417 px inline, 377 px expanded at 14 px text |
 | Strip | RunHeader adds up what one row needs (plate, the pips at full size, score, clock, buttons, gaps) and sets `data-strip` when it doesn't fit; a ResizeObserver redoes it when the frame, the score, the clock or the fonts change size. No breakpoint: checked at 320–480 px with 14 and 18 px header text, inline and expanded, with no overlap anywhere |
 | Checks | The layout check looks for Sound in the menu and not in the header; the pip-overlap check of §9.82 stays. README's Sound line points to the menu |
+
+### 9.84 One-row header inline: no plate number (6 Dec 2026)
+
+Feedback on 0.0.12 (screenshot, iPhone, r/Culori_dev, inline): the plate number is clear but the pips sit on a second row; make it one line, and drop either the pips or the plate number.
+
+| Item | Decision / Now |
+|---|---|
+| Choice | The plate number leaves the **inline** header: Reddit's post title right above already reads "Plate № 14 · Sun 6 Dec". The pips stay: they are the run's progress and the colours you lit. Expanded keeps "№ 14" (no post title in view, and the row has room) |
+| Room | The inline post frame on that phone is about 361 px. Header gaps 8 → 6 px and pip gaps 3 → 2 px; the worst-case row (9,999 ×2.0, 12:59) now needs about 354 px inline |
+| No flip mid-run | The score keeps room for "9,999 ×2.0" (5.2em) and the clock for "12:59" (4.6ch) from the first round, so the measured strip (§9.83) is decided once and never changes part way through a run. Checked at 288–430 px with 14, 16 and 18 px header text, inline and expanded: same rows before and after the widest score and clock, no overlap |
+| Strip | When a frame is too narrow anyway (under ~354 px, or larger text), the strip is as before; inline, the score row is pushed right |
+| Checks | The layout check fails if the inline header shows the plate number or if the header takes two rows from 360 px |

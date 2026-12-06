@@ -1,5 +1,6 @@
 /**
- * The header (PLAN §5.2): plate, pips, score × multiplier, clock, and
+ * The header (PLAN §5.2): plate (expanded only, §9.84), pips, score ×
+ * multiplier, clock, and
  * expand (inline only; full screen has Reddit's own collapse and close) and
  * menu. Sound lives in the menu (§9.83). When one row can't hold it all the
  * pips drop to a strip under it (PLAN §9.16), measured, not guessed from
@@ -138,7 +139,8 @@ export const RunHeader = (p: RunHeaderProps) => {
   const hd = useStrip(p.pips.length);
   return (
     <header ref={hd} className="hd">
-      <span className="hd-plate">{p.plate}</span>
+      {/* Inline, the post title right above says the plate (§9.84). */}
+      {p.mode === 'expanded' ? <span className="hd-plate">{p.plate}</span> : null}
       <span className="pips" role="img" aria-label={`Round ${p.round + 1} of ${p.pips.length}`}>
         {p.pips.map((pip, i) => (
           <span

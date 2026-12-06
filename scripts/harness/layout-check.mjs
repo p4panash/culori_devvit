@@ -225,12 +225,17 @@ for (const size of SIZES) {
             const over = await page.evaluate(() => {
               const box = (s) => document.querySelector(s)?.getBoundingClientRect();
               const [plate, score, a, b] = [box('.hd-plate'), box('.score'), box('.pip:first-child'), box('.pip:last-child')];
-              if (!plate || !score || !a || !b) return 'header parts missing';
+              if (!score || !a || !b) return 'header parts missing';
               const hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
               const row = { left: a.left, right: b.right, top: a.top, bottom: a.bottom };
-              return hit(row, plate) ? 'the pips cover the plate number' : hit(row, score) ? 'the pips cover the score' : null;
+              return plate && hit(row, plate) ? 'the pips cover the plate number' : hit(row, score) ? 'the pips cover the score' : null;
             });
             if (over !== null) failures.push(`${tag} r1: ${over}`);
+            // Inline the plate number is the post title's, not the header's;
+            // from 360 px the header is one row (§9.84).
+            const hd = await page.$eval('.hd', (el) => ({ plate: el.querySelector('.hd-plate') !== null, strip: el.hasAttribute('data-strip') }));
+            if (size.page === 'inline.html' && hd.plate) failures.push(`${tag} r1: the plate number is in the inline header`);
+            if (size.w >= 360 && hd.strip) failures.push(`${tag} r1: the header takes two rows`);
           }
           // A player-named goal says who named it under the label (§9.71).
           const named = init.plate.rounds[round - 1];

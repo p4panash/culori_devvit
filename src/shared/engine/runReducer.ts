@@ -6,7 +6,7 @@
  * clock for a round starts when the round is fully drawn, stops during the
  * feedback transition, and pauses while the page is hidden (PLAN §2.6, §5.2).
  */
-import { scoreRun, type RoundPick, type ScoredRound } from './scoring';
+import { isBossDay, scoreRun, type RoundPick, type ScoredRound } from './scoring';
 
 export type RunStatus = 'ready' | 'playing' | 'feedback' | 'done';
 
@@ -18,6 +18,11 @@ export type RunState = {
   answers: readonly number[];
   /** Number of chips per round. */
   chipCounts: readonly number[];
+  /**
+   * A Sunday plate: a right finale adds the boss bonus to `score`, as the
+   * server's scoring does (PLAN §9.59).
+   */
+  boss: boolean;
   /** Index of the round on screen (0-based). */
   round: number;
   results: RunResult[];
@@ -55,15 +60,20 @@ export type RunAction =
       roundMs?: number | undefined;
     };
 
-/** Only answers and chip counts are needed, so any plate-shaped value works. */
+/**
+ * Only answers, chip counts and the weekday (for the Sunday bonus) are
+ * needed, so any plate-shaped value works.
+ */
 export type RunPlate = {
   rounds: readonly { answer: number; choices: readonly unknown[] }[];
+  weekday?: number;
 };
 
 export const createRun = (plate: RunPlate): RunState => ({
   status: 'ready',
   answers: plate.rounds.map((r) => r.answer),
   chipCounts: plate.rounds.map((r) => r.choices.length),
+  boss: plate.weekday !== undefined && isBossDay({ weekday: plate.weekday }),
   round: 0,
   results: [],
   score: 0,
@@ -96,7 +106,7 @@ const withPicks = (
     correct: p.choice === s.answers[i],
     ms: p.ms,
   }));
-  const scored = scoreRun(rp, s.answers.length);
+  const scored = scoreRun(rp, s.answers.length, s.boss);
   const results: RunResult[] = scored.rounds.map((r, i) => ({
     ...r,
     choice: picks[i]?.choice ?? -1,

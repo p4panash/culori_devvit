@@ -1983,3 +1983,42 @@ Found while taking README screenshots: on a Sunday with the finale right, the he
 |---|---|
 | Cause | The header scores with `isBossDay(plate)`; the run state (`runReducer`'s `withPicks`) called `scoreRun` without it, so `run.score` never held the bonus. The server's stored score did, so boards and the posted comment were right; the result card and the "Comment your score" form's preview line were 500 short |
 | Now | `RunState.boss`, set by `createRun` from the plate's weekday, goes to `scoreRun`: the card, the form and the header all show the server's number. Tests in `runReducer.test.ts` (right finale, missed finale, weekday) |
+
+### 9.88 A typed name that reaches the game empty (7 Dec 2026)
+
+Found in a play-test recording (iPhone, Reddit app, GBoard EN·RO): typing "Woody" in the "Name #hex" form and tapping Comment brought the form back saying "Use 2 to 24 letters." with the field empty, every time, also with a space typed after the name.
+
+| Item | Decision / Now |
+|---|---|
+| Evidence | `devvit logs r/Culori_dev`: `names_open` at 01:49:34 and 14:58:30, no `name_submit` and no `/api/court/name` call after either. The name sheet's own `checkName` refused it, so `askText` returned `''` although the form, whose field is required, accepted the text |
+| Likely cause | `showForm` (`@devvit/client` 0.15.6, `getFormValues`) keeps a field only when `fieldType` is one it knows, and STRING is 0, the protobuf default. A reply whose type is left out or written by name (`"STRING"`) loses the field, and `askText` turned the missing value into `''`. Not yet confirmed on the device |
+| Now | `askText` also reads the raw reply (a `message` listener beside Devvit's, `state/formReply.ts`) and takes `stringValue` whatever the type says. When a required field still comes back blank, the reply's shape (keys, `fieldType`, `stringValue` type and length; never the text) goes to `POST /api/telemetry/form-shape` and shows in `devvit logs` as `form-shape …` |
+| Message | A blank name gets its own error: "The name did not come through. Please type it again." Short names still get the length message |
+| Also | "Comment your score" uses the same `askText`, so its optional message gets the same raw-reply read |
+
+### 9.89 The You banner filling a hidden board (7 Dec 2026)
+
+Found in a play-test recording (iPhone, Reddit app, result card board): after Hide me / Show me and a tab change, the list area went to nothing (no rows, no "No one on this board yet") and the You banner grew to fill the board, with its text centred.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | Not reproduced in Chromium or desktop WebKit (harness, `?solo=1`). On iOS the `.lb` grid's `minmax(0, 1fr)` list row, nested in the result card's grid, collapsed after a refetch and the free space went to the banner's row |
+| Now | `.lb` is a flex column: the list takes the free space (`flex: 1 1 0`), tabs, caption and the You banner keep their own height. An empty board stays empty above a banner-sized You row. Same sizes as before in both engines |
+
+### 9.90 Yesterday's crown on the start screen (7 Dec 2026)
+
+Found on Mon 7 Dec: plate 14's tally crowned #8B9A5C ("Guaca", round 8's colour) at 07:00 UTC, and plate 15's start screen had no "Yesterday:" line.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | `getCrowned(n)` looked only at the plate's featured colour, as before M8b. Since the spin, any colour you got right can be named and crowned, so yesterday's crown is often on another colour |
+| Now | The featured colour's crown when it has one, else the first crowned colour of that plate in round order (`crownsOn`), else the pre-M8b record. Test in `names.test.ts` |
+
+### 9.91 The countdown under the tray on an iPhone (7 Dec 2026)
+
+Found in a play-test screenshot (iPhone, full screen, about 393 × 620): with the flair offer showing, "Next plate in …" sat half under the result tray.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | The rule that lets the unasked flair offer take the footer line's place (§9.76) applied only up to 600 px tall |
+| Now | Up to 680 px, on phone widths. Harness (WebKit, `?flair=1`): at 620 the line overlapped the tray by 8 px, now it is dropped; at 700 it shows, 32 px clear |

@@ -230,6 +230,16 @@ test('the tally skips removed and disqualified names', async () => {
   expect((await getCrowned(1))?.commentId).toBe(a.commentId);
 });
 
+test('yesterday is a crown on any colour of the plate, not only the featured one', async () => {
+  const plate = await ensurePlate(DAY1);
+  const other = plateColours(plate).find((h) => h !== plate.featured.toUpperCase());
+  if (other === undefined) throw new Error('need a second colour');
+  const port = fakeComments({ username: 'x' });
+  await name(port, plate, ann, 'Guaca', other);
+  await tallyNames(port, plate);
+  expect(await getCrowned(1)).toMatchObject({ name: 'Guaca', hex: other, plate: 1 });
+});
+
 test('the rollover tallies the plate that just closed', async () => {
   const plate = await ensurePlate(DAY1);
   const port = fakeComments({ username: 'ann' });

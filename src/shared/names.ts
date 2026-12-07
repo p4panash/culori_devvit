@@ -9,6 +9,11 @@ export const NAME_MAX = 24;
 export const NAME_WORDS = 3;
 
 export const NAME_ERRORS = {
+  /**
+   * Nothing arrived although the form requires the field (§9.88): the
+   * name was typed but the form's reply lost it.
+   */
+  empty: 'The name did not come through. Please type it again.',
   length: 'Use 2 to 24 letters.',
   chars: 'Letters, spaces, hyphens and apostrophes only.',
   words: 'Three words at most.',
@@ -50,6 +55,7 @@ export type NameCheck =
  */
 export const checkName = (raw: string): NameCheck => {
   const name = tidyName(raw);
+  if (name === '') return { ok: false, error: 'empty' };
   const letters = name.replace(/[^\p{L}]/gu, '').length;
   if (name.length > NAME_MAX || letters < NAME_MIN) {
     return { ok: false, error: 'length' };

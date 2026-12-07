@@ -1,7 +1,7 @@
 import { expect, vi } from 'vitest';
 import { createDevvitTest } from '@devvit/test/server/vitest';
 import { tipClosedDetail } from '../../shared/journeys';
-import { journeys } from './telemetry';
+import { formShapeLine, journeys } from './telemetry';
 
 const test = createDevvitTest();
 
@@ -141,4 +141,23 @@ test('naming actions pass: names_open, name_submit new/challenge, atlas_open; th
   for (const action of ['duel_vote', 'name_spin']) {
     expect((await post('interaction', { journeyId, action })).status, action).toBe(400);
   }
+});
+
+test('form-shape logs a blank form reply’s shape, cut to a safe alphabet', async () => {
+  expect(formShapeLine('Name #8B7355', 'text: keys stringValue fieldType missing')).toBe(
+    'form-shape Name #8B7355: text: keys stringValue fieldType missing'
+  );
+  expect(formShapeLine('x', '(' + 'y'.repeat(500))?.length).toBe('form-shape x: '.length + 400);
+  expect(formShapeLine(1, 'x')).toBeNull();
+  const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  const res = await journeys.request('/form-shape', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ form: 'Name #8B7355', shape: 'results empty' }),
+  });
+  expect(res.status).toBe(200);
+  expect(log).toHaveBeenCalledWith('form-shape Name #8B7355: results empty');
+  log.mockRestore();
+  const bad = await journeys.request('/form-shape', { method: 'POST', body: 'nope' });
+  expect(bad.status).toBe(400);
 });

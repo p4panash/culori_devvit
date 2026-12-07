@@ -1984,12 +1984,14 @@ Found while taking README screenshots: on a Sunday with the finale right, the he
 | Cause | The header scores with `isBossDay(plate)`; the run state (`runReducer`'s `withPicks`) called `scoreRun` without it, so `run.score` never held the bonus. The server's stored score did, so boards and the posted comment were right; the result card and the "Comment your score" form's preview line were 500 short |
 | Now | `RunState.boss`, set by `createRun` from the plate's weekday, goes to `scoreRun`: the card, the form and the header all show the server's number. Tests in `runReducer.test.ts` (right finale, missed finale, weekday) |
 
-### 9.88 A name lost by GBoard on iOS (7 Dec 2026)
+### 9.88 A typed name that reaches the game empty (7 Dec 2026)
 
-Found in a play-test recording (iPhone, Reddit app, GBoard EN·RO): typing "Woody" in the "Name #hex" form and tapping Comment brought the form back saying "Use 2 to 24 letters." with the field empty, every time.
+Found in a play-test recording (iPhone, Reddit app, GBoard EN·RO): typing "Woody" in the "Name #hex" form and tapping Comment brought the form back saying "Use 2 to 24 letters." with the field empty, every time, also with a space typed after the name.
 
 | Item | Decision / Now |
 |---|---|
-| Cause | Reddit's native form, not the game. The last word GBoard is still composing (underlined, suggestions showing) counts for the form's required check but is not in the value it submits, so `showForm` returns `text: ''`. Devvit's client passes the value through unchanged (`getFormValues`) |
-| Now | `checkName` returns `empty` for a blank name, worded as the way out: "The name did not come through. Tap space after it, then Comment." Short names still get the length message. Test in `shared/names.test.ts` |
-| Not fixable here | "Comment your score" has an optional message, so a dropped word there posts the score alone with no sign; a blank message is a valid choice. Worth reporting to Reddit with the recording |
+| Evidence | `devvit logs r/Culori_dev`: `names_open` at 01:49:34 and 14:58:30, no `name_submit` and no `/api/court/name` call after either. The name sheet's own `checkName` refused it, so `askText` returned `''` although the form, whose field is required, accepted the text |
+| Likely cause | `showForm` (`@devvit/client` 0.15.6, `getFormValues`) keeps a field only when `fieldType` is one it knows, and STRING is 0, the protobuf default. A reply whose type is left out or written by name (`"STRING"`) loses the field, and `askText` turned the missing value into `''`. Not yet confirmed on the device |
+| Now | `askText` also reads the raw reply (a `message` listener beside Devvit's, `state/formReply.ts`) and takes `stringValue` whatever the type says. When a required field still comes back blank, the reply's shape (keys, `fieldType`, `stringValue` type and length; never the text) goes to `POST /api/telemetry/form-shape` and shows in `devvit logs` as `form-shape …` |
+| Message | A blank name gets its own error: "The name did not come through. Please type it again." Short names still get the length message |
+| Also | "Comment your score" uses the same `askText`, so its optional message gets the same raw-reply read |

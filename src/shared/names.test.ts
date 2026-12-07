@@ -18,8 +18,8 @@ describe('checkName', () => {
     expect(err('Extraordinarily Long Names')).toBe('Use 2 to 24 letters.');
   });
   test('nothing typed, or a word the keyboard never handed over', () => {
-    expect(err('')).toBe('The name did not come through. Tap space after it, then Comment.');
-    expect(err('   ')).toBe('The name did not come through. Tap space after it, then Comment.');
+    expect(err('')).toBe('The name did not come through. Please type it again.');
+    expect(err('   ')).toBe('The name did not come through. Please type it again.');
   });
   test('letters, spaces, hyphens and apostrophes only', () => {
     expect(err('Plum 2')).toBe('Letters, spaces, hyphens and apostrophes only.');

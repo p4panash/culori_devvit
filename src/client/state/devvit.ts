@@ -12,6 +12,7 @@ import {
   showLoginPrompt,
   showToast,
 } from '@devvit/web/client';
+import { describeResults, rawText, reportFormShape, watchFormReplies } from './formReply';
 
 export type ViewMode = 'inline' | 'expanded';
 
@@ -82,6 +83,7 @@ export const askText = async (form: {
   /** False lets the player submit it empty. */
   required?: boolean;
 }): Promise<string | null> => {
+  const replies = watchFormReplies();
   try {
     const res = await showForm({
       title: form.title,
@@ -100,10 +102,18 @@ export const askText = async (form: {
     });
     if (res.action !== 'SUBMITTED') return null;
     const v: unknown = res.values.text;
-    return typeof v === 'string' ? v : '';
+    // `showForm` drops a field whose type it does not recognise (§9.88):
+    // read the raw reply's text then.
+    const text = typeof v === 'string' && v !== '' ? v : (rawText(replies.results(), 'text') ?? '');
+    if ((form.required ?? true) && text.trim() === '') {
+      reportFormShape(form.title, `values.text ${typeof v}; ${describeResults(replies.results())}`);
+    }
+    return text;
   } catch (error) {
     console.info('Form unavailable:', error);
     return null;
+  } finally {
+    replies.stop();
   }
 };
 

@@ -172,3 +172,22 @@ journeys.post('/journey/app-ready', async (c) => {
     return failed(c, 'app-ready', error);
   }
 });
+
+/**
+ * The shape of a form reply that came back blank (PLAN §9.88), one line in
+ * `devvit logs`. The client sends field keys, types and lengths, never the
+ * text; anything else is cut to a safe alphabet and 400 characters.
+ */
+export const formShapeLine = (form: unknown, shape: unknown): string | null => {
+  if (typeof form !== 'string' || typeof shape !== 'string') return null;
+  const safe = (s: string, n: number) => s.replace(/[^\w #:;,."=-]/g, '?').slice(0, n);
+  return `form-shape ${safe(form, 40)}: ${safe(shape, 400)}`;
+};
+
+journeys.post('/form-shape', async (c) => {
+  const body = await bodyOf(c);
+  const line = body === null ? null : formShapeLine(body.form, body.shape);
+  if (line === null) return c.json({ error: 'Expected form and shape strings.' }, 400);
+  console.log(line);
+  return c.json({ ok: true });
+});

@@ -25,7 +25,7 @@ A daily colour game in your feed. Match colours by eye, finish shapes on the col
 
 ## Built with
 
-devvit, devvit-web, reddit, react, typescript, hono, trpc, redis, vite, vitest, playwright, oklab, web-audio
+devvit, devvit-web, reddit, react, typescript, hono, trpc, redis, vite, vitest, playwright, oklab, web-audio, claude-code
 
 ---
 
@@ -44,7 +44,7 @@ Every day at 05:00 UTC a new **plate** goes up on r/Culori: sixteen rounds, the 
 - **Match the colour.** A colour fills the screen; tap the chip that's the same. Some are easy. Others differ by a touch of warmth or brightness.
 - **Finish the shape.** A shape sits on a colour wheel with one corner empty: a Bridge (opposites), a Triangle, a Square or a Fan (neighbours). Pick the colour that belongs in the gap. These are the classic colour harmonies, taught without jargon.
 - **Every miss teaches.** A wrong pick splits the screen into *Target* and *Yours* and says how they differ in plain words ("a bit lighter", "a bit greener"), measured in a perceptual colour space.
-- **The week is a difficulty curve.** Monday has three chips and a fully lit wheel. Through the week there are four chips, and the wheel fades to fog, then to bare dots, then to nothing but the shape. Each day has its own shape, taught in round 5 and tested in the last three rounds. Sunday's finale is the hardest round of the week and pays **+500**.
+- **The week is a difficulty curve.** Monday has three chips and a fully lit wheel. Through the week there are four chips, and the wheel fades to fog, then to bare dots, then to nothing but the shape. Each day has a shape of the day, taught in round 5 and closing the run, with the other shapes mixed in along the way. Sunday's finale is the hardest round of the week and pays **+500**.
 - **Score.** 100 a round plus up to 50 for speed. Right answers in a row build a multiplier up to ×2, and the finale counts double. Leaderboards cover today, this week and all time, plus one for crowned namers.
 
 **The community part is where Reddit comes in:**
@@ -58,23 +58,22 @@ Every day at 05:00 UTC a new **plate** goes up on r/Culori: sixteen rounds, the 
 
 ### How I built it
 
-Culori is a Devvit Web app: a React 19 client in the post (plain CSS on design tokens, no UI library), a Hono + tRPC server, and Redis for plates, runs, boards, names and votes. Scheduled jobs post the daily plate, pin it, close the naming at rollover, and lock the weekly vote.
+I built Culori with **Claude** (Claude Code) as my pair programmer, porting my earlier phone game and growing it into a daily Reddit game. I directed the design and play-tested every plate.
 
-The core is a **plate generator with built-in calibration**:
+- **Devvit Web.** The game runs inside the Reddit post. Reddit hosts the server and stores the plates, runs, leaderboards, names and votes. Scheduled jobs post and pin each day's plate, crown the top name at rollover and close the weekly vote.
+- **Colours measured the way eyes see them.** Every colour is checked in a perceptual colour space (OKLab), so "a bit lighter" means the same to the game as it does to you.
+- **Every plate is played before you see it.** A simulated player with human-like colour vision plays each round ahead of time, and the wrong chips are tuned until the round is as hard as it should be for that day: most people get Monday's final round, about half get Sunday's. A check then makes sure every round has exactly one right answer.
+- **It learns from the community.** Each Sunday the simulated player is refitted from the week's real answers, so the next week's plates follow how people actually play.
+- **Tested hard.** About 380 automated tests, plus a script that plays whole plates on six screen sizes and fails the build if text gets too small, wraps or overlaps.
 
-1. Every plate is generated ahead from a seed and checked in **OKLab/OKLCH**, so "a bit lighter" means the same to the game as to your eye.
-2. Each round's distractors are solved against a **simulated player** with perceptual noise, so every round lands near a target success rate (about 85% on Monday's finale, 55% on Sunday's), and chip spacing never gives away where the answer is.
-3. A validator replays every plate before it's posted: the right answer is unique, colours stay in gamut, and the day has hue variety.
-4. Each Sunday the simulated player is **refitted from real players' answers** from the past week, so next week's plates follow how the community actually plays.
-
-I tested with Vitest (about 370 tests: engine, scoring, server routes with an in-memory Redis) and a local harness that plays whole plates in headless Chromium at six screen sizes. It fails the build on page scroll, text under 14 px, labels that wrap, or header parts that overlap.
+**Credits.** Based on my own earlier game, Chromatic Valley (React Native). Fonts: Fraunces and Manrope (SIL Open Font License, via Google Fonts). Sounds are made in the browser with Web Audio.
 
 ### Challenges I ran into
 
-- **Fair difficulty is hard to fake.** Early plates leaked the answer through chip spacing: the odd one out was the right one. I rewrote the solver to average over every answer position. Play-testers then found it too easy and too short, so I moved from 12 to 16 rounds, ramped the match rounds through the week, and narrowed the colour families.
-- **Numbers mean nothing to players.** "Off by ΔE 8" was my first miss message. Testers ignored it. Splitting the difference along OKLab's lightness and opponent axes gave plain words people use.
-- **Sixteen progress pips, a four-digit score and a clock on a 360 px phone, inline.** The header measures itself and picks the first layout that fits, and it never changes layout part way through a run.
+- **Fair difficulty is hard to fake.** This was the hardest part. Early plates gave the answer away: the odd chip out was the right one. I rewrote how the wrong chips are chosen so the answer can sit anywhere. Then play-testers found it too easy and too short, so the plate grew from 12 to 16 rounds, the match rounds get harder through the week, and the colours on each round got closer together.
+- **Numbers mean nothing to players.** My first miss message was "Off by ΔE 8", and testers ignored it. Splitting the difference into lighter or darker, warmer or cooler, and the hue gave the plain words people use: "a bit lighter", "a bit greener".
 - **Making naming worth doing.** A blank "name this colour" box got no takers. A spin that hands you one of *your* colours, one text box, and the crown going to the most-upvoted comment turned it into something people do.
+- **Sixteen progress dots, a score and a clock on a small phone, right in the feed.** The header measures itself and picks the first layout that fits, and never changes layout part way through a run.
 
 ### Accomplishments that I'm proud of
 
@@ -107,7 +106,7 @@ What changed during the submission period:
 | Difficulty | A level counter | Plates generated ahead, solved against a simulated player, refitted weekly from real answers |
 | Community | None | Colour naming with upvoted crowns, Named colours, weekly theme vote, earned flair, leaderboards, comment-your-score |
 
-Evidence: the repo's first commit is the unmodified Devvit template; the `port-baseline` tag adds only planning docs. Since that tag there are 111 commits and about 43,000 lines added across 240 files, all made between 12 November and 8 December 2026.
+Evidence: the repo's first commit is the unmodified Devvit template; the `port-baseline` tag adds only planning docs. Since that tag there are over 120 commits and about 44,000 lines added across 248 files, all made between 12 November and 8 December 2026.
 
 ---
 

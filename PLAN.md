@@ -2004,3 +2004,21 @@ Found in a play-test recording (iPhone, Reddit app, result card board): after Hi
 |---|---|
 | Cause | Not reproduced in Chromium or desktop WebKit (harness, `?solo=1`). On iOS the `.lb` grid's `minmax(0, 1fr)` list row, nested in the result card's grid, collapsed after a refetch and the free space went to the banner's row |
 | Now | `.lb` is a flex column: the list takes the free space (`flex: 1 1 0`), tabs, caption and the You banner keep their own height. An empty board stays empty above a banner-sized You row. Same sizes as before in both engines |
+
+### 9.90 Yesterday's crown on the start screen (7 Dec 2026)
+
+Found on Mon 7 Dec: plate 14's tally crowned #8B9A5C ("Guaca", round 8's colour) at 07:00 UTC, and plate 15's start screen had no "Yesterday:" line.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | `getCrowned(n)` looked only at the plate's featured colour, as before M8b. Since the spin, any colour you got right can be named and crowned, so yesterday's crown is often on another colour |
+| Now | The featured colour's crown when it has one, else the first crowned colour of that plate in round order (`crownsOn`), else the pre-M8b record. Test in `names.test.ts` |
+
+### 9.91 The countdown under the tray on an iPhone (7 Dec 2026)
+
+Found in a play-test screenshot (iPhone, full screen, about 393 × 620): with the flair offer showing, "Next plate in …" sat half under the result tray.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | The rule that lets the unasked flair offer take the footer line's place (§9.76) applied only up to 600 px tall |
+| Now | Up to 680 px, on phone widths. Harness (WebKit, `?flair=1`): at 620 the line overlapped the tray by 8 px, now it is dropped; at 700 it shows, 32 px clear |

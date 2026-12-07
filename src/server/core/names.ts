@@ -150,9 +150,12 @@ const legacyCrown = async (n: number): Promise<CrownedName | null> => {
 /** Plate `n`'s featured colour's crown: the start screen's "Yesterday" line. */
 export const getCrowned = async (n: number): Promise<CrownedName | null> => {
   const plate = await getPlate(n);
-  const c = plate === null ? null : await crownFor(plate.featured);
+  if (plate === null) return legacyCrown(n);
+  const c = await crownFor(plate.featured);
   if (c !== null && c.plate === n) return publicCrown(c);
-  return legacyCrown(n);
+  // Any colour on the plate can be named (M8b), so yesterday's crown is
+  // often not the featured colour's (§9.90): the first crowned, in round order.
+  return (await crownsOn(plate))[0] ?? legacyCrown(n);
 };
 
 /** Plate `n`'s crowns, one per colour named on it. */

@@ -1094,8 +1094,14 @@ button:focus-visible {
     .app[data-screen='done'] .tray-result {
       padding-block: 10px 12px;
     }
-    /* No room for both in a short post: the flair offer, while unasked,
-       takes the footer line's place (as before §9.76). */
+  }
+}
+/* No room for both in a short post: the flair offer, while unasked,
+   takes the footer line's place (as before §9.76). Up to 680 px, not
+   600: full screen on an iPhone is about 620 px, and the countdown went
+   under the tray there (§9.91). */
+@media (max-height: 680px) {
+  @container app (max-width: 599px) {
     .res-foot:has(.flair-line) .res-meta {
       display: none;
     }

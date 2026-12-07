@@ -2,7 +2,17 @@
 
 **A new plate of colours every day on [r/Culori](https://www.reddit.com/r/Culori/). How many can you match?**
 
-Culori (Romanian for "colours") is a daily colour game that you play right in your Reddit feed. Everyone gets the same sixteen rounds each day, called the day's *plate*. One run takes about two minutes, and you can compare your score with everyone who played the same plate.
+Culori (Romanian for "colours", said *koo-LOR*) is a daily colour game that you play right in your Reddit feed. Everyone gets the same sixteen rounds each day, called the day's *plate*. A run takes a minute or two, and you can compare your score with everyone who played the same plate.
+
+**[Play today's plate on r/Culori](https://www.reddit.com/r/Culori/)** · Built for Reddit's Game of the Day hackathon on the [Developer Platform](https://developers.reddit.com/)
+
+<p align="center">
+  <img src="docs/screens/start.jpg" width="19%" alt="The start screen: the word Culori among floating colour dots, today's plate number, yesterday's crowned colour name and a Play button">
+  <img src="docs/screens/shape.jpg" width="19%" alt="A shape round: a triangle on a lit colour wheel with one empty corner and four colour chips below">
+  <img src="docs/screens/miss.jpg" width="19%" alt="A missed match: the screen splits into Target, Bronze, and Yours, Carrot, with the hint A bit lighter">
+  <img src="docs/screens/shape-late.jpg" width="19%" alt="The Sunday plate: the same kind of triangle on a bare grey circle, with no colours on the wheel to help">
+  <img src="docs/screens/result.jpg" width="19%" alt="The result card: a four by four grid of the colours played, the score, the streak, the Sunday bonus and buttons to name a colour, vote and comment">
+</p>
 
 ## How to play
 
@@ -19,7 +29,7 @@ Open today's plate post on r/Culori and tap **Play**. There are two kinds of rou
 | Square | Four colours a quarter turn apart |
 | Fan | Neighbouring colours, an eighth of a turn apart |
 
-If you get one wrong, the game shows you the right chip and how your pick differed (for example "a bit greener"). That way every miss teaches you something.
+If you get one wrong, the game shows you the right chip and how your pick differed (for example "a bit lighter"). That way every miss teaches you something.
 
 ## Scoring
 
@@ -38,7 +48,7 @@ The plates get harder from Monday to Sunday:
 - **During the week** there are four chips. The wheel fades to a fog, then to bare dots, and the colours sit closer together.
 - **Sunday** brings the hardest finale of the week. Get it right for a **+500** bonus.
 
-Each week has a shape of its own, and the other shapes appear in between.
+Each day has a shape of its own, which round 5 teaches and the last three rounds test. The other three shapes each appear once in between.
 
 ## Play every day
 
@@ -81,6 +91,7 @@ Built with [Devvit Web](https://developers.reddit.com/) 0.15: a React 19 client 
 | `npm run deploy` | Type-check, lint, then upload a new version |
 | `npm test` | Run the test suite |
 | `npm run type-check` / `npm run lint` | Check types / lint |
+| `npm run build` then `npm run harness` | Play the game locally against a fake server at `localhost:5199` (no Reddit needed) |
 | `npm run plates:preview` | HTML contact sheet of upcoming plates |
 | `npm run calib:compare` | Compare plates under two simulated players |
 | `NODE_PATH=$(npm root -g) npm run layout:check` | Play the game in a headless browser at six sizes and check its layout |

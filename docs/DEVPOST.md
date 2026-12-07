@@ -18,6 +18,7 @@ A daily colour game in your feed. Match colours by eye, finish shapes on the col
 
 - Subreddit: https://www.reddit.com/r/Culori/
 - Today's plate: [link to the day's plate post]
+- Demo video: https://youtu.be/Re6wbqTdMjc
 - App listing: https://developers.reddit.com/apps/culori-game
 - Source code: https://github.com/p4panash/culori_devvit
 - Original game (port source): https://github.com/p4panash/chromatic-valley
@@ -112,24 +113,18 @@ Evidence: the repo's first commit is the unmodified Devvit template; the `port-b
 
 ## Image gallery captions
 
-1. The start screen: today's plate and yesterday's crowned colour.
-2. Finish the shape: a triangle on a lit colour wheel early in the week.
-3. A miss explains itself: "A bit lighter".
-4. Sunday: the same kind of shape on a bare circle.
-5. The result: your sixteen colours, the Sunday bonus, and what to do next.
+1. The daily plate: match the colour, finish the shape, and less help as the week goes on.
+2. The community side: name a colour, vote on next week's colours, and the winning name in everyone's game.
 
-Screenshots are in `docs/screens/`.
+The gallery banners are 2400×1600 (3:2). README screenshots are in `docs/screens/`.
 
 ## Video (under one minute)
 
-| Time | Show | Voice-over or caption |
-|---|---|---|
-| 0–5 s | The r/Culori feed, scroll to today's plate, tap Play | "A new plate of colours every day, right in your feed." |
-| 5–15 s | Two quick match rounds, one miss with "A bit lighter" | "Match the colour. Miss, and it tells you why." |
-| 15–25 s | A shape round on Monday's lit wheel, then the same shape on Sunday's bare circle | "Finish the shape. Easy on Monday, bare by Sunday." |
-| 25–35 s | The result card, then Name a colour: spin, type a name, the comment appears | "Then name one of your colours. The top-voted name gets the crown." |
-| 35–45 s | A later plate: "Match this colour: *name*, named by u/…"; the Named colours book | "Crowned colours come back, with your name on them." |
-| 45–55 s | The vote post, then flair next to a username in the comments | "Vote on next week's colours. Earn flair for your streak." |
-| 55–60 s | Logo on floating colours, "r/Culori" | "Culori. How many can you match?" |
+https://youtu.be/Re6wbqTdMjc (54 s)
 
-Load the demo data on r/Culori_dev before recording (mod menu, "Load demo data") so the boards, names and flair look like a season in.
+1. Culori's start screen, then the game right in the Reddit feed on a phone.
+2. Match the colour.
+3. Finish the shape: the wheel gives less away as the week goes on (Monday's lit wheel, Wednesday's fog, Thursday's bare circle, Sunday's single dot).
+4. Name one of your colours; the names land in the post's comments with flair, and upvotes decide the crown.
+5. Crowned names come back in everyone's game, credited to the player who named them.
+6. Vote on next week's colours.

@@ -1471,12 +1471,22 @@ button:focus-visible {
 .lb-hide[aria-pressed='true'] {
   border-color: var(--ink);
 }
+/* A flex column, not a grid (§9.89): on iOS the grid's 1fr list row
+   collapsed after a refetch, the rows vanished and the You banner grew
+   into the space. Here the list takes the free space and the banner
+   keeps its own height at the bottom. */
 .lb {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   min-height: 0;
   padding: 4px var(--pad) var(--pad);
+}
+.lb > * {
+  flex: none;
+}
+.lb > .lb-list {
+  flex: 1 1 0;
 }
 @container app (min-width: 600px) {
   .panel .lb {

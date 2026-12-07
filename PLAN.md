@@ -1995,3 +1995,12 @@ Found in a play-test recording (iPhone, Reddit app, GBoard EN·RO): typing "Wood
 | Now | `askText` also reads the raw reply (a `message` listener beside Devvit's, `state/formReply.ts`) and takes `stringValue` whatever the type says. When a required field still comes back blank, the reply's shape (keys, `fieldType`, `stringValue` type and length; never the text) goes to `POST /api/telemetry/form-shape` and shows in `devvit logs` as `form-shape …` |
 | Message | A blank name gets its own error: "The name did not come through. Please type it again." Short names still get the length message |
 | Also | "Comment your score" uses the same `askText`, so its optional message gets the same raw-reply read |
+
+### 9.89 The You banner filling a hidden board (7 Dec 2026)
+
+Found in a play-test recording (iPhone, Reddit app, result card board): after Hide me / Show me and a tab change, the list area went to nothing (no rows, no "No one on this board yet") and the You banner grew to fill the board, with its text centred.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | Not reproduced in Chromium or desktop WebKit (harness, `?solo=1`). On iOS the `.lb` grid's `minmax(0, 1fr)` list row, nested in the result card's grid, collapsed after a refetch and the free space went to the banner's row |
+| Now | `.lb` is a flex column: the list takes the free space (`flex: 1 1 0`), tabs, caption and the You banner keep their own height. An empty board stays empty above a banner-sized You row. Same sizes as before in both engines |

@@ -1983,3 +1983,13 @@ Found while taking README screenshots: on a Sunday with the finale right, the he
 |---|---|
 | Cause | The header scores with `isBossDay(plate)`; the run state (`runReducer`'s `withPicks`) called `scoreRun` without it, so `run.score` never held the bonus. The server's stored score did, so boards and the posted comment were right; the result card and the "Comment your score" form's preview line were 500 short |
 | Now | `RunState.boss`, set by `createRun` from the plate's weekday, goes to `scoreRun`: the card, the form and the header all show the server's number. Tests in `runReducer.test.ts` (right finale, missed finale, weekday) |
+
+### 9.88 A name lost by GBoard on iOS (7 Dec 2026)
+
+Found in a play-test recording (iPhone, Reddit app, GBoard EN·RO): typing "Woody" in the "Name #hex" form and tapping Comment brought the form back saying "Use 2 to 24 letters." with the field empty, every time.
+
+| Item | Decision / Now |
+|---|---|
+| Cause | Reddit's native form, not the game. The last word GBoard is still composing (underlined, suggestions showing) counts for the form's required check but is not in the value it submits, so `showForm` returns `text: ''`. Devvit's client passes the value through unchanged (`getFormValues`) |
+| Now | `checkName` returns `empty` for a blank name, worded as the way out: "The name did not come through. Tap space after it, then Comment." Short names still get the length message. Test in `shared/names.test.ts` |
+| Not fixable here | "Comment your score" has an optional message, so a dropped word there posts the score alone with no sign; a blank message is a valid choice. Worth reporting to Reddit with the recording |
